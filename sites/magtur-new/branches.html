@@ -153,9 +153,9 @@ html,body{background:var(--cer)!important;color:var(--ink2)!important}
 .h2s{margin:0;font:900 clamp(1.8rem,4.6vw,3.2rem)/.95 var(--f-body,Onest);letter-spacing:-.04em;text-transform:uppercase;color:var(--ink2)}
 .gear-sec{padding:70px 0 30px}
 .gs-head{text-align:center;margin-bottom:10px}
-.grow{position:relative;margin-top:10px}
-.branch{display:block;width:100%;height:110px;filter:drop-shadow(0 14px 10px rgba(80,60,35,.25))}
-.gline{display:flex;justify-content:space-around;align-items:flex-start;margin-top:-58px;padding:0 4%;min-height:360px}
+.grow{position:relative;margin-top:10px;overflow-x:clip}
+.branch{display:block;width:104%;margin-left:-2%;height:auto;max-height:200px;object-fit:cover;filter:drop-shadow(0 16px 12px rgba(80,60,35,.28));pointer-events:none}
+.gline{display:flex;justify-content:space-around;align-items:flex-start;margin-top:-70px;padding:0 4%;min-height:360px}
 .gi{position:relative;display:flex;flex-direction:column;align-items:center;background:none;border:0;padding:0;cursor:pointer;font:inherit;color:inherit}
 .gi.deco{cursor:default;opacity:.92}
 .gi .rp{display:block;width:5px;height:var(--r);background:repeating-linear-gradient(170deg,#e0742e 0 6px,#f19a55 6px 9px,#c95f22 9px 14px);border-radius:3px}
@@ -185,8 +185,8 @@ html,body{background:var(--cer)!important;color:var(--ink2)!important}
 .md-f div{background:rgba(255,255,255,.6)}.md .btn{color:var(--ink2);border-color:rgba(43,36,28,.3)}.md .btn.solid{background:#2b241c;color:#f3ece1}
 @media(max-width:760px){
  .hero{border-radius:0 0 30px 30px}
- .branch{height:80px}
- .gline{margin-top:-44px;min-height:250px;padding:0 2%}
+ .branch{width:150%;margin-left:-25%}
+ .gline{margin-top:-38px;min-height:250px;padding:0 2%}
  .gi img{height:calc(var(--s) * .52)}
  .gi .rp{height:calc(var(--r) * .55);width:4px}
  .tg{font-size:.56rem;padding:6px 7px}
@@ -214,15 +214,9 @@ html,body{background:var(--cer)!important;color:var(--ink2)!important}
 
 <section class="gear-sec" id="tours">
   <div class="wrap gs-head"><p class="lbl">Выберите, как отдыхать</p><h2 class="h2s">Нажмите на снаряжение</h2></div>
-  <div class="grow"><svg class="branch" viewBox="0 0 1200 120" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="bk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8a6a4c"/><stop offset=".5" stop-color="#5e4632"/><stop offset="1" stop-color="#3e2e21"/></linearGradient></defs>
-<path d="M-10 62 C120 50 220 70 340 58 C470 44 560 66 690 54 C820 42 930 62 1060 50 C1120 45 1170 52 1215 48 L1215 60 C1170 64 1120 58 1060 62 C930 74 820 56 690 66 C560 78 470 58 340 70 C220 82 120 64 -10 76Z" fill="url(#bk)"/>
-<path d="M300 60 C330 30 360 22 400 14 M310 58 C300 40 290 30 270 22 M760 54 C790 26 830 18 860 10 M770 56 C760 34 744 24 730 18 M1000 54 C1020 80 1040 92 1070 104 M520 64 C540 90 560 100 590 110" stroke="#5e4632" stroke-width="5" fill="none" stroke-linecap="round"/>
-<path d="M398 14 l18 -6 M860 10 l16 -4 M270 22 l-14 -6 M590 110 l14 6" stroke="#4a3626" stroke-width="3" stroke-linecap="round"/></svg><div class="gline"><button class="gi" type="button" data-c="r:kbr" style="--r:40px;--s:250px;--dl:0s" ><i class="rp"></i><img src="gear/jacket.webp" alt="Эльбрус" loading="lazy"><span class="tg">Эльбрус<em></em></span></button><button class="gi" type="button" data-c="t:hike" style="--r:120px;--s:190px;--dl:0.6s" ><i class="rp"></i><img src="gear/boots.webp" alt="Пешком" loading="lazy"><span class="tg">Пешком<em></em></span></button><button class="gi deco" type="button" data-c="" style="--r:10px;--s:260px;--dl:1.2s" tabindex=-1><i class="rp"></i><img src="gear/knot.webp" alt="" loading="lazy"></button><button class="gi" type="button" data-c="t:ski" style="--r:70px;--s:260px;--dl:0.3s" ><i class="rp"></i><img src="gear/ski.webp" alt="Горные лыжи" loading="lazy"><span class="tg">Горные лыжи<em></em></span></button></div></div>
+  <div class="grow"><img class="branch" src="gear/br1.webp" alt="" aria-hidden="true"><div class="gline"><button class="gi" type="button" data-c="r:kbr" style="--r:40px;--s:250px;--dl:0s" ><i class="rp"></i><img src="gear/jacket.webp" alt="Эльбрус" loading="lazy"><span class="tg">Эльбрус<em></em></span></button><button class="gi" type="button" data-c="t:hike" style="--r:120px;--s:190px;--dl:0.6s" ><i class="rp"></i><img src="gear/boots.webp" alt="Пешком" loading="lazy"><span class="tg">Пешком<em></em></span></button><button class="gi deco" type="button" data-c="" style="--r:10px;--s:260px;--dl:1.2s" tabindex=-1><i class="rp"></i><img src="gear/knot.webp" alt="" loading="lazy"></button><button class="gi" type="button" data-c="t:ski" style="--r:70px;--s:260px;--dl:0.3s" ><i class="rp"></i><img src="gear/ski.webp" alt="Горные лыжи" loading="lazy"><span class="tg">Горные лыжи<em></em></span></button></div></div>
   <div class="glist" id="gl1"></div>
-  <div class="grow"><svg class="branch" viewBox="0 0 1200 120" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="bk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8a6a4c"/><stop offset=".5" stop-color="#5e4632"/><stop offset="1" stop-color="#3e2e21"/></linearGradient></defs>
-<path d="M-10 62 C120 50 220 70 340 58 C470 44 560 66 690 54 C820 42 930 62 1060 50 C1120 45 1170 52 1215 48 L1215 60 C1170 64 1120 58 1060 62 C930 74 820 56 690 66 C560 78 470 58 340 70 C220 82 120 64 -10 76Z" fill="url(#bk)"/>
-<path d="M300 60 C330 30 360 22 400 14 M310 58 C300 40 290 30 270 22 M760 54 C790 26 830 18 860 10 M770 56 C760 34 744 24 730 18 M1000 54 C1020 80 1040 92 1070 104 M520 64 C540 90 560 100 590 110" stroke="#5e4632" stroke-width="5" fill="none" stroke-linecap="round"/>
-<path d="M398 14 l18 -6 M860 10 l16 -4 M270 22 l-14 -6 M590 110 l14 6" stroke="#4a3626" stroke-width="3" stroke-linecap="round"/></svg><div class="gline"><button class="gi" type="button" data-c="t:horse" style="--r:90px;--s:220px;--dl:0.8s" ><i class="rp"></i><img src="gear/bridle.webp" alt="Верхом" loading="lazy"><span class="tg">Верхом<em></em></span></button><button class="gi deco" type="button" data-c="" style="--r:20px;--s:240px;--dl:1.5s" tabindex=-1><i class="rp"></i><img src="gear/pack.webp" alt="" loading="lazy"></button><button class="gi" type="button" data-c="t:bus" style="--r:140px;--s:180px;--dl:0.2s" ><i class="rp"></i><img src="gear/camera.webp" alt="Экскурсии" loading="lazy"><span class="tg">Экскурсии<em></em></span></button><button class="gi" type="button" data-c="t:rest" style="--r:60px;--s:200px;--dl:1s" ><i class="rp"></i><img src="gear/mug.webp" alt="Ретрит и отдых" loading="lazy"><span class="tg">Ретрит и отдых<em></em></span></button></div></div>
+  <div class="grow"><img class="branch" src="gear/br2.webp" alt="" aria-hidden="true"><div class="gline"><button class="gi" type="button" data-c="t:horse" style="--r:90px;--s:220px;--dl:0.8s" ><i class="rp"></i><img src="gear/bridle.webp" alt="Верхом" loading="lazy"><span class="tg">Верхом<em></em></span></button><button class="gi deco" type="button" data-c="" style="--r:20px;--s:240px;--dl:1.5s" tabindex=-1><i class="rp"></i><img src="gear/pack.webp" alt="" loading="lazy"></button><button class="gi" type="button" data-c="t:bus" style="--r:140px;--s:180px;--dl:0.2s" ><i class="rp"></i><img src="gear/camera.webp" alt="Экскурсии" loading="lazy"><span class="tg">Экскурсии<em></em></span></button><button class="gi" type="button" data-c="t:rest" style="--r:60px;--s:200px;--dl:1s" ><i class="rp"></i><img src="gear/mug.webp" alt="Ретрит и отдых" loading="lazy"><span class="tg">Ретрит и отдых<em></em></span></button></div></div>
   <div class="glist" id="gl2"></div>
 </section>
 <section class="mini" id="guides"><div class="wrap"><p class="lbl">Вас поведут</p><div class="gd2" id="gd"></div></div></section>
