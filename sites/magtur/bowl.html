@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>МАГТУР Чаша</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Onest:wght@500;700;800;900&family=JetBrains+Mono:wght@600&display=swap">
+<style>
+:root{--bg:#0c1118}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0c1118}}
+:root[data-theme="dark"]{--bg:#0c1118}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:#fff;font-family:Onest,system-ui,sans-serif;overflow-x:hidden}
+.spacer{height:900vh}
+.vp{position:fixed;inset:0;perspective:900px;perspective-origin:50% 30%;overflow:hidden;background:radial-gradient(ellipse 70% 60% at 50% 60%,#1d2a38 0%,#0c1118 70%)}
+.world{position:absolute;left:50%;top:58%;transform-style:preserve-3d;will-change:transform}
+.p{position:absolute;left:0;top:0;transform-style:preserve-3d;backface-visibility:hidden;-webkit-backface-visibility:hidden}
+.p>*{backface-visibility:hidden;-webkit-backface-visibility:hidden}
+.card{width:300px;height:210px;margin:-105px 0 0 -150px;border-radius:18px;overflow:hidden;background:#162231;box-shadow:0 0 0 1px rgba(255,255,255,.08),0 30px 60px -20px rgba(0,0,0,.7)}
+.card img{width:100%;height:100%;object-fit:cover;display:block}
+.card .cap{position:absolute;left:0;right:0;bottom:0;padding:14px 16px;background:linear-gradient(transparent,rgba(0,0,0,.75))}
+.card small{display:block;font:600 .6rem/1 "JetBrains Mono",monospace;letter-spacing:.16em;text-transform:uppercase;opacity:.8;margin-bottom:6px}
+.card b{font:800 1.2rem/1.1 Onest}
+.txt{width:420px;height:260px;margin:-130px 0 0 -210px;display:grid;align-content:center;gap:10px;padding:26px;border-radius:22px;background:rgba(255,255,255,.06);box-shadow:inset 0 0 0 1px rgba(255,255,255,.12)}
+.txt small{font:600 .62rem/1 "JetBrains Mono",monospace;letter-spacing:.2em;text-transform:uppercase;color:#9cc0ff}
+.txt b{font:900 2.6rem/.92 Onest;letter-spacing:-.04em}
+.txt p{margin:0;color:rgba(255,255,255,.75);font-size:1rem;line-height:1.45}
+.rim{position:absolute;left:0;top:0;border-radius:50%;border:1.5px solid rgba(156,192,255,.25);transform-style:preserve-3d;pointer-events:none}
+.bottom{width:520px;height:520px;margin:-260px 0 0 -260px;border-radius:50%;display:grid;place-items:center;text-align:center;background:radial-gradient(circle,#24384d 0%,#142130 60%,#0e1823 100%);box-shadow:0 0 0 1.5px rgba(156,192,255,.35),0 0 120px rgba(80,140,255,.25)}
+.bottom div{display:grid;gap:14px;justify-items:center;width:70%}
+.bottom small{font:600 .62rem/1 "JetBrains Mono",monospace;letter-spacing:.2em;text-transform:uppercase;color:#9cc0ff}
+.bottom b{font:900 2.4rem/.95 Onest;letter-spacing:-.04em}
+.bottom a{display:inline-block;background:#fff;color:#0c1118;font:800 1rem Onest;padding:15px 24px;border-radius:99px;text-decoration:none}
+.hud{position:fixed;left:16px;right:16px;top:16px;display:flex;justify-content:space-between;align-items:center;pointer-events:none}
+.logo{font:600 .8rem/1 "JetBrains Mono",monospace;letter-spacing:.32em}
+.dep{font:600 .64rem/1 "JetBrains Mono",monospace;letter-spacing:.14em;color:#9cc0ff}
+.hint{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:rgba(255,255,255,.95);color:#0c1118;border-radius:99px;padding:10px 16px;font:600 .62rem/1 "JetBrains Mono",monospace;letter-spacing:.18em;text-transform:uppercase;transition:opacity .4s}
+</style>
+</head>
+<body>
+<div class="vp"><div class="world" id="world"></div></div>
+<div class="hud"><span class="logo">МАГТУР</span><span class="dep" id="dep">глубина 0 м</span></div>
+<div class="hint" id="hint">Листайте — спускаемся в чашу ↓</div>
+<div class="spacer"></div>
+<script>
+const W=document.getElementById('world');const SLOPE=38;
+function put(html,ang,r,z,cls){const e=document.createElement('div');e.className='p';e.innerHTML=html;
+ e.style.transform=`rotateZ(${ang}deg) translateY(${r}px) translateZ(${z}px) rotateX(${90-SLOPE}deg) rotateZ(180deg)`;W.appendChild(e);return e}
+function rim(r,z){const e=document.createElement('div');e.className='rim';e.style.width=e.style.height=r*2+'px';e.style.margin=`-${r}px 0 0 -${r}px`;e.style.transform=`translateZ(${z}px)`;W.appendChild(e)}
+const card=(img,s,b)=>`<div class="card"><img src="img/${img}.jpg" alt=""><div class="cap"><small>${s}</small><b>${b}</b></div></div>`;
+const RINGS=[
+ {r:1250,z:0,items:[`<div class="txt"><small>Чаша Кавказа</small><b>МАГТУР</b><p>Авторские туры по Кавказу. Листайте — и спускайтесь всё глубже.</p></div>`,card('v2/elbrus','Кабардино-Балкария','Эльбрус'),card('t11','Дагестан','Сулакский каньон'),`<div class="txt"><small>С 2013 года</small><b>20 000+</b><p>туристов уже прошли наши маршруты.</p></div>`,card('t12','Карачаево-Черкесия','Домбай'),card('t10','Осетия','Даргавс'),`<div class="txt"><small>Правило</small><b>от 1</b><p>человека — тур состоится всегда.</p></div>`,card('t4','Кавминводы','Бермамыт')]},
+ {r:1020,z:-330,items:[`<div class="txt"><small>Уровень 2 · Туры</small><b>19 маршрутов</b><p>Пешком, верхом, на лыжах и в комфорте.</p></div>`,card('t7','Пешком · 8 дней','Притяжение Эльбруса'),card('t5','Пешком · 8 дней','Горный Дагестан'),card('t15','Верхом','Кубанское кольцо'),card('t18','Лыжи','Горнолыжный Домбай'),card('t13','Экскурсии','Курортный роман'),card('t2','Отдых · 4 дня','Тишина гор')]},
+ {r:800,z:-640,items:[`<div class="txt"><small>Уровень 3 · Команда</small><b>Вас поведут</b><p>Альпинисты и инструкторы, которые знают каждый камень.</p></div>`,card('g_greb_new','≈200 восхождений','Александр Гребенюк'),card('g_umar_new','Основатель','Умар Айдинов'),card('g_ush_new2','Эксперт по маршрутам','Мария Ушакова'),card('g_hub_new','Гид-инструктор','Абдуррахман Хубиев')]}];
+RINGS.forEach(R=>{const per=Math.round(2*Math.PI*R.r/330);const L=[];for(let i=0;i<per;i++)L.push(R.items[i%R.items.length]);L.forEach((h,i)=>put(h,i*360/per,R.r,R.z));rim(R.r+40,R.z-120)});
+const B=document.createElement('div');B.className='p';B.style.transform='translateZ(-980px)';B.id='bot';B.innerHTML='<div class="bottom"><div><small>Дно чаши</small><b>Осталось выбрать даты</b><a href="#">Оставить заявку</a></div></div>';W.appendChild(B);
+let k=0,goal=0;addEventListener('scroll',()=>{goal=scrollY/(document.documentElement.scrollHeight-innerHeight)},{passive:true});
+(function loop(){k+=(goal-k)*.07;
+ const tilt=58-k*30, depth=k*1080, spin=-k*300;
+ const sc=innerWidth<760?.62:1;W.style.transform=`translateZ(-260px) scale(${sc}) rotateX(${tilt}deg) translateZ(${depth}px) rotateZ(${spin}deg)`;document.getElementById('bot').style.transform=`translateZ(-980px) rotateZ(${-spin}deg)`;
+ document.getElementById('dep').textContent='глубина '+Math.round(k*980)+' м';document.getElementById('hint').style.opacity=k>.02?0:1;
+ requestAnimationFrame(loop)})();
+</script>
+</body>
+</html>
