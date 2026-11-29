@@ -296,3 +296,8 @@ end_image = заранее сделанный кадр следующего ме
 - Устройство сайта: `sites/magtur-new/README.md`. Код разложен: `tree.html` + `css/app.css` + `js/data.js` + `js/app.js`.
 - Перед КАЖДОЙ выкладкой: `node sites/magtur-new/tests/check.js` — выкладывать только при «ВСЁ ХОРОШО».
 - В vizkod копировать tree.html→index.html (заменить title) + папки css/ и js/.
+
+## Белый сайт удалён (29.11.2026)
+- По решению Абдуллы белый сайт МАГТУР убран: папки `sites/magtur/` и `sites/magtur-beliy/` удалены, на vizkod удалена `/works/magtur-beliy/`.
+- Вернуть при необходимости: `git checkout 4fc2fd0 -- sites/magtur sites/magtur-beliy`.
+- Единственная версия теперь — «Дерево»: `sites/magtur-new/` (см. README там).
