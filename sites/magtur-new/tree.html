@@ -345,7 +345,7 @@ html,body{background:var(--cer)!important;color:var(--ink2)!important}
  .form3 input{padding:10px 12px;font-size:.82rem}.form3 .btn2{padding:11px 12px;font-size:.82rem}
  .stats{gap:10px}.stats b{font-size:1.1rem}.stats small{font-size:.62rem}
  .panel{--sl:8px;position:fixed;left:8px!important;right:8px!important;top:auto!important;bottom:8px;width:auto;max-height:62vh;border-radius:22px;z-index:30}
- #age{--t:24%!important;--sw:21%!important}#book{--sw:25%!important}#age p{font-size:.72rem}#age h2{font-size:1rem}#intro{--t:86%!important}.slicew span{display:none}
+ #age{--t:12.6%!important;--sw:21%!important}#book{--sw:25%!important}#age p{font-size:.72rem}#age h2{font-size:1rem}#intro{--t:86%!important}.slicew span{display:none}
  .gm{left:var(--xm);--gs:62px;--cl:22px}.gm b{font-size:.48rem;padding:5px 6px;margin-top:-6px}
 #yrNow{display:none}.slicew{margin-top:10px}.slicew img{width:80px}.slicew span{font-size:.5rem}
  .yr{font-size:.5rem}}
@@ -382,12 +382,13 @@ html,body{background:var(--cer)!important;color:var(--ink2)!important}
   <div class="side R" id="book" style="--t:22%"><p class="lbl">Заявка</p><h2>Осталось выбрать даты</h2>
    <form class="form3" id="form"><input id="fName" required placeholder="Имя"><input id="fPhone" required placeholder="Телефон или @telegram"><select id="fTour" hidden></select><button class="btn2" type="submit">Отправить</button></form></div>
   <div class="panel"></div></div>
- <div class="seg"><img class="tsg" src="gear/tree4.webp" alt="">
-  <div class="side L" id="age" style="--t:8%"><p class="lbl">Корни</p><h2>Растём с 2013 года</h2><p>Каждый год — новое кольцо: новые маршруты, гиды и люди, которые возвращаются.</p>
+ <div class="seg"><img class="tsg" src="gear/treeB.webp" alt="" data-my=".52">
+  <span class="yr" style="top:58%">2013</span>
+  <div class="side L" id="age" style="--t:4.2%"><p class="lbl">Корни</p><h2>Растём с 2013 года</h2><p>Каждый год — новое кольцо: новые маршруты, гиды и люди, которые возвращаются.</p>
    <div class="stats"><div><b class="yrs">13</b><small>лет</small></div><div><b>20 000+</b><small>туристов</small></div><div><b>19</b><small>маршрутов</small></div></div>
    <div class="slicew" id="sliceBtn" role="button" tabindex="0" aria-label="Открыть кольца"><img src="gear/slice.webp" alt="Спил с годовыми кольцами"><span><b class="yrs">13</b> колец — <b class="yrs">13</b> лет</span></div></div>
   <div class="panel"></div></div>
-<div class="rootsw"><img src="gear/roots3.webp" alt=""><span class="yr" style="top:22%">2013</span></div>
+
 </div>
 <footer class="foot2">МАГТУР · авторские туры по Кавказу · <a href="https://t.me/MAGTOURsales" target="_blank" rel="noopener">Telegram @MAGTOURsales</a></footer>
 </div>
@@ -451,7 +452,7 @@ async function alpha(img){if(AL.has(img.src))return AL.get(img.src);await img.de
 
 /* y of the branch (longest opaque run) in column cx of a segment image */
 function branchY(img,A,cx){const r=img.getBoundingClientRect(),sc=r.width/A.w,ix=Math.round((cx-r.left)/sc);if(ix<2||ix>A.w-3)return null;
- let best=[0,0],run=0;for(let y=0;y<A.h;y++){let a=0;for(let k=-2;k<=2;k++)a+=A.d[(y*A.w+ix+k)*4+3];if(a>5*120){run++;if(run>best[0])best=[run,y]}else run=0}
+ let best=[0,0],run=0;const YM=Math.round(A.h*(+img.dataset.my||1));for(let y=0;y<YM;y++){let a=0;for(let k=-2;k<=2;k++)a+=A.d[(y*A.w+ix+k)*4+3];if(a>5*120){run++;if(run>best[0])best=[run,y]}else run=0}
  return best[0]<2?null:r.top+(best[1]-best[0]/2)*sc}
 let cx0=0;async function hang(){for(const im of document.querySelectorAll('img.tsg'))await alpha(im);for(const g of document.querySelectorAll('.seg .gi img'))await alpha(g);
  for(const seg of document.querySelectorAll('.seg')){const img=seg.querySelector('img.tsg'),A=AL.get(img.src),sr=seg.getBoundingClientRect();
