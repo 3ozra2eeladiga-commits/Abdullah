@@ -165,22 +165,9 @@ function xmas(){if(!document.documentElement.classList.contains('xmas'))return;d
    e.style.setProperty('--c1',c1);e.style.setProperty('--c2',c2);e.style.setProperty('--s',(mob?sz*.75:sz)+'px');e.style.setProperty('--l',(mob?l*.7:l)+'px');e.style.setProperty('--w',(-Math.random()*5).toFixed(2)+'s');seg.appendChild(e)})})}
 
 /* underground roots: draw organic roots from the trunk base down to every review's knot */
-(function(){const sec=$('reviews'),svg=$('uroots');if(!sec)return;
+(function(){const sec=$('reviews');if(!sec)return;
  const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target)}}),{threshold:.2});
- sec.querySelectorAll('.rvw').forEach(r=>io.observe(r));
- function rnd(a){let x=Math.sin(a*99.13)*43758.5;return x-Math.floor(x)}
- function draw(){const sr=sec.getBoundingClientRect(),W=sr.width,H=sr.height;svg.setAttribute('viewBox',`0 0 ${W} ${H}`);let p='';
-  const cx=W/2,top=-20;const knots=[...sec.querySelectorAll('.knot')].map(k=>{const r=k.getBoundingClientRect();return [r.left+r.width/2-sr.left,r.top+r.height/2-sr.top]});
-  const grad=`<defs><linearGradient id="rg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6b4a30"/><stop offset="1" stop-color="#3b281a"/></linearGradient></defs>`;
-  knots.forEach(([x,y],i)=>{const sx=cx+(rnd(i+1)-.5)*W*.12,w0=Math.max(2.2,9-i*.8);
-   const c1x=sx+(x-sx)*.15+(rnd(i+3)-.5)*80,c1y=top+(y-top)*.35,c2x=x+(rnd(i+5)-.5)*120,c2y=y-(y-top)*.25;
-   p+=`<path d="M${sx} ${top} C${c1x} ${c1y} ${c2x} ${c2y} ${x} ${y}" stroke="url(#rg)" stroke-width="${w0}" opacity=".95"/>`;
-   p+=`<path d="M${sx} ${top} C${c1x} ${c1y} ${c2x} ${c2y} ${x} ${y}" stroke="rgba(255,225,180,.12)" stroke-width="${w0*.35}" transform="translate(-1 -1)"/>`;
-   for(let k=0;k<3;k++){const t=.35+k*.2,bx=(1-t)**3*sx+3*(1-t)**2*t*c1x+3*(1-t)*t*t*c2x+t**3*x,by=(1-t)**3*top+3*(1-t)**2*t*c1y+3*(1-t)*t*t*c2y+t**3*y,dir=rnd(i*7+k)>.5?1:-1,len=40+rnd(i+k*3)*90;
-    p+=`<path d="M${bx} ${by} q${dir*len*.5} ${len*.3} ${dir*len} ${len*.75}" stroke="#4a3322" stroke-width="${Math.max(1,w0*.3)}" opacity=".8"/>`}});
-  for(let j=0;j<7;j++){const x=W*rnd(j+40),y=H*(.2+rnd(j+50)*.75);p+=`<ellipse cx="${x}" cy="${y}" rx="${4+rnd(j)*8}" ry="${3+rnd(j+1)*5}" fill="#5a4636" opacity=".55"/>`}
-  svg.innerHTML=grad+p}
- })();
+ sec.querySelectorAll('.rvw').forEach(r=>io.observe(r))})();
 
 /* booking: tapping the small form opens a full-screen sheet with big fields (no zoom, easy typing) */
 (function(){const form=$('form'),home=form.parentNode,next=form.nextSibling,sheet=$('bks');
