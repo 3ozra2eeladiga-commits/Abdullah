@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ru">
+<html lang="ru" class="locked">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -340,6 +340,35 @@ html,body{background:var(--cer)!important;color:var(--ink2)!important}
 .slicew span::after{content:""!important}
 .rootbtn{position:absolute;left:30%;width:40%;top:62%;height:34%;z-index:3;background:none;border:0;cursor:pointer;pointer-events:auto}
 @media(max-width:760px){.rg-box{grid-template-columns:auto minmax(0,1fr)!important}.mt{width:74px;grid-row:1}.rg-disc{grid-row:1;width:100%!important;max-width:280px;justify-self:center}.rg-t{grid-column:1/-1}.slicew::after{font-size:.46rem;padding:5px 7px}}
+/* ===== intro ===== */
+html.locked,html.locked body{overflow:hidden}
+.intr{position:fixed;inset:0;z-index:100;background:radial-gradient(ellipse 80% 70% at 50% 45%,#f6f0e6 0%,#ece4d8 60%,#e0d4c1 100%);display:grid;place-items:center;transition:opacity 1s ease,visibility 1s}
+.intr.out{opacity:0;visibility:hidden}
+.in-stage{position:relative;width:min(1000px,100%);height:100%}
+.in-br{position:absolute;left:50%;top:40%;width:min(1000px,120vw);transform:translateX(-50%);filter:drop-shadow(0 16px 12px rgba(80,60,35,.25));opacity:0;animation:brin 1.4s ease .2s forwards}
+@keyframes brin{from{opacity:0;transform:translateX(-50%) translateY(10px)}to{opacity:1;transform:translateX(-50%)}}
+.bird{position:absolute;left:0;top:0;width:var(--bw,clamp(64px,7vw,104px));transform:translate(var(--sx,120vw),var(--sy,-20vh));z-index:2}
+.bird svg{display:block;width:100%;overflow:visible}
+.bird .wg{transform-origin:58px 44px;animation:flap .26s ease-in-out infinite alternate}
+@keyframes flap{from{transform:scaleY(1)}to{transform:scaleY(-.75)}}
+.bird .fw,.bird .lg{opacity:0}
+.bird.fly{animation:fly 3.2s cubic-bezier(.3,.1,.2,1) .6s forwards}
+@keyframes fly{0%{transform:translate(var(--sx),var(--sy)) rotate(-8deg)}55%{transform:translate(calc(var(--lx) + 18vw),calc(var(--ly) - 22vh)) rotate(6deg)}85%{transform:translate(calc(var(--lx) + 10px),calc(var(--ly) - 26px)) rotate(14deg)}100%{transform:translate(var(--lx),var(--ly)) rotate(0)}}
+.bird.landed .wg{animation:none;opacity:0}.bird.landed .fw,.bird.landed .lg{opacity:1}
+.bird.landed{animation:hop 3.6s ease-in-out infinite!important;transform:translate(var(--lx),var(--ly))}
+@keyframes hop{0%,70%,100%{transform:translate(var(--lx),var(--ly))}76%{transform:translate(var(--lx),calc(var(--ly) - 6px)) rotate(-4deg)}82%{transform:translate(var(--lx),var(--ly))}}
+.in-t{position:absolute;left:0;right:0;top:60%;display:grid;justify-items:center;gap:16px;text-align:center;padding:0 20px}
+.in-t b{font:900 clamp(2.6rem,9vw,5.2rem)/.85 Onest;letter-spacing:-.05em;color:var(--ink2);opacity:0;animation:fadeup 1.2s ease 1.4s forwards}
+.in-t small{font:600 .7rem/1 "JetBrains Mono",monospace;letter-spacing:.22em;text-transform:uppercase;color:#9a856b;opacity:0;animation:fadeup 1.2s ease 1.8s forwards}
+@keyframes fadeup{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.in-go{margin-top:10px;border:0;border-radius:99px;padding:16px 30px;font:800 1rem Onest;background:#2b241c;color:#f8f2e8;cursor:pointer;opacity:0;animation:fadeup 1s ease 2.2s forwards;transition:background .4s,box-shadow .4s}
+.in-go:disabled{background:#b9ab97;cursor:default}
+.in-go.ready{box-shadow:0 0 0 6px rgba(255,214,140,.45),0 0 30px rgba(255,180,80,.6)}
+.in-p{font:600 .62rem/1 "JetBrains Mono",monospace;letter-spacing:.14em;color:#9a856b;opacity:0;animation:fadeup 1s ease 2.2s forwards}
+.snd{position:fixed;right:14px;bottom:14px;z-index:40;width:46px;height:46px;border-radius:50%;border:0;background:rgba(246,240,230,.7);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);box-shadow:0 6px 16px -6px rgba(60,40,20,.5);cursor:pointer;display:grid;place-items:center}
+.snd svg{width:22px;height:22px;fill:none;stroke:#2b241c;stroke-width:2;stroke-linecap:round}
+.snd.off .w{display:none}.snd:not(.off) .x{display:none}
+.credits{font-size:.7rem;color:var(--mist);margin-top:6px}
 /* list panel */
 .panel{position:absolute;z-index:6;top:8%;width:var(--sw,30%);max-height:84%;overflow:auto;background:rgba(246,240,230,.42);-webkit-backdrop-filter:blur(6px) saturate(1.1);backdrop-filter:blur(6px) saturate(1.1);border:1px solid rgba(255,255,255,.55);border-radius:20px;padding:16px;box-shadow:0 30px 60px -30px rgba(80,55,25,.45);display:none;pointer-events:auto}
 .panel.on{display:block;animation:pin .35s ease}
@@ -375,6 +404,18 @@ html,body{background:var(--cer)!important;color:var(--ink2)!important}
 </head>
 <body>
 <div class="plate" aria-hidden="true"></div>
+<div class="intr" id="intro0"><div class="in-stage" id="inStage">
+ <img class="in-br" id="inBr" src="gear/br2.webp" alt="">
+ <div class="bird" id="bird"><svg viewBox="0 0 120 80" aria-hidden="true"><g fill="#3a2a1c">
+  <path d="M32 48 L8 38 L15 49 L7 59 Z"/><path d="M30 48 C40 36 70 33 86 39 C96 43 99 50 92 55 C80 61 50 63 30 48Z"/>
+  <circle cx="90" cy="40" r="9"/><path d="M98 38 L108 41 L98 44Z" fill="#c9862f"/><circle cx="93" cy="38" r="1.6" fill="#f3e7d2"/>
+  <path class="wg" d="M52 44 C46 20 60 6 80 2 C73 18 70 32 66 46Z"/>
+  <path class="fw" d="M44 46 C54 40 72 40 80 46 C70 52 54 53 44 46Z" fill="#2a1d12"/>
+  <path class="lg" d="M60 58 L58 70 M70 58 L70 70" stroke="#3a2a1c" stroke-width="2.4" fill="none"/></g></svg></div>
+ <div class="in-t"><b>МАГТУР</b><small>Авторские туры по Кавказу · с 2013</small>
+  <button class="in-go" id="inGo" type="button" disabled>Войти</button><span class="in-p" id="inP">загружаем лес… 0%</span></div></div></div>
+<button class="snd off" id="snd" type="button" aria-label="Звук" hidden><svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z" fill="#2b241c" stroke="none"/><path class="w" d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12"/><path class="x" d="M16 9l5 6M21 9l-5 6"/></svg></button>
+
 <div class="page">
 <div class="top2"><span class="logo">МАГТУР</span><nav class="nav2"><a href="#tours">Туры</a><a href="#guides">Гиды</a><a href="#book">Заявка</a></nav></div>
 <div class="tree" id="tree">
@@ -413,7 +454,7 @@ html,body{background:var(--cer)!important;color:var(--ink2)!important}
   <div class="panel"></div></div>
 
 </div>
-<footer class="foot2">МАГТУР · авторские туры по Кавказу · <a href="https://t.me/MAGTOURsales" target="_blank" rel="noopener">Telegram @MAGTOURsales</a></footer>
+<footer class="foot2">МАГТУР · авторские туры по Кавказу · <a href="https://t.me/MAGTOURsales" target="_blank" rel="noopener">Telegram @MAGTOURsales</a><div class="credits">Музыка: Э. Сати «Гимнопедия №1», гитара — Michael Laucke (общественное достояние, Wikimedia Commons). Звуки: лес — Martynas Baranauskas, archive.org; река — Wikimedia Commons (общественное достояние).</div></footer>
 </div>
 <div class="rg" id="rg" hidden><div class="rg-box" role="dialog" aria-modal="true"><button class="rg-x" type="button" id="rgX" aria-label="Закрыть">×</button>
  <div class="mt" aria-hidden="true"><img src="gear/tree0.webp" alt=""><img src="gear/tree1.webp" alt=""><img src="gear/tree2.webp" alt=""><img src="gear/tree3.webp" alt=""><img src="gear/treeB.webp" alt=""></div>
@@ -489,7 +530,7 @@ let cx0=0;async function hang(){for(const im of document.querySelectorAll('img.t
   const cx=sr.left+parseFloat(getComputedStyle(m).left),y=A&&branchY(img,A,cx);if(y!=null)m.style.setProperty('--y',(y-sr.top-2)+'px');m.style.setProperty('--dl',(-((cx0++)*1.3)%6)+'s')}
  const hero=$('hero'),hi=hero.querySelector('img.tsg'),HA=AL.get(hi.src);
  for(const rp of hero.querySelectorAll('.sign .rp')){const r=rp.getBoundingClientRect(),y=branchY(hi,HA,r.left+r.width/2);if(y!=null)rp.style.setProperty('--rl',Math.max(16,Math.round(r.bottom-y))+'px')}}
-addEventListener('load',hang);let rz;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(hang,150)});
+addEventListener('load',()=>{hang().then(()=>{window.SITE_READY=true;window.dispatchEvent(new Event('siteready'))})});let rz;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(hang,150)});
 const G=[['g_greb_new','Александр Гребенюк','Эксперт по маршрутам','≈200','восхождений за 30 лет','Руководит Региональным научно-спортивным центром СКФО. Проверяет каждый маршрут на безопасность.'],
  ['g_umar_new','Умар Айдинов','Основатель МАГТУР','20+','лет в туризме','Собрал команду в 2013 году и сам придумывает маршруты. Возглавляет Региональный союз туриндустрии СКФО.'],
  ['g_ush_new2','Мария Ушакова','Эксперт по маршрутам','20+','восхождений','Альпинистка и спортивный скалолаз. Отвечает за то, чтобы маршрут был по силам вашей группе.'],
@@ -536,6 +577,33 @@ document.querySelectorAll('.side').forEach(el=>{el.classList.add('rv');sideIO.ob
  const close=()=>{$('rg').hidden=true;$('rg').classList.remove('on');clearInterval(yt)};
  $('sliceBtn').addEventListener('click',e=>{e.stopPropagation();open()});$('rootBtn').addEventListener('click',e=>{e.stopPropagation();open()});$('sliceBtn').addEventListener('keydown',e=>{if(e.key==='Enter')open()});
  $('rgX').onclick=close;$('rg').addEventListener('click',e=>{if(e.target===$('rg'))close()});document.addEventListener('keydown',e=>{if(e.key==='Escape')close()})})();
+
+/* ===== intro + sound ===== */
+(function(){const intro=$('intro0'),go=$('inGo'),P=$('inP'),bird=$('bird'),br=$('inBr'),stage=$('inStage');let animDone=false,landed=false;
+ const imgs=[...document.images];let shown=0;
+ const prog=()=>{const n=imgs.filter(i=>i.complete).length,pc=Math.round(n/imgs.length*100);shown=Math.max(shown,Math.min(pc,window.SITE_READY?100:96));P.textContent=(shown<100?'загружаем лес… ':'лес готов · ')+shown+'%';};
+ const tick=setInterval(()=>{prog();if(window.SITE_READY&&animDone){clearInterval(tick);prog();go.disabled=false;go.classList.add('ready');go.textContent='Войти в лес'}},200);
+ async function place(){await br.decode().catch(()=>{});const A=await alpha(br),sr=stage.getBoundingClientRect(),r=br.getBoundingClientRect(),x=r.left+r.width*.62,y=branchY(br,A,x)||r.top+r.height*.5;
+  const bw=bird.offsetWidth,bh=bw*80/120;stage.style.setProperty('--lx',(x-sr.left-bw*.5)+'px');stage.style.setProperty('--ly',(y-sr.top-bh*.86)+'px');
+  bird.style.setProperty('--lx',(x-sr.left-bw*.5)+'px');bird.style.setProperty('--ly',(y-sr.top-bh*.86)+'px');bird.style.setProperty('--sx',(sr.width+80)+'px');bird.style.setProperty('--sy',(-sr.top-120)+'px');
+  bird.classList.add('fly')}
+ bird.addEventListener('animationend',e=>{if(e.animationName==='fly'){bird.classList.add('landed');landed=true;setTimeout(()=>animDone=true,500)}});
+ place();setTimeout(()=>{animDone=true},9000);
+ /* sound: music + nature layers that change with scroll */
+ let ctx,G={},on=false;const snd=$('snd');
+ async function load(u){const r=await fetch(u);const b=await r.arrayBuffer();return await new Promise((ok,no)=>ctx.decodeAudioData(b,ok,no))}
+ async function startAudio(){try{ctx=new (window.AudioContext||window.webkitAudioContext)();const master=ctx.createGain();master.gain.value=1;master.connect(ctx.destination);G.master=master;
+  const defs=[['music','audio/music.mp3',.0],['forest','audio/forest.mp3',.0],['river','audio/river.mp3',.0]];
+  await Promise.all(defs.map(async([k,u])=>{const buf=await load(u);const s=ctx.createBufferSource();s.buffer=buf;s.loop=true;s.loopStart=.06;s.loopEnd=buf.duration-.06;const g=ctx.createGain();g.gain.value=0;s.connect(g);g.connect(master);s.start(0,.06);G[k]=g}));
+  on=true;snd.hidden=false;snd.classList.remove('off');mix(true)}catch(e){console.warn('audio',e)}}
+ function mix(first){if(!ctx||!G.music)return;const max=document.documentElement.scrollHeight-innerHeight,p=max>0?scrollY/max:0,t=ctx.currentTime,ss=(a,b,x)=>{x=Math.min(1,Math.max(0,(x-a)/(b-a)));return x*x*(3-2*x)};
+  const v={music:.42,forest:.55*(1-ss(.35,.75,p))+.08,river:.5*ss(.3,.78,p)};for(const k in v)G[k].gain.setTargetAtTime(v[k],t,first?1.2:.6)}
+ addEventListener('scroll',()=>mix(false),{passive:true});
+ snd.onclick=()=>{if(!ctx)return;on=!on;snd.classList.toggle('off',!on);G.master.gain.setTargetAtTime(on?1:0,ctx.currentTime,.3)};
+ document.addEventListener('visibilitychange',()=>{if(!ctx)return;document.hidden?ctx.suspend():(on&&ctx.resume())});
+ go.onclick=()=>{if(go.disabled)return;startAudio();intro.classList.add('out');document.documentElement.classList.remove('locked');setTimeout(()=>intro.remove(),1200);
+  setTimeout(()=>pingSeq([...SEGS[1].querySelectorAll('.gi')]),1500)};
+})();
 /* form */
 $('fTour').innerHTML='<option value="">Пока не знаю — помогите выбрать</option>'+T.map(t=>`<option value="${t.id}">${t.name}</option>`).join('');
 $('form').onsubmit=e=>{e.preventDefault();const t=T.find(x=>x.id==$('fTour').value);
