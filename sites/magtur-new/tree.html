@@ -318,6 +318,15 @@ html,body{background:var(--cer)!important;color:var(--ink2)!important}
 .rg-t p{margin:0;color:#3d3226;line-height:1.55}
 .rg-t .stats b{font-size:2rem}
 @media(max-width:760px){.rg{padding:0;place-items:end stretch}.rg-box{grid-template-columns:1fr;gap:16px;padding:22px 18px 26px;border-radius:24px 24px 0 0;max-height:96vh}.rg-disc{width:min(78vw,320px);justify-self:center}.rg-yr{font-size:3rem}}
+/* glow v2: light around the item silhouette */
+.gi::before{display:none!important}
+.gi img{transition:scale .5s cubic-bezier(.2,.8,.2,1)}
+.gi.ping img{animation:pglow 1.7s ease-out 1!important}
+@keyframes pglow{0%{filter:drop-shadow(0 22px 18px rgba(80,60,35,.32));scale:1}30%{filter:drop-shadow(0 0 4px #fff) drop-shadow(0 0 14px rgba(255,214,140,1)) drop-shadow(0 0 30px rgba(255,165,50,.95)) brightness(1.12);scale:1.07}100%{filter:drop-shadow(0 22px 18px rgba(80,60,35,.32));scale:1}}
+.gi.on img{scale:1.06;animation:oglow 2.8s ease-in-out infinite!important}
+@keyframes oglow{0%,100%{filter:drop-shadow(0 0 4px #fff) drop-shadow(0 0 12px rgba(255,214,140,.95)) drop-shadow(0 0 24px rgba(255,165,50,.8)) brightness(1.06)}50%{filter:drop-shadow(0 0 5px #fff) drop-shadow(0 0 18px rgba(255,214,140,1)) drop-shadow(0 0 36px rgba(255,165,50,1)) brightness(1.12)}}
+.gi.ping .tg{animation:ptag 1.7s ease-out 1}
+@keyframes ptag{30%{background-color:#2b241c;color:#f8f2e8}}
 /* list panel */
 .panel{position:absolute;z-index:6;top:8%;width:var(--sw,30%);max-height:84%;overflow:auto;background:rgba(246,240,230,.42);-webkit-backdrop-filter:blur(6px) saturate(1.1);backdrop-filter:blur(6px) saturate(1.1);border:1px solid rgba(255,255,255,.55);border-radius:20px;padding:16px;box-shadow:0 30px 60px -30px rgba(80,55,25,.45);display:none;pointer-events:auto}
 .panel.on{display:block;animation:pin .35s ease}
@@ -497,7 +506,7 @@ function startGal(){const tr=$('mtrack');if(!tr)return;const dots=[...document.q
 
 /* 1. sequential glow of gear */
 function pingSeq(list){list.forEach((g,i)=>setTimeout(()=>{if(g.classList.contains('on'))return;g.classList.remove('ping');void g.offsetWidth;g.classList.add('ping')},i*520))}
-document.querySelectorAll('.gi').forEach(g=>g.addEventListener('animationend',e=>{if(e.animationName==='ping')g.classList.remove('ping')}));
+document.querySelectorAll('.gi').forEach(g=>g.addEventListener('animationend',e=>{if(e.animationName==='pglow')g.classList.remove('ping')}));
 const segIO=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting)pingSeq([...e.target.querySelectorAll('.gi')].sort((a,b)=>parseFloat(getComputedStyle(a).left)-parseFloat(getComputedStyle(b).left)))}),{threshold:.45});
 SEGS.slice(1).forEach(sg=>segIO.observe(sg));
 document.querySelectorAll('a[href="#tours"]').forEach(a=>a.addEventListener('click',()=>setTimeout(()=>pingSeq([...SEGS[1].querySelectorAll('.gi')]),700)));
