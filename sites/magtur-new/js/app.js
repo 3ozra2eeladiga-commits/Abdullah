@@ -178,7 +178,8 @@ function xmas(){if(!document.documentElement.classList.contains('xmas'))return;d
  sec.querySelectorAll('.rvw').forEach(r=>{const name=r.querySelector('footer b').textContent.trim(),b=document.createElement('button');
   b.type='button';b.className='amb';b.setAttribute('style',r.getAttribute('style'));b.setAttribute('aria-label','Отзыв: '+name);
   b.innerHTML=`“<small>${name}<i>★★★★★</i></small>`;
-  b.onclick=()=>{C.innerHTML='';const k=r.cloneNode(true);k.querySelector('.knot')?.remove();C.appendChild(k);pop.hidden=false};box.appendChild(b)});
+  b.onclick=()=>{$('ahint')?.classList.add('gone');try{localStorage.setItem('mt_amb','1')}catch(e){};C.innerHTML='';const k=r.cloneNode(true);k.querySelector('.knot')?.remove();C.appendChild(k);pop.hidden=false};box.appendChild(b)});
+ try{if(localStorage.getItem('mt_amb'))$('ahint')?.classList.add('gone')}catch(e){}
  const close=()=>{pop.hidden=true};$('rvpX').onclick=close;pop.addEventListener('click',e=>{if(e.target===pop)close()});
  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!pop.hidden)close()})})();
 
