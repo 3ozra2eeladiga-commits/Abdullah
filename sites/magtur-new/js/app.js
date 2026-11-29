@@ -29,6 +29,10 @@ function branchFrac(img,A,xf){const ix=Math.round(xf*A.w);if(ix<2||ix>A.w-3)retu
  let best=[0,0],run=0;for(let y=0;y<YM;y++){let a=0;for(let k=-2;k<=2;k++)a+=A.d[(y*A.w+ix+k)*4+3];if(a>5*120){run++;if(run>best[0])best=[run,y]}else run=0}
  return best[0]<2?null:(best[1]-best[0]/2)/A.h}
 const xfOf=(el,seg)=>{const m=MQ.matches,v=el.style.getPropertyValue(m?'--xm':'--x')||el.style.getPropertyValue('--x');return parseFloat(v)/100};
+/* подпись вещи не должна вылезать за край экрана: сдвигаем её внутрь (вещь остаётся на ветке) */
+function fitTags(){document.querySelectorAll('.gi .tg').forEach(t=>{t.style.translate='';const r=t.getBoundingClientRect();if(!r.width)return;const W=innerWidth,m=6;
+ const d=r.right>W-m?W-m-r.right:(r.left<m?m-r.left:0);if(d)t.style.translate=Math.round(d)+'px 0'})}
+addEventListener('resize',()=>setTimeout(fitTags,200));
 async function hang(){for(const im of document.querySelectorAll('img.tsg'))await alpha(im);for(const g of document.querySelectorAll('.seg .gi img'))await alpha(g);
  for(const seg of document.querySelectorAll('.seg')){const img=seg.querySelector('img.tsg'),A=AL.get(img.src);if(!A)continue;
   for(const g of seg.querySelectorAll('.gi')){const im=g.querySelector('img'),B=AL.get(im.src);let ax=.5;
@@ -39,7 +43,10 @@ async function hang(){for(const im of document.querySelectorAll('img.tsg'))await
   const yf=branchFrac(img,A,xfOf(m,seg));if(yf!=null)m.style.setProperty('--y',(yf*100-.2)+'%');m.style.setProperty('--dl',(-((cx0++)*1.3)%6)+'s')}
  const hero=$('hero'),hi=hero.querySelector('img.tsg'),HA=AL.get(hi.src);
  for(const rp of hero.querySelectorAll('.sign .rp')){const r=rp.getBoundingClientRect(),y=branchY(hi,HA,r.left+r.width/2);if(y!=null)rp.style.setProperty('--rl',Math.max(16,Math.round(r.bottom-y))+'px')}}
-addEventListener('load',()=>{const ci=$('cplImg');if(ci){const a=new Image();a.onload=()=>{ci.src=a.src};a.src=ci.dataset.anim}hang().then(()=>{xmas();window.SITE_READY=true;window.dispatchEvent(new Event('siteready'))})});let rz;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(()=>hang().then(xmas),150)});
+addEventListener('load',()=>{const ci=$('cplImg');if(ci){const a=new Image();a.onload=()=>{ci.src=a.src};a.src=ci.dataset.anim}hang().then(()=>{xmas();fitTags();window.__hw=innerWidth;
+ /* плавность: заранее распаковать все картинки дерева и вещей, пока идёт заставка — иначе телефон делает это в момент входа и подтормаживает */
+ const pics=[...document.querySelectorAll('.page img')].filter(i=>i.loading!=='lazy');
+ return Promise.race([Promise.all(pics.map(i=>i.decode?i.decode().catch(()=>{}):0)),new Promise(r=>setTimeout(r,6000))])}).then(()=>{window.SITE_READY=true;window.dispatchEvent(new Event('siteready'))})});let rz;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(()=>hang().then(xmas),150)});
 const G=[['g_greb_new','Александр Гребенюк','Эксперт по маршрутам','≈200','восхождений за 30 лет','Руководит Региональным научно-спортивным центром СКФО. Проверяет каждый маршрут на безопасность.'],
  ['g_umar_new','Умар Айдинов','Основатель МАГТУР','20+','лет в туризме','Собрал команду в 2013 году и сам придумывает маршруты. Возглавляет Региональный союз туриндустрии СКФО.'],
  ['g_ush_new2','Мария Ушакова','Эксперт по маршрутам','20+','восхождений','Альпинистка и спортивный скалолаз. Отвечает за то, чтобы маршрут был по силам вашей группе.'],
@@ -52,7 +59,7 @@ document.querySelectorAll('.gdb,.gm').forEach(b=>b.addEventListener('click',()=>
 document.addEventListener('click',e=>{const r=e.target.closest('.tr');if(!r)return;const t=T.find(x=>x.id==r.dataset.id);
   $('mdIn').innerHTML=`${galHTML(t)}<div class="md-b"><small class="lbl" style="margin:0">${TYPES[t.type]} · ${t.reg}</small><h3>${t.name}</h3>
   <div class="md-f"><div><small>Длительность</small>${t.d} дн. / ${t.n} ноч.</div><div><small>Сезон</small>${period(t)}</div><div><small>Возраст</small>от ${t.age} лет</div><div><small>Нагрузка</small>${DIFF[t.diff]||'—'}</div></div>
-  <div class="md-a"><button class="btn solid" type="button" id="mdBook">Хочу этот тур</button><a class="btn" href="${t.url}" target="_blank" rel="noopener">Программа ↗</a></div></div>`;
+  <div class="md-a"><button class="btn solid" type="button" id="mdBook">Хочу этот тур</button><a class="btn" href="${t.url}" target="_blank" rel="noopener">Программа ↗︎</a></div></div>`;
   $('md').hidden=false;startGal();$('mdBook').onclick=()=>{$('fTour').value=t.id;$('md').hidden=true;$('book').scrollIntoView({behavior:'smooth'})}});
 const mdClose=()=>{$('md').hidden=true;clearInterval(GT)};$('mdX').onclick=mdClose;$('md').onclick=e=>{if(e.target===$('md'))mdClose()};
 let GT;
@@ -105,7 +112,9 @@ document.querySelectorAll('.side').forEach(el=>{el.classList.add('rv');sideIO.ob
  let ctx,G={},on=false,BUF={};const snd=$('snd');
 /* files are downloaded early; the AudioContext itself is created inside the tap (iPhone requires that) */
  const KEYS=['wind','forest','music','river','hawk','drop'],raw={};KEYS.forEach(k=>{raw[k]=fetch('audio/'+k+'.mp3').then(r=>r.arrayBuffer()).catch(()=>null)});
- const ready={};function decodeAll(){KEYS.forEach(k=>ready[k]=raw[k].then(b=>b?new Promise((ok,no)=>ctx.decodeAudioData(b.slice(0),ok,no)):null).then(x=>{if(x)BUF[k]=x}).catch(e=>console.warn('audio',k,e)))}
+ const ready={};/* звуки распаковываются по очереди, не все сразу: так вход в лес не подтормаживает (сначала лёгкие, музыка — когда заставка уже исчезла) */
+ const DELAY={drop:0,wind:0,forest:700,music:1400,river:2000,hawk:2400,silence:0};
+ function decodeAll(){KEYS.forEach(k=>ready[k]=raw[k].then(b=>new Promise(r=>setTimeout(()=>r(b),DELAY[k]||0))).then(b=>b?new Promise((ok,no)=>ctx.decodeAudioData(b.slice(0),ok,no)):null).then(x=>{if(x)BUF[k]=x}).catch(e=>console.warn('audio',k,e)))}
  let master;function chain(k,buf,lp){const src=ctx.createBufferSource();src.buffer=buf;src.loop=true;src.loopStart=.06;src.loopEnd=buf.duration-.06;const g=ctx.createGain();g.gain.value=0;
   if(lp){const f=ctx.createBiquadFilter();f.type='lowpass';f.frequency.value=lp;f.Q.value=.4;src.connect(f);f.connect(g)}else src.connect(g);g.connect(master);src.start(0,.06);G[k]=g}
  const ss=(a,b,x)=>{x=Math.min(1,Math.max(0,(x-a)/(b-a)));return x*x*(3-2*x)};
@@ -133,7 +142,7 @@ document.querySelectorAll('.side').forEach(el=>{el.classList.add('rv');sideIO.ob
  addEventListener('pagehide',()=>{if(ctx)ctx.suspend().catch(()=>{})});
  addEventListener('pageshow',()=>{wake();hang().then(xmas)});addEventListener('focus',wake);
 
- go.onclick=()=>{if(go.disabled)return;startAudio();setTimeout(()=>hang().then(xmas),400);intro.classList.add('out');document.documentElement.classList.remove('locked');setTimeout(()=>intro.remove(),1200);
+ go.onclick=()=>{if(go.disabled)return;startAudio();if(innerWidth!==window.__hw)setTimeout(()=>hang().then(()=>{xmas();fitTags();window.__hw=innerWidth}),1300);intro.classList.add('out');document.documentElement.classList.remove('locked');setTimeout(()=>intro.remove(),1200);
   setTimeout(()=>pingSeq([...SEGS[1].querySelectorAll('.gi')]),1500)};
 })();
 
@@ -146,7 +155,7 @@ document.querySelectorAll('.side').forEach(el=>{el.classList.add('rv');sideIO.ob
 
 /* click sound: real water drop recording (CC0, archive.org "The Designer's Choice" collection) — uses the main audio engine */
 (function(){function drop(){const ctx=window.__actx,buf=window.__dropBuf;if(!ctx||!buf)return;if(ctx.state!=='running')ctx.resume().catch(()=>{});const s=ctx.createBufferSource();s.buffer=buf;s.playbackRate.value=.94+Math.random()*.12;
-  const g=ctx.createGain();g.gain.value=.5;s.connect(g);g.connect(window.__amaster||ctx.destination);s.start()}
+  const g=ctx.createGain();g.gain.value=1.25;s.connect(g);g.connect(window.__amaster||ctx.destination);s.start()}
  document.addEventListener('click',e=>{if(e.target.closest('button,a,.gi,.gm,.tr,.slicew,.rootbtn,.gdb,[role=button]'))drop()},true)})();
 /* new year: greeting + gentle snow, Nov 15 – Jan 14 */
 (function(){const d=new Date(),m=d.getMonth(),day=d.getDate();const before=(m===10&&day>=15)||m===11,after=m===0&&day<=14;if(!before&&!after)return;
@@ -168,7 +177,7 @@ function xmas(){if(!document.documentElement.classList.contains('xmas'))return;d
 (function(){const sec=$('reviews');if(!sec)return;const box=sec.querySelector('.rvs'),pop=$('rvp'),C=$('rvpC');
  sec.querySelectorAll('.rvw').forEach(r=>{const name=r.querySelector('footer b').textContent.trim(),b=document.createElement('button');
   b.type='button';b.className='amb';b.setAttribute('style',r.getAttribute('style'));b.setAttribute('aria-label','Отзыв: '+name);
-  b.innerHTML=`${name[0].toUpperCase()}<small>${name}<i>★★★★★</i></small>`;
+  b.innerHTML=`“<small>${name}<i>★★★★★</i></small>`;
   b.onclick=()=>{C.innerHTML='';const k=r.cloneNode(true);k.querySelector('.knot')?.remove();C.appendChild(k);pop.hidden=false};box.appendChild(b)});
  const close=()=>{pop.hidden=true};$('rvpX').onclick=close;pop.addEventListener('click',e=>{if(e.target===pop)close()});
  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!pop.hidden)close()})})();

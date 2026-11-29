@@ -1,7 +1,7 @@
 // Автопроверка сайта МАГТУР перед каждой выкладкой.
 // Запуск:  node sites/magtur-new/tests/check.js
 // Если что-то сломано — печатает ✗ и завершается с кодом 1. Выкладывать только при «ВСЁ ХОРОШО».
-const {chromium,devices}=require('playwright');
+const {chromium,webkit,devices}=require('playwright');
 const fs=require('fs'),path=require('path');
 const ROOT=path.resolve(__dirname,'..');
 const PAGE=process.argv[2]||'tree.html';
@@ -13,6 +13,9 @@ const SCREENS=[
   ['узкий 375',{viewport:{width:375,height:700},isMobile:true,hasTouch:true}],
   ['iPhone Max 430',{viewport:{width:430,height:900},isMobile:true,hasTouch:true}],
   ['совсем узкий 308',{viewport:{width:308,height:600},isMobile:true,hasTouch:true}],
+  // настоящий движок Safari (как в iPhone). Если WebKit не установлен — см. README
+  ['Safari iPhone 13',{...devices['iPhone 13'],engine:'webkit'}],
+  ['Safari iPhone SE',{...devices['iPhone SE'],engine:'webkit'}],
 ];
 
 // нажать на элемент так же, как палец: прокрутить к нему и кликнуть (вещи качаются, поэтому без ожидания «покоя»)
@@ -32,8 +35,10 @@ async function open(b,opt){
 }
 
 (async()=>{
-  const b=await chromium.launch();
-  for(const [name,opt] of SCREENS){
+  const B={chromium:await chromium.launch()};
+  try{B.webkit=await webkit.launch()}catch(e){console.log('⚠ WebKit (Safari) не запустился: '+e.message.split('\n')[0]);bad++}
+  for(const [name,o] of SCREENS){
+    const {engine='chromium',...opt}=o;const b=B[engine];if(!b)continue;
     console.log('\n'+name);
     const {c,p,errs,miss}=await open(b,opt);
     // 1. Заставка: кнопка «Войти в лес» включается
@@ -47,6 +52,12 @@ async function open(b,opt){
     await p.evaluate(()=>scrollTo(0,0));await p.waitForTimeout(400);
     const w=await p.evaluate(()=>[document.documentElement.scrollWidth,innerWidth]);
     ok(w[0]<=w[1],`нет сдвига вбок (ширина ${w[0]} ≤ ${w[1]})`);
+    // 2б. Тексты и кнопки целиком на экране (не обрезаны краем)
+    const cut=await p.evaluate(()=>{const out=[];const W=innerWidth;
+      document.querySelectorAll('.uh,.uh>*,.amb,.ufoot a,.foot2,.credits summary,.side h2,.side p,.top2 a,.top2 b,.tg').forEach(e=>{
+        const r=e.getBoundingClientRect();if(!r.width||getComputedStyle(e).visibility==='hidden')return;
+        if(r.left<-1||r.right>W+1)out.push((e.className||e.tagName)+' ['+Math.round(r.left)+'…'+Math.round(r.right)+']')});return out});
+    ok(cut.length===0,'тексты и кнопки не обрезаны краем экрана'+(cut.length?': '+cut.slice(0,5).join(', '):''));
     // 3. Снаряжение висит на ветках (верёвка касается коры)
     const off=await p.evaluate(()=>{const out=[];document.querySelectorAll('.seg .gi').forEach(g=>{if(!g.offsetParent)return;
       const r=g.getBoundingClientRect();if(r.width<5)out.push((g.dataset.c||'?')+' пустое')});return out});
@@ -88,7 +99,7 @@ async function open(b,opt){
     ok(miss.length===0,'все файлы найдены'+(miss.length?': '+[...new Set(miss)].slice(0,5).join(', '):''));
     await c.close();
   }
-  await b.close();
+  for(const b of Object.values(B))await b.close();
   console.log(bad?`\n✗ НАЙДЕНО ПРОБЛЕМ: ${bad}. Не выкладывать.`:'\n✓ ВСЁ ХОРОШО — можно выкладывать.');
   process.exit(bad?1:0);
 })();
