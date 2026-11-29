@@ -227,6 +227,9 @@ html,body{background:var(--cer)!important;color:var(--ink2)!important}
 /* ===== ДЕРЕВО v2 ===== */
 :root{--tw:112%;--ov:-1.4525%}
 .gi img{animation:none!important;margin-top:0!important;transform:none!important;height:var(--S);width:auto;display:block}
+.seg .gi,.gm{transform-origin:var(--rx,50%) 0;animation:sw 6s ease-in-out infinite;animation-delay:var(--dl,0s)}
+@keyframes sw{0%,100%{rotate:-1.8deg}50%{rotate:1.8deg}}
+@media (prefers-reduced-motion:reduce){.seg .gi,.gm{animation:none}}
 .gi:not(.deco):hover img{filter:drop-shadow(0 22px 18px rgba(80,60,35,.32)) brightness(1.06)}
 .page{position:relative;overflow-x:clip}
 .tree{position:relative;width:var(--tw);margin-left:calc((100% - var(--tw)) / 2)}
@@ -241,7 +244,7 @@ html,body{background:var(--cer)!important;color:var(--ink2)!important}
 .top2{position:absolute;z-index:8}
 /* sign */
 .sign{position:absolute;left:50%;top:var(--st,40%);transform:translateX(-50%);z-index:5;display:grid;justify-items:center;gap:12px;text-align:center;padding:34px 54px 30px;background:linear-gradient(160deg,#fbf7ef,#efe6d6);border-radius:24px;box-shadow:0 26px 34px -22px rgba(80,55,25,.5),0 6px 12px -6px rgba(80,55,25,.25),inset 0 1px 0 #fff,inset 0 -3px 8px rgba(120,96,64,.15)}
-.sign .rp{position:absolute;bottom:100%;height:var(--rl,120px);margin:0}.sign .rp.l{left:16%}.sign .rp.r{right:16%}
+.sign .rp{position:absolute;bottom:100%;height:var(--rl,120px);margin:0}.sign .rp.l{left:22%}.sign .rp.r{right:22%}
 .sign b{font:900 clamp(3rem,8.5vw,7rem)/.85 Onest;letter-spacing:-.05em;color:var(--ink2)}
 .sign small{font:600 .72rem/1 "JetBrains Mono",monospace;letter-spacing:.2em;text-transform:uppercase;color:#9a856b}
 .sign p{margin:4px 0 2px;color:#5b4a36;font-size:1.05rem;line-height:1.45}
@@ -281,6 +284,19 @@ html,body{background:var(--cer)!important;color:var(--ink2)!important}
 .mcnt{position:absolute;left:14px;top:14px;background:rgba(0,0,0,.45);color:#fff;font:600 .7rem/1 "JetBrains Mono",monospace;letter-spacing:.1em;padding:7px 10px;border-radius:99px}
 @media(max-width:760px){.md{padding:0!important;place-items:end stretch!important}.md-box{max-height:94vh!important;border-radius:22px 22px 0 0!important}
  .mtrack img{aspect-ratio:4/5}.mnav{display:none}}
+.gm{position:absolute;left:var(--x);top:var(--y,30%);z-index:1;transform:translateX(-50%);display:grid;justify-items:center;background:none;border:0;padding:0;cursor:pointer;font:inherit;color:inherit;pointer-events:auto;--rx:50%}
+.gm .cd{display:block;width:2px;height:var(--cl,46px);background:linear-gradient(#4a3826,#6b5640);border-radius:2px}
+.gm img{width:var(--gs,122px);aspect-ratio:1;border-radius:50%;object-fit:cover;border:5px solid #efe3cc;box-shadow:0 0 0 1.5px #8a6a4c,0 18px 26px -12px rgba(60,40,20,.55);filter:grayscale(.15);transition:filter .3s,transform .3s}
+.gm:hover img{filter:none;transform:scale(1.04)}.gm.on img{filter:none;box-shadow:0 0 0 1.5px #8a6a4c,0 0 0 9px rgba(255,226,170,.65),0 18px 26px -12px rgba(60,40,20,.55)}
+.gm b{margin-top:-10px;background:#efe4cf;color:#4a3b2a;border-radius:6px;font:700 .68rem/1 "JetBrains Mono",monospace;letter-spacing:.06em;padding:7px 10px;box-shadow:0 5px 10px -5px rgba(80,60,35,.45);transform:rotate(-3deg);white-space:nowrap}
+/* hero: wood slice sign */
+.sign{background:none!important;box-shadow:none!important;padding:0!important;gap:16px!important}
+.sign .disc{position:relative;width:var(--dd,400px);aspect-ratio:1;background:url(gear/slice.webp) center/contain no-repeat;display:grid;place-content:center;justify-items:center;gap:10px;filter:drop-shadow(0 26px 24px rgba(70,45,20,.4))}
+.sign .rp{bottom:calc(100% - var(--dd,400px) * .086)!important;z-index:-1}
+.sign .disc b{color:#3a2210;font-size:calc(var(--dd,400px) * .19)!important;text-shadow:0 1px 0 rgba(255,236,200,.55),0 0 18px rgba(255,236,200,.65);letter-spacing:-.04em}
+.sign .disc small{background:rgba(58,34,16,.82);color:#f3e2c4!important;padding:7px 12px;border-radius:99px;font-size:calc(var(--dd,400px) * .025)!important;letter-spacing:.16em}
+.sign p{display:none}
+.sign .btn2.ghost{background:#f1e9dc}
 /* list panel */
 .panel{position:absolute;z-index:6;top:8%;width:var(--sw,30%);max-height:84%;overflow:auto;background:rgba(246,240,230,.42);-webkit-backdrop-filter:blur(6px) saturate(1.1);backdrop-filter:blur(6px) saturate(1.1);border:1px solid rgba(255,255,255,.55);border-radius:20px;padding:16px;box-shadow:0 30px 60px -30px rgba(80,55,25,.45);display:none;pointer-events:auto}
 .panel.on{display:block;animation:pin .35s ease}
@@ -289,8 +305,8 @@ html,body{background:var(--cer)!important;color:var(--ink2)!important}
 .panel .tr{width:100%;margin-top:8px;background:rgba(255,255,255,.55)}.panel .tr:hover{background:rgba(255,255,255,.85)}
 .gear-on .gi:not(.on){opacity:.45}
 /* roots */
-.rootsw{position:relative;margin-top:-5.49%;pointer-events:none;z-index:3}
-.rootsw img{display:block;position:relative;left:50%;width:132.57%;transform:translateX(-51.04%)}
+.rootsw{position:relative;margin-top:-7.09%;pointer-events:none;z-index:3}
+.rootsw img{display:block;position:relative;left:50%;width:137.8%;transform:translateX(-51.18%)}
 .slicew{display:grid;justify-items:start;gap:10px;margin-top:22px;pointer-events:none}
 .slicew img{width:clamp(110px,17vw,250px);filter:drop-shadow(0 22px 22px rgba(80,55,25,.35));transform:rotate(-6deg)}
 .slicew span{font:600 .68rem/1.4 "JetBrains Mono",monospace;letter-spacing:.14em;text-transform:uppercase;color:#9a856b}
@@ -308,7 +324,9 @@ html,body{background:var(--cer)!important;color:var(--ink2)!important}
  .form3 input{padding:10px 12px;font-size:.82rem}.form3 .btn2{padding:11px 12px;font-size:.82rem}
  .stats{gap:10px}.stats b{font-size:1.1rem}.stats small{font-size:.62rem}
  .panel{--sl:8px;position:fixed;left:8px!important;right:8px!important;top:auto!important;bottom:8px;width:auto;max-height:62vh;border-radius:22px;z-index:30}
- #age{--t:24%!important}#guides{--t:6%!important}#yrNow{display:none}.slicew{margin-top:10px}.slicew img{width:80px}.slicew span{font-size:.5rem}
+ #age{--t:24%!important;--sw:21%!important}#age p{font-size:.72rem}#age h2{font-size:1rem}#intro{--t:86%!important}.slicew span{display:none}
+ .gm{left:var(--xm);--gs:62px;--cl:22px}.gm b{font-size:.48rem;padding:5px 6px;margin-top:-6px}
+ .sign{--dd:236px;width:auto!important;padding:0!important;top:21%!important}#yrNow{display:none}.slicew{margin-top:10px}.slicew img{width:80px}.slicew span{font-size:.5rem}
  .yr{font-size:.5rem}}
 </style>
 </head>
@@ -318,24 +336,28 @@ html,body{background:var(--cer)!important;color:var(--ink2)!important}
 <div class="top2"><span class="logo">МАГТУР</span><nav class="nav2"><a href="#tours">Туры</a><a href="#guides">Гиды</a><a href="#book">Заявка</a></nav></div>
 <div class="tree" id="tree">
  <div class="seg" id="hero"><img class="tsg" src="gear/tree0.webp" alt="">
-  <div class="sign" style="--st:38%"><i class="rp l"></i><i class="rp r"></i><b>МАГТУР</b><small>Авторские туры по Кавказу · с 2013</small>
+  <div class="sign" style="--st:30%"><i class="rp l"></i><i class="rp r"></i><div class="disc"><b>МАГТУР</b><small>Авторские туры по Кавказу · с 2013</small></div>
    <p>Горы, лошади, лыжи и тишина.<br>Выберите, как отдыхать.</p>
    <div class="cta2"><a class="btn2" href="#tours">Выбрать тур ↓</a><a class="btn2 ghost" href="https://t.me/MAGTOURsales" target="_blank" rel="noopener">Telegram</a></div></div>
   <span class="yr" style="top:90%" id="yrNow">2026</span></div>
   <div class="seg" id="tours"><img class="tsg" src="gear/tree1.webp" alt="">
   <button class="gi" type="button" data-c="r:kbr" style="--x:62%;--xm:62%;--s:225px"><img src="gear/jacket.webp" alt="Эльбрус"><span class="tg">Эльбрус<em></em></span></button>
   <button class="gi" type="button" data-c="t:hike" style="--x:76%;--xm:79%;--s:210px"><img src="gear/boots.webp" alt="Пешком"><span class="tg">Пешком<em></em></span></button>
-  <div class="side L" style="--t:58%"><p class="lbl">Выберите, как отдыхать</p><h2>Нажмите на снаряжение</h2></div>
+  <button class="gm" type="button" data-g="0" style="--x:39%;--xm:39%"><i class="cd"></i><img src="img/g_greb_new.jpg" alt="Александр Гребенюк"><b>Гребенюк</b></button>
+  <div class="side L" id="intro" style="--t:74%"><p class="lbl">Выберите, как отдыхать</p><h2>Нажмите на снаряжение</h2></div>
   <div class="panel"></div></div>
  <div class="seg"><img class="tsg" src="gear/tree2.webp" alt="">
   <button class="gi" type="button" data-c="t:ski" style="--x:63%;--xm:63%;--s:255px"><img src="gear/ski.webp" alt="Горные лыжи"><span class="tg">Горные лыжи<em></em></span></button>
   <button class="gi" type="button" data-c="t:horse" style="--x:77%;--xm:79%;--s:225px"><img src="gear/bridle.webp" alt="Верхом"><span class="tg">Верхом<em></em></span></button>
+  <button class="gm" type="button" data-g="2" style="--x:12%;--xm:24%"><i class="cd"></i><img src="img/g_ush_new2.jpg" alt="Мария Ушакова"><b>Ушакова</b></button>
+  <button class="gm" type="button" data-g="3" style="--x:89%;--xm:38%"><i class="cd"></i><img src="img/g_hub_new.jpg" alt="Абдуррахман Хубиев"><b>Хубиев</b></button>
   <button class="gi" type="button" data-c="t:bus" style="--x:24%;--xm:66%;--s:205px"><img src="gear/camera.webp" alt="Экскурсии"><span class="tg">Экскурсии<em></em></span></button>
-  <button class="gi" type="button" data-c="t:rest" style="--x:36%;--xm:79%;--s:220px"><img src="gear/mug.webp" alt="Ретрит и отдых"><span class="tg">Ретрит и отдых<em></em></span></button>
-  <div class="side L" id="guides" style="--t:4%"><p class="lbl">Вас поведут</p><div class="gd3" id="gd"></div></div>
+  <button class="gi" type="button" data-c="t:rest" style="--x:36%;--xm:76%;--s:220px"><img src="gear/mug.webp" alt="Ретрит и отдых"><span class="tg">Ретрит и отдых<em></em></span></button>
+  
   <div class="panel"></div></div>
  <div class="seg"><img class="tsg" src="gear/tree3.webp" alt="">
-  <button class="gi" type="button" data-c="all:" style="--x:28%;--xm:27%;--s:250px"><img src="gear/pack.webp" alt="Все туры"><span class="tg">Все туры<em></em></span></button>
+  <button class="gm" type="button" data-g="1" style="--x:12%;--xm:35%"><i class="cd"></i><img src="img/g_umar_new.jpg" alt="Умар Айдинов"><b>Айдинов</b></button>
+  <button class="gi" type="button" data-c="all:" style="--x:28%;--xm:22.5%;--s:250px"><img src="gear/pack.webp" alt="Все туры"><span class="tg">Все туры<em></em></span></button>
   <div class="side R" id="book" style="--t:22%"><p class="lbl">Заявка</p><h2>Осталось выбрать даты</h2>
    <form class="form3" id="form"><input id="fName" required placeholder="Имя"><input id="fPhone" required placeholder="Телефон или @telegram"><select id="fTour" hidden></select><button class="btn2" type="submit">Отправить</button></form></div>
   <div class="panel"></div></div>
@@ -390,13 +412,13 @@ function placeGuides(){const m=MQ.matches,to=m?SEGS[4]:SEGS[2];
  ['.gi[data-c="t:bus"]','.gi[data-c="t:rest"]'].forEach(q=>{const e=document.querySelector(q);to.insertBefore(e,to.querySelector('.panel'))})}
 placeGuides();MQ.addEventListener('change',()=>{placeGuides();hang()});
 function side(p,b){const sr=b.closest('.seg').getBoundingClientRect(),r=b.getBoundingClientRect(),right=(r.left+r.width/2-sr.left)/sr.width>.5;p.classList.toggle('L',right);p.classList.toggle('R',!right);const t=Math.max(2,Math.min(60,(r.top-sr.top)/sr.height*100-8));p.style.top=t+'%'}
-function closeAll(){openC='';document.querySelectorAll('.gdb').forEach(x=>x.classList.remove('on'));document.querySelectorAll('.panel').forEach(p=>{p.classList.remove('on');p.innerHTML=''});document.querySelectorAll('.gi').forEach(x=>x.classList.remove('on'));document.body.classList.remove('gear-on')}
+function closeAll(){openC='';document.querySelectorAll('.gdb,.gm').forEach(x=>x.classList.remove('on'));document.querySelectorAll('.panel').forEach(p=>{p.classList.remove('on');p.innerHTML=''});document.querySelectorAll('.gi').forEach(x=>x.classList.remove('on'));document.body.classList.remove('gear-on')}
 document.querySelectorAll('.seg .gi').forEach(b=>b.addEventListener('click',()=>{
   if(openC===b.dataset.c){closeAll();return}closeAll();openC=b.dataset.c;b.classList.add('on');document.body.classList.add('gear-on');
   const p=b.closest('.seg').querySelector('.panel'),L=pick(openC),nm=b.querySelector('img').alt;side(p,b);
   p.innerHTML=`<div class="glh"><b>${nm} · ${L.length} ${plural(L.length,'тур','тура','туров')}</b><button type="button" class="glx">Свернуть ✕</button></div>${L.map(t=>`<button type="button" class="tr" data-id="${t.id}"><b>${short(t.name)}</b><span>${t.d} ${plural(t.d,'день','дня','дней')} · ${period(t)}</span><i>→</i></button>`).join('')}`;
   p.classList.add('on')}));
-document.addEventListener('click',e=>{if(e.target.closest('.glx')){closeAll();return}if(!openC)return;if(e.target.closest('.panel,.gi,.gdb,.md'))return;closeAll()});
+document.addEventListener('click',e=>{if(e.target.closest('.glx')){closeAll();return}if(!openC)return;if(e.target.closest('.panel,.gi,.gdb,.gm,.md'))return;closeAll()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeAll()});
 const AL=new Map();
 async function alpha(img){if(AL.has(img.src))return AL.get(img.src);await img.decode().catch(()=>{});const w=600,h=Math.round(img.naturalHeight*w/img.naturalWidth),c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');x.drawImage(img,0,0,w,h);let d;try{d=x.getImageData(0,0,w,h).data}catch(e){return null}const o={w,h,d};AL.set(img.src,o);return o}
@@ -405,13 +427,15 @@ async function alpha(img){if(AL.has(img.src))return AL.get(img.src);await img.de
 function branchY(img,A,cx){const r=img.getBoundingClientRect(),sc=r.width/A.w,ix=Math.round((cx-r.left)/sc);if(ix<2||ix>A.w-3)return null;
  let best=[0,0],run=0;for(let y=0;y<A.h;y++){let a=0;for(let k=-2;k<=2;k++)a+=A.d[(y*A.w+ix+k)*4+3];if(a>5*120){run++;if(run>best[0])best=[run,y]}else run=0}
  return best[0]<2?null:r.top+(best[1]-best[0]/2)*sc}
-async function hang(){for(const im of document.querySelectorAll('img.tsg'))await alpha(im);for(const g of document.querySelectorAll('.seg .gi img'))await alpha(g);
+let cx0=0;async function hang(){for(const im of document.querySelectorAll('img.tsg'))await alpha(im);for(const g of document.querySelectorAll('.seg .gi img'))await alpha(g);
  for(const seg of document.querySelectorAll('.seg')){const img=seg.querySelector('img.tsg'),A=AL.get(img.src),sr=seg.getBoundingClientRect();
   for(const g of seg.querySelectorAll('.gi')){const im=g.querySelector('img'),B=AL.get(im.src);let ax=.5;
    if(B){let y0=-1;for(let y=0;y<B.h&&y0<0;y++)for(let x=0;x<B.w;x++)if(B.d[(y*B.w+x)*4+3]>140){y0=y;break}
     let sx=0,n=0;for(let y=y0;y<Math.min(B.h,y0+6);y++)for(let x=0;x<B.w;x++)if(B.d[(y*B.w+x)*4+3]>140){sx+=x;n++}if(n)ax=sx/n/B.w}
-   const w=im.offsetWidth;g.style.setProperty('--ox',(-ax*w-(g.offsetWidth-w)/2)+'px');
+   const w=im.offsetWidth;g.style.setProperty('--ox',(-ax*w-(g.offsetWidth-w)/2)+'px');g.style.setProperty('--rx',(ax*w+(g.offsetWidth-w)/2)+'px');g.style.setProperty('--dl',(-((cx0++)*1.7)%6)+'s');
    const cx=sr.left+parseFloat(getComputedStyle(g).left),y=A&&branchY(img,A,cx);if(y!=null)g.style.setProperty('--y',(y-sr.top-1)+'px')}}
+ for(const m of document.querySelectorAll('.gm')){const seg=m.closest('.seg'),img=seg.querySelector('img.tsg'),A=AL.get(img.src),sr=seg.getBoundingClientRect();
+  const cx=sr.left+parseFloat(getComputedStyle(m).left),y=A&&branchY(img,A,cx);if(y!=null)m.style.setProperty('--y',(y-sr.top-2)+'px');m.style.setProperty('--dl',(-((cx0++)*1.3)%6)+'s')}
  const hero=$('hero'),hi=hero.querySelector('img.tsg'),HA=AL.get(hi.src);
  for(const rp of hero.querySelectorAll('.sign .rp')){const r=rp.getBoundingClientRect(),y=branchY(hi,HA,r.left+r.width/2);if(y!=null)rp.style.setProperty('--rl',Math.max(16,Math.round(r.bottom-y))+'px')}}
 addEventListener('load',hang);let rz;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(hang,150)});
@@ -419,8 +443,8 @@ const G=[['g_greb_new','Александр Гребенюк','Эксперт п�
  ['g_umar_new','Умар Айдинов','Основатель МАГТУР','20+','лет в туризме','Собрал команду в 2013 году и сам придумывает маршруты. Возглавляет Региональный союз туриндустрии СКФО.'],
  ['g_ush_new2','Мария Ушакова','Эксперт по маршрутам','20+','восхождений','Альпинистка и спортивный скалолаз. Отвечает за то, чтобы маршрут был по силам вашей группе.'],
  ['g_hub_new','Абдуррахман Хубиев','Гид-инструктор','5642','метра — его Эльбрус','В команде с первого дня. Инструктор по горному туризму и горным лыжам, сам стоял на вершине Эльбруса.']];
-$('gd').innerHTML=G.map((g,i)=>`<button type="button" class="gdb" data-g="${i}"><img src="img/${g[0]}.jpg" alt="${g[1]}" loading="lazy"><b>${g[1]}</b><small>${g[2]}</small></button>`).join('');
-document.querySelectorAll('.gdb').forEach(b=>b.addEventListener('click',()=>{const i=+b.dataset.g,g=G[i],p=b.closest('.seg').querySelector('.panel');side(p,b);
+if($('gd'))$('gd').innerHTML=G.map((g,i)=>`<button type="button" class="gdb" data-g="${i}"><img src="img/${g[0]}.jpg" alt="${g[1]}" loading="lazy"><b>${g[1]}</b><small>${g[2]}</small></button>`).join('');
+document.querySelectorAll('.gdb,.gm').forEach(b=>b.addEventListener('click',()=>{const i=+b.dataset.g,g=G[i],p=b.closest('.seg').querySelector('.panel');side(p,b);
   const was=b.classList.contains('on');closeAll();if(was)return;b.classList.add('on');openC='g'+i;
   p.innerHTML=`<div class="glh"><b>Гид</b><button type="button" class="glx">Свернуть ✕</button></div><div class="gcard"><img src="img/${g[0]}.jpg" alt=""><div><h3>${g[1]}</h3><small>${g[2]}</small></div></div><div class="gnum"><b>${g[3]}</b><span>${g[4]}</span></div><p class="gtxt">${g[5]}</p>`;
   p.classList.add('on')}));
