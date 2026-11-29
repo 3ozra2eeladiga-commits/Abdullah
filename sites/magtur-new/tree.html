@@ -6,7 +6,7 @@
 <meta name="robots" content="noindex,nofollow">
 <title>МАГТУР Дерево</title>
 <link rel="artifact-thumbnail" href="thumb.jpg">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;800;900&family=JetBrains+Mono:wght@600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;800;900&family=JetBrains+Mono:wght@600&family=Cormorant+Garamond:ital,wght@1,500;1,600&display=swap">
 <style>
 :root{--bg:#07121a;--fg:#fff;--mist:rgba(255,255,255,.72);--line:rgba(255,255,255,.55)}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#07121a}}
@@ -388,6 +388,18 @@ html.locked,html.locked body{overflow:hidden}
 .tip.on{opacity:1;transform:none}
 .tip small{display:block;opacity:.6;font:600 .58rem/1 "JetBrains Mono",monospace;letter-spacing:.12em;margin-top:8px;text-transform:uppercase}
 @media(max-width:760px){.cpl{--ch:80px;right:-3%}.tip{font-size:.72rem;padding:8px 11px;max-width:56vw;right:26%;bottom:auto;top:-44px}.tip::after{right:-6px;bottom:auto;top:46%}}
+/* new year */
+.brand{display:grid;gap:6px;justify-items:start}
+.ny{display:inline-flex;align-items:center;gap:6px;font:italic 500 1.02rem/1 "Cormorant Garamond",Georgia,serif;color:#6b4f35;letter-spacing:.01em;opacity:0;animation:nyIn 1.6s ease .6s forwards}
+.ny b{font-weight:600;color:#a8792e}
+.ny svg{width:20px;height:20px;transform-origin:50% 100%;animation:sprig 4s ease-in-out infinite}
+@keyframes nyIn{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+@keyframes sprig{0%,100%{transform:rotate(-4deg)}50%{transform:rotate(4deg)}}
+.snow{position:absolute;left:0;right:0;top:0;height:110vh;overflow:hidden;pointer-events:none;z-index:7}
+.snow i{position:absolute;top:-12px;width:var(--z,5px);height:var(--z,5px);border-radius:50%;background:#fff;box-shadow:0 0 6px rgba(255,255,255,.9),0 1px 2px rgba(120,96,64,.25);opacity:.85;animation:fall var(--d,12s) linear var(--w,0s) infinite}
+@keyframes fall{0%{transform:translate(0,0)}50%{transform:translate(var(--x,20px),55vh)}100%{transform:translate(calc(var(--x,20px) * -.4),112vh);opacity:0}}
+@media (prefers-reduced-motion:reduce){.snow{display:none}}
+@media(max-width:760px){.ny{font-size:.9rem}.ny svg{width:17px;height:17px}}
 /* list panel */
 .panel{position:absolute;z-index:6;top:8%;width:var(--sw,30%);max-height:84%;overflow:auto;background:rgba(246,240,230,.42);-webkit-backdrop-filter:blur(6px) saturate(1.1);backdrop-filter:blur(6px) saturate(1.1);border:1px solid rgba(255,255,255,.55);border-radius:20px;padding:16px;box-shadow:0 30px 60px -30px rgba(80,55,25,.45);display:none;pointer-events:auto}
 .panel.on{display:block;animation:pin .35s ease}
@@ -438,7 +450,8 @@ html.locked,html.locked body{overflow:hidden}
  <path class="gr" d="M3 29 H29"/></svg></button>
 
 <div class="page">
-<div class="top2"><span class="logo">МАГТУР</span><nav class="nav2"><a href="#tours">Туры</a><a href="#guides">Гиды</a><a href="#book">Заявка</a></nav></div>
+<div class="snow" id="snow" aria-hidden="true" hidden></div>
+<div class="top2"><div class="brand"><span class="logo">МАГТУР</span><span class="ny" id="ny" hidden><svg viewBox="0 0 28 28" aria-hidden="true"><path d="M14 26V6" stroke="#6b4f35" stroke-width="1.4" stroke-linecap="round"/><path d="M14 10l-5-3M14 10l5-3M14 15l-6-3.5M14 15l6-3.5M14 20l-7-4M14 20l7-4" stroke="#4f6a30" stroke-width="1.5" stroke-linecap="round" fill="none"/><path d="M14 1.6l1.2 2.5 2.7.3-2 1.8.6 2.7-2.5-1.4-2.5 1.4.6-2.7-2-1.8 2.7-.3z" fill="#d9a441"/><circle cx="9.5" cy="13.5" r="1.1" fill="#b8452f"/><circle cx="19" cy="18.5" r="1.1" fill="#d9a441"/></svg><span id="nyT">С наступающим <b>2027</b></span></span></div><nav class="nav2"><a href="#tours">Туры</a><a href="#guides">Гиды</a><a href="#book">Заявка</a></nav></div>
 <div class="tree" id="tree">
  <div class="seg" id="hero"><img class="tsg" src="gear/tree0.webp" alt="">
   <div class="sign" style="--st:38%"><i class="rp l"></i><i class="rp r"></i>
@@ -663,6 +676,11 @@ try{ctx=new (window.AudioContext||window.webkitAudioContext)()}catch(e){}window.
  function drop(){const ctx=ctx0();if(!ctx||!buf)return;if(ctx.state!=='running')ctx.resume().catch(()=>{});const s=ctx.createBufferSource();s.buffer=buf;s.playbackRate.value=.94+Math.random()*.12;
   const g=ctx.createGain();g.gain.value=.5;s.connect(g);g.connect(window.__amaster||ctx.destination);s.start()}
  document.addEventListener('click',e=>{if(e.target.closest('button,a,.gi,.gm,.tr,.slicew,.rootbtn,.gdb,[role=button]'))drop()},true)})();
+
+/* new year: greeting + gentle snow, Nov 15 – Jan 14 */
+(function(){const d=new Date(),m=d.getMonth(),day=d.getDate();const before=(m===10&&day>=15)||m===11,after=m===0&&day<=14;if(!before&&!after)return;
+ const yr=before?d.getFullYear()+1:d.getFullYear();$('nyT').innerHTML=(before?'С наступающим ':'С Новым ')+'<b>'+yr+'</b>';$('ny').hidden=false;
+ const sn=$('snow');sn.hidden=false;const n=innerWidth<760?12:22;let h='';for(let i=0;i<n;i++){h+=`<i style="left:${(Math.random()*100).toFixed(1)}%;--z:${(3+Math.random()*4).toFixed(1)}px;--d:${(10+Math.random()*10).toFixed(1)}s;--w:${(-Math.random()*20).toFixed(1)}s;--x:${(Math.random()*60-30).toFixed(0)}px"></i>`}sn.innerHTML=h})();
 /* form */
 $('fTour').innerHTML='<option value="">Пока не знаю — помогите выбрать</option>'+T.map(t=>`<option value="${t.id}">${t.name}</option>`).join('');
 $('form').onsubmit=e=>{e.preventDefault();const t=T.find(x=>x.id==$('fTour').value);
