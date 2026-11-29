@@ -257,11 +257,11 @@ html,body{background:var(--cer)!important;color:var(--ink2)!important}
 .stats{display:flex;gap:18px;flex-wrap:wrap;margin-top:14px}
 .stats div{display:grid;gap:3px}.stats b{font:900 1.8rem/1 Onest;color:var(--ink2)}.stats small{font-size:.78rem;color:var(--mist)}
 /* list panel */
-.panel{position:absolute;z-index:6;top:8%;width:var(--sw,25%);max-height:84%;overflow:auto;background:rgba(246,240,230,.97);border-radius:20px;padding:16px;box-shadow:0 30px 60px -30px rgba(80,55,25,.55);display:none;pointer-events:auto}
+.panel{position:absolute;z-index:6;top:8%;width:var(--sw,25%);max-height:84%;overflow:auto;background:rgba(246,240,230,.42);-webkit-backdrop-filter:blur(6px) saturate(1.1);backdrop-filter:blur(6px) saturate(1.1);border:1px solid rgba(255,255,255,.55);border-radius:20px;padding:16px;box-shadow:0 30px 60px -30px rgba(80,55,25,.45);display:none;pointer-events:auto}
 .panel.on{display:block;animation:pin .35s ease}
 @keyframes pin{from{opacity:0;transform:translateY(8px)}}
 .panel.L{left:var(--sl,18%)}.panel.R{right:var(--sl,18%)}
-.panel .tr{width:100%;margin-top:8px}
+.panel .tr{width:100%;margin-top:8px;background:rgba(255,255,255,.55)}.panel .tr:hover{background:rgba(255,255,255,.85)}
 .gear-on .gi:not(.on){opacity:.45}
 /* roots */
 .rootsw{position:relative;margin-top:-4.525%;pointer-events:none;z-index:3}
