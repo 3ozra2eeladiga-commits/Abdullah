@@ -9,6 +9,8 @@ let bad=0;const ok=(cond,msg)=>{console.log((cond?'  ✓ ':'  ✗ ')+msg);if(!co
 
 const SCREENS=[
   ['ПК 1440×900',{viewport:{width:1440,height:900}}],
+  ['Монитор 1920×1080',{viewport:{width:1920,height:1080}}],
+  ['Большой монитор 2560×1440',{viewport:{width:2560,height:1440}}],
   ['iPhone 13',devices['iPhone 13']],
   ['узкий 375',{viewport:{width:375,height:700},isMobile:true,hasTouch:true}],
   ['iPhone Max 430',{viewport:{width:430,height:900},isMobile:true,hasTouch:true}],

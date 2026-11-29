@@ -91,7 +91,9 @@ body{position:relative;width:100%}
 .page{position:relative;width:100%;max-width:100vw;overflow:hidden}
 .mtrack{touch-action:pan-x pan-y}
 .snow{contain:strict}
-.tree{position:relative;width:var(--tw);margin-left:calc((100% - var(--tw)) / 2)}
+.tree{position:relative;width:min(var(--tw),1600px);margin-left:calc((100% - min(var(--tw),1600px)) / 2)}
+/* большие мониторы: дерево не растёт шире 1600px, края веток и земли плавно растворяются в фоне */
+@media(min-width:1600px){.seg>img.tsg{-webkit-mask-image:linear-gradient(90deg,transparent,#000 7%,#000 93%,transparent);mask-image:linear-gradient(90deg,transparent,#000 7%,#000 93%,transparent)}}
 .seg{position:relative;pointer-events:none}
 .seg+.seg{margin-top:var(--ov)}
 .seg>img.tsg{display:block;width:100%;height:auto;position:relative;z-index:2}
