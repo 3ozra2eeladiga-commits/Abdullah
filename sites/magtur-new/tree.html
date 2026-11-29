@@ -244,7 +244,7 @@ html,body{background:var(--cer)!important;color:var(--ink2)!important}
 .top2{position:absolute;z-index:8}
 /* sign */
 .sign{position:absolute;left:50%;top:var(--st,40%);transform:translateX(-50%);z-index:5;display:grid;justify-items:center;gap:12px;text-align:center;padding:34px 54px 30px;background:linear-gradient(160deg,#fbf7ef,#efe6d6);border-radius:24px;box-shadow:0 26px 34px -22px rgba(80,55,25,.5),0 6px 12px -6px rgba(80,55,25,.25),inset 0 1px 0 #fff,inset 0 -3px 8px rgba(120,96,64,.15)}
-.sign .rp{position:absolute;bottom:100%;height:var(--rl,120px);margin:0}.sign .rp.l{left:22%}.sign .rp.r{right:22%}
+.sign .rp{position:absolute;bottom:100%;height:var(--rl,120px);margin:0}.sign .rp.l{left:16%}.sign .rp.r{right:16%}
 .sign b{font:900 clamp(3rem,8.5vw,7rem)/.85 Onest;letter-spacing:-.05em;color:var(--ink2)}
 .sign small{font:600 .72rem/1 "JetBrains Mono",monospace;letter-spacing:.2em;text-transform:uppercase;color:#9a856b}
 .sign p{margin:4px 0 2px;color:#5b4a36;font-size:1.05rem;line-height:1.45}
@@ -289,14 +289,35 @@ html,body{background:var(--cer)!important;color:var(--ink2)!important}
 .gm img{width:var(--gs,122px);aspect-ratio:1;border-radius:50%;object-fit:cover;border:5px solid #efe3cc;box-shadow:0 0 0 1.5px #8a6a4c,0 18px 26px -12px rgba(60,40,20,.55);filter:grayscale(.15);transition:filter .3s,transform .3s}
 .gm:hover img{filter:none;transform:scale(1.04)}.gm.on img{filter:none;box-shadow:0 0 0 1.5px #8a6a4c,0 0 0 9px rgba(255,226,170,.65),0 18px 26px -12px rgba(60,40,20,.55)}
 .gm b{margin-top:-10px;background:#efe4cf;color:#4a3b2a;border-radius:6px;font:700 .68rem/1 "JetBrains Mono",monospace;letter-spacing:.06em;padding:7px 10px;box-shadow:0 5px 10px -5px rgba(80,60,35,.45);transform:rotate(-3deg);white-space:nowrap}
-/* hero: wood slice sign */
-.sign{background:none!important;box-shadow:none!important;padding:0!important;gap:16px!important}
-.sign .disc{position:relative;width:var(--dd,400px);aspect-ratio:1;background:url(gear/slice.webp) center/contain no-repeat;display:grid;place-content:center;justify-items:center;gap:10px;filter:drop-shadow(0 26px 24px rgba(70,45,20,.4))}
-.sign .rp{bottom:calc(100% - var(--dd,400px) * .086)!important;z-index:-1}
-.sign .disc b{color:#3a2210;font-size:calc(var(--dd,400px) * .19)!important;text-shadow:0 1px 0 rgba(255,236,200,.55),0 0 18px rgba(255,236,200,.65);letter-spacing:-.04em}
-.sign .disc small{background:rgba(58,34,16,.82);color:#f3e2c4!important;padding:7px 12px;border-radius:99px;font-size:calc(var(--dd,400px) * .025)!important;letter-spacing:.16em}
-.sign p{display:none}
+
 .sign .btn2.ghost{background:#f1e9dc}
+.gi.ping::before{animation:ping 1.5s ease-out 1}
+@keyframes ping{0%{opacity:0;transform:translate(-50%,-50%) scale(.55)}35%{opacity:1;transform:translate(-50%,-50%) scale(1.06)}100%{opacity:0;transform:translate(-50%,-50%) scale(1.15)}}
+/* 3. text comes out from behind the trunk */
+.side.rv{transition:transform 1.1s cubic-bezier(.2,.8,.2,1),opacity .9s ease;z-index:1}
+.side.L.rv:not(.in){transform:translateX(45%);opacity:0}.side.R.rv:not(.in){transform:translateX(-45%);opacity:0}
+.side.in{z-index:4}
+/* 4. rings modal */
+.slicew{pointer-events:auto!important;cursor:pointer}.slicew img{transition:transform .4s}.slicew:hover img{transform:rotate(-6deg) scale(1.05)}
+.slicew span::after{content:"  · нажмите";opacity:.7}
+.rg{position:fixed;inset:0;z-index:70;display:grid;place-items:center;padding:16px;background:rgba(60,45,30,.28);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);animation:pin .4s ease}
+.rg[hidden]{display:none}
+.rg-box{position:relative;width:min(980px,100%);max-height:94vh;overflow:auto;display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:34px;align-items:center;padding:34px;border-radius:28px;background:rgba(246,240,230,.55);border:1px solid rgba(255,255,255,.6);box-shadow:0 40px 80px -40px rgba(60,40,20,.6)}
+.rg-x{position:absolute;top:12px;right:12px;width:40px;height:40px;border-radius:50%;border:0;background:rgba(43,36,28,.8);color:#fff;font-size:1.3rem;cursor:pointer;z-index:3}
+.rg-disc{position:relative;width:100%;aspect-ratio:1}
+.rg-disc img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 30px 30px rgba(70,45,20,.45)) brightness(.82) saturate(.9);transition:filter 6s ease}
+.rg.on .rg-disc img{filter:drop-shadow(0 30px 30px rgba(70,45,20,.45)) brightness(1) saturate(1.05)}
+.rg-disc svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.rg-disc circle{fill:none;stroke:#ffe3a3;stroke-width:.55;opacity:0;filter:url(#glw)}
+.rg-disc circle.c0{fill:#fff1c9;stroke:none}
+.rg.on .rg-disc circle{animation:ring 1s ease forwards;animation-delay:calc(var(--i) * .42s + .3s)}
+@keyframes ring{0%{opacity:0;stroke-width:2.4}45%{opacity:1;stroke-width:1.2}100%{opacity:.95;stroke-width:.7}}
+.rg-yr{font:900 clamp(3rem,8vw,5.4rem)/.9 Onest;letter-spacing:-.04em;color:var(--ink2)}
+.rg-yr small{display:block;font:600 .7rem/1.4 "JetBrains Mono",monospace;letter-spacing:.2em;text-transform:uppercase;color:#9a856b;margin-bottom:8px}
+.rg-t h2{margin:18px 0 10px;font:900 clamp(1.6rem,3.2vw,2.4rem)/.95 Onest;letter-spacing:-.04em;text-transform:uppercase;color:var(--ink2)}
+.rg-t p{margin:0;color:#3d3226;line-height:1.55}
+.rg-t .stats b{font-size:2rem}
+@media(max-width:760px){.rg{padding:0;place-items:end stretch}.rg-box{grid-template-columns:1fr;gap:16px;padding:22px 18px 26px;border-radius:24px 24px 0 0;max-height:96vh}.rg-disc{width:min(78vw,320px);justify-self:center}.rg-yr{font-size:3rem}}
 /* list panel */
 .panel{position:absolute;z-index:6;top:8%;width:var(--sw,30%);max-height:84%;overflow:auto;background:rgba(246,240,230,.42);-webkit-backdrop-filter:blur(6px) saturate(1.1);backdrop-filter:blur(6px) saturate(1.1);border:1px solid rgba(255,255,255,.55);border-radius:20px;padding:16px;box-shadow:0 30px 60px -30px rgba(80,55,25,.45);display:none;pointer-events:auto}
 .panel.on{display:block;animation:pin .35s ease}
@@ -324,9 +345,9 @@ html,body{background:var(--cer)!important;color:var(--ink2)!important}
  .form3 input{padding:10px 12px;font-size:.82rem}.form3 .btn2{padding:11px 12px;font-size:.82rem}
  .stats{gap:10px}.stats b{font-size:1.1rem}.stats small{font-size:.62rem}
  .panel{--sl:8px;position:fixed;left:8px!important;right:8px!important;top:auto!important;bottom:8px;width:auto;max-height:62vh;border-radius:22px;z-index:30}
- #age{--t:24%!important;--sw:21%!important}#age p{font-size:.72rem}#age h2{font-size:1rem}#intro{--t:86%!important}.slicew span{display:none}
+ #age{--t:24%!important;--sw:21%!important}#book{--sw:25%!important}#age p{font-size:.72rem}#age h2{font-size:1rem}#intro{--t:86%!important}.slicew span{display:none}
  .gm{left:var(--xm);--gs:62px;--cl:22px}.gm b{font-size:.48rem;padding:5px 6px;margin-top:-6px}
- .sign{--dd:236px;width:auto!important;padding:0!important;top:21%!important}#yrNow{display:none}.slicew{margin-top:10px}.slicew img{width:80px}.slicew span{font-size:.5rem}
+#yrNow{display:none}.slicew{margin-top:10px}.slicew img{width:80px}.slicew span{font-size:.5rem}
  .yr{font-size:.5rem}}
 </style>
 </head>
@@ -336,7 +357,7 @@ html,body{background:var(--cer)!important;color:var(--ink2)!important}
 <div class="top2"><span class="logo">МАГТУР</span><nav class="nav2"><a href="#tours">Туры</a><a href="#guides">Гиды</a><a href="#book">Заявка</a></nav></div>
 <div class="tree" id="tree">
  <div class="seg" id="hero"><img class="tsg" src="gear/tree0.webp" alt="">
-  <div class="sign" style="--st:30%"><i class="rp l"></i><i class="rp r"></i><div class="disc"><b>МАГТУР</b><small>Авторские туры по Кавказу · с 2013</small></div>
+  <div class="sign" style="--st:38%"><i class="rp l"></i><i class="rp r"></i><b>МАГТУР</b><small>Авторские туры по Кавказу · с 2013</small>
    <p>Горы, лошади, лыжи и тишина.<br>Выберите, как отдыхать.</p>
    <div class="cta2"><a class="btn2" href="#tours">Выбрать тур ↓</a><a class="btn2 ghost" href="https://t.me/MAGTOURsales" target="_blank" rel="noopener">Telegram</a></div></div>
   <span class="yr" style="top:90%" id="yrNow">2026</span></div>
@@ -364,12 +385,17 @@ html,body{background:var(--cer)!important;color:var(--ink2)!important}
  <div class="seg"><img class="tsg" src="gear/tree4.webp" alt="">
   <div class="side L" id="age" style="--t:8%"><p class="lbl">Корни</p><h2>Растём с 2013 года</h2><p>Каждый год — новое кольцо: новые маршруты, гиды и люди, которые возвращаются.</p>
    <div class="stats"><div><b class="yrs">13</b><small>лет</small></div><div><b>20 000+</b><small>туристов</small></div><div><b>19</b><small>маршрутов</small></div></div>
-   <div class="slicew"><img src="gear/slice.webp" alt="Спил с годовыми кольцами"><span><b class="yrs">13</b> колец — <b class="yrs">13</b> лет</span></div></div>
+   <div class="slicew" id="sliceBtn" role="button" tabindex="0" aria-label="Открыть кольца"><img src="gear/slice.webp" alt="Спил с годовыми кольцами"><span><b class="yrs">13</b> колец — <b class="yrs">13</b> лет</span></div></div>
   <div class="panel"></div></div>
 <div class="rootsw"><img src="gear/roots3.webp" alt=""><span class="yr" style="top:22%">2013</span></div>
 </div>
 <footer class="foot2">МАГТУР · авторские туры по Кавказу · <a href="https://t.me/MAGTOURsales" target="_blank" rel="noopener">Telegram @MAGTOURsales</a></footer>
 </div>
+<div class="rg" id="rg" hidden><div class="rg-box" role="dialog" aria-modal="true"><button class="rg-x" type="button" id="rgX" aria-label="Закрыть">×</button>
+ <div class="rg-disc"><img src="gear/slice.webp" alt=""><svg viewBox="0 0 100 100" aria-hidden="true"><defs><filter id="glw" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation=".9" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs><g id="rings"></g></svg></div>
+ <div class="rg-t"><div class="rg-yr"><small>Каждое кольцо — год</small><span id="rgYr">2013</span></div><h2>Растём с 2013 года</h2>
+ <p>Начинали с одного маршрута и небольшой команды. Каждый год — новое кольцо: новые маршруты, гиды и люди, которые возвращаются к нам снова.</p>
+ <div class="stats"><div><b class="yrs">13</b><small>лет</small></div><div><b>20 000+</b><small>туристов</small></div><div><b>19</b><small>маршрутов</small></div></div></div></div></div>
 <div class="md" id="md" hidden><div class="md-box" role="dialog" aria-modal="true"><button class="md-x" type="button" id="mdX" aria-label="Закрыть">×</button><div id="mdIn"></div></div></div>
 <script>
 const ALL=[1,2,3,4,5,6,7,8,9,10,11,12],r=(a,b)=>{const o=[];for(let i=a;;i=i%12+1){o.push(i);if(i===b)break}return o};const U='https://akademiya-gornih-turov.ru/tour/';
@@ -467,6 +493,24 @@ function startGal(){const tr=$('mtrack');if(!tr)return;const dots=[...document.q
  document.querySelector('.mnav.p').onclick=()=>{hold=Date.now();go(i-1)};document.querySelector('.mnav.n').onclick=()=>{hold=Date.now();go(i+1)};
  dots.forEach((d,j)=>d.onclick=()=>{hold=Date.now();go(j)});
  clearInterval(GT);GT=setInterval(()=>{if($('md').hidden){clearInterval(GT);return}if(Date.now()-hold>6000)go(i+1)},3800)}
+
+/* 1. sequential glow of gear */
+function pingSeq(list){list.forEach((g,i)=>setTimeout(()=>{if(g.classList.contains('on'))return;g.classList.remove('ping');void g.offsetWidth;g.classList.add('ping')},i*520))}
+document.querySelectorAll('.gi').forEach(g=>g.addEventListener('animationend',e=>{if(e.animationName==='ping')g.classList.remove('ping')}));
+const segIO=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting)pingSeq([...e.target.querySelectorAll('.gi')].sort((a,b)=>parseFloat(getComputedStyle(a).left)-parseFloat(getComputedStyle(b).left)))}),{threshold:.45});
+SEGS.slice(1).forEach(sg=>segIO.observe(sg));
+document.querySelectorAll('a[href="#tours"]').forEach(a=>a.addEventListener('click',()=>setTimeout(()=>pingSeq([...SEGS[1].querySelectorAll('.gi')]),700)));
+/* 3. side texts come out from behind the trunk */
+const sideIO=new IntersectionObserver(es=>es.forEach(e=>e.target.classList.toggle('in',e.isIntersecting)),{threshold:.25,rootMargin:'0px 0px -8% 0px'});
+document.querySelectorAll('.side').forEach(el=>{el.classList.add('rv');sideIO.observe(el)});
+/* 4. rings */
+(function(){const g=$('rings'),N=NOW-2013;let h='<circle class="c0" cx="50" cy="50" r="1.6" style="--i:0"/>';
+ for(let i=1;i<=N;i++){const r=2.6+i*(44.5-2.6)/N;h+=`<circle cx="50" cy="50" r="${r.toFixed(2)}" style="--i:${i}"/>`}g.innerHTML=h;
+ let yt;const open=()=>{$('rg').hidden=false;const rg=$('rg');rg.classList.remove('on');void rg.offsetWidth;rg.classList.add('on');let y=2013;$('rgYr').textContent=y;clearInterval(yt);
+  setTimeout(()=>{yt=setInterval(()=>{y++;$('rgYr').textContent=y;if(y>=NOW)clearInterval(yt)},420)},300)};
+ const close=()=>{$('rg').hidden=true;$('rg').classList.remove('on');clearInterval(yt)};
+ $('sliceBtn').addEventListener('click',e=>{e.stopPropagation();open()});$('sliceBtn').addEventListener('keydown',e=>{if(e.key==='Enter')open()});
+ $('rgX').onclick=close;$('rg').addEventListener('click',e=>{if(e.target===$('rg'))close()});document.addEventListener('keydown',e=>{if(e.key==='Escape')close()})})();
 /* form */
 $('fTour').innerHTML='<option value="">Пока не знаю — помогите выбрать</option>'+T.map(t=>`<option value="${t.id}">${t.name}</option>`).join('');
 $('form').onsubmit=e=>{e.preventDefault();const t=T.find(x=>x.id==$('fTour').value);
