@@ -377,7 +377,7 @@ html.locked,html.locked body{overflow:hidden}
 /* couple on the sign */
 .cq{position:absolute;left:-4%;top:6%;width:20px;height:20px;border-radius:50%;background:#2b241c;color:#f8f2e8;font:800 .7rem/20px Onest;text-align:center;box-shadow:0 0 0 3px rgba(255,214,140,.5);animation:cqp 2.4s ease-in-out infinite}
 @keyframes cqp{50%{box-shadow:0 0 0 7px rgba(255,214,140,.15)}}
-.cpl{position:absolute;right:-4%;bottom:calc(100% - var(--ch,112px) * .41);width:auto;height:var(--ch,112px);padding:0;border:0;background:none;cursor:pointer;z-index:3;transform-origin:50% 59%}
+.cpl{position:absolute;right:-4%;bottom:calc(100% - var(--ch,112px) * .384);width:auto;height:var(--ch,112px);padding:0;border:0;background:none;cursor:pointer;z-index:3;transform-origin:50% 59%}
 .cpl img{height:100%;width:auto;display:block;filter:drop-shadow(0 10px 10px rgba(60,40,20,.35))}
 .cpl:hover img{filter:drop-shadow(0 10px 10px rgba(60,40,20,.35)) brightness(1.05)}
 .stm{position:absolute;width:12%;aspect-ratio:1/2;border-radius:50%;background:radial-gradient(ellipse at 50% 60%,rgba(255,255,255,.95),rgba(255,255,255,0) 70%);filter:blur(3px);opacity:0;animation:steam 3.2s ease-out infinite;pointer-events:none}
@@ -442,7 +442,7 @@ html.locked,html.locked body{overflow:hidden}
 <div class="tree" id="tree">
  <div class="seg" id="hero"><img class="tsg" src="gear/tree0.webp" alt="">
   <div class="sign" style="--st:38%"><i class="rp l"></i><i class="rp r"></i>
-   <button class="cpl" id="cpl" type="button" aria-label="Подсказки"><img src="gear/couple.webp" alt="Парень и девушка пьют чай"><i class="stm a"></i><i class="stm b"></i><i class="stm c"></i><span class="cq">?</span></button>
+   <button class="cpl" id="cpl" type="button" aria-label="Подсказки"><img src="gear/couple_anim.webp" alt="Парень и девушка пьют чай"><span class="cq">?</span></button>
    <div class="tip" id="tip" aria-live="polite"></div><b>МАГТУР</b><small>Авторские туры по Кавказу · с 2013</small>
    <p>Горы, лошади, лыжи и тишина.<br>Выберите, как отдыхать.</p>
    <div class="cta2"><a class="btn2" href="#tours">Выбрать тур ↓</a><a class="btn2 ghost" href="https://t.me/MAGTOURsales" target="_blank" rel="noopener">Telegram</a></div></div>
@@ -477,7 +477,7 @@ html.locked,html.locked body{overflow:hidden}
   <div class="panel"></div></div>
 
 </div>
-<footer class="foot2">МАГТУР · авторские туры по Кавказу · <a href="https://t.me/MAGTOURsales" target="_blank" rel="noopener">Telegram @MAGTOURsales</a><div class="credits">Музыка: Э. Сати «Гимнопедия №1», гитара — Michael Laucke (общественное достояние, Wikimedia Commons). Звуки: лес — Martynas Baranauskas, archive.org; река — Wikimedia Commons (общественное достояние).</div></footer>
+<footer class="foot2">МАГТУР · авторские туры по Кавказу · <a href="https://t.me/MAGTOURsales" target="_blank" rel="noopener">Telegram @MAGTOURsales</a><div class="credits">Музыка: Э. Сати «Гимнопедия №1», гитара — Michael Laucke (общественное достояние, Wikimedia Commons). Звуки: лес — Martynas Baranauskas; ветер и крик ястреба — archive.org (общественное достояние); река — Wikimedia Commons (общественное достояние).</div></footer>
 </div>
 <div class="rg" id="rg" hidden><div class="rg-box" role="dialog" aria-modal="true"><button class="rg-x" type="button" id="rgX" aria-label="Закрыть">×</button>
  <div class="mt" aria-hidden="true"><img src="gear/tree0.webp" alt=""><img src="gear/tree1.webp" alt=""><img src="gear/tree2.webp" alt=""><img src="gear/tree3.webp" alt=""><img src="gear/treeB.webp" alt=""></div>
@@ -612,21 +612,26 @@ document.querySelectorAll('.side').forEach(el=>{el.classList.add('rv');sideIO.ob
   bird.classList.add('fly')}
  bird.addEventListener('animationend',e=>{if(e.animationName==='fly'){bird.classList.add('landed');landed=true;setTimeout(()=>animDone=true,500)}});
  place();setTimeout(()=>{animDone=true},9000);
- /* sound: birds first, then music; soft river lower down */
+ /* sound: wind at the top of the tree, birds and a faint river lower; distant hawk; music */
  let ctx,G={},on=false,BUF={};const snd=$('snd');
  try{ctx=new (window.AudioContext||window.webkitAudioContext)()}catch(e){}
- const raw={};['forest','music','river'].forEach(k=>{raw[k]=fetch('audio/'+k+'.mp3').then(r=>r.arrayBuffer())});
- const dec=k=>raw[k].then(b=>new Promise((ok,no)=>ctx.decodeAudioData(b,ok,no))).then(x=>BUF[k]=x);
- const ready={};if(ctx)['forest','music','river'].forEach(k=>ready[k]=dec(k).catch(e=>console.warn('audio',k,e)));
- let master;function chain(k,buf,filter){const src=ctx.createBufferSource();src.buffer=buf;src.loop=true;src.loopStart=.06;src.loopEnd=buf.duration-.06;const g=ctx.createGain();g.gain.value=0;
-  if(filter){const lp=ctx.createBiquadFilter();lp.type='lowpass';lp.frequency.value=700;lp.Q.value=.4;src.connect(lp);lp.connect(g)}else src.connect(g);g.connect(master);src.start(0,.06);G[k]=g}
- function level(){const max=document.documentElement.scrollHeight-innerHeight,p=max>0?scrollY/max:0,ss=(a,b,x)=>{x=Math.min(1,Math.max(0,(x-a)/(b-a)));return x*x*(3-2*x)};
-  return {forest:.5*(1-ss(.35,.8,p))+.12,music:.4,river:.05+.17*ss(.3,.8,p)}}
- let musicIn=false;function mix(){if(!ctx||!master)return;const v=level(),t=ctx.currentTime;if(G.forest)G.forest.gain.setTargetAtTime(v.forest,t,.5);if(G.river)G.river.gain.setTargetAtTime(v.river,t,.8);if(G.music&&musicIn)G.music.gain.setTargetAtTime(v.music,t,.8)}
+ const KEYS=['wind','forest','music','river','hawk'],raw={};KEYS.forEach(k=>{raw[k]=fetch('audio/'+k+'.mp3').then(r=>r.arrayBuffer())});
+ const ready={};if(ctx)KEYS.forEach(k=>ready[k]=raw[k].then(b=>new Promise((ok,no)=>ctx.decodeAudioData(b,ok,no))).then(x=>BUF[k]=x).catch(e=>console.warn('audio',k,e)));
+ let master;function chain(k,buf,lp){const src=ctx.createBufferSource();src.buffer=buf;src.loop=true;src.loopStart=.06;src.loopEnd=buf.duration-.06;const g=ctx.createGain();g.gain.value=0;
+  if(lp){const f=ctx.createBiquadFilter();f.type='lowpass';f.frequency.value=lp;f.Q.value=.4;src.connect(f);f.connect(g)}else src.connect(g);g.connect(master);src.start(0,.06);G[k]=g}
+ const ss=(a,b,x)=>{x=Math.min(1,Math.max(0,(x-a)/(b-a)));return x*x*(3-2*x)};
+ const scrollP=()=>{const max=document.documentElement.scrollHeight-innerHeight;return max>0?scrollY/max:0};
+ function level(){const p=scrollP();return {wind:.03+.36*(1-ss(.08,.5,p)),forest:.05+.38*ss(.22,.7,p),river:.012+.05*ss(.5,.95,p),music:.38}}
+ let musicIn=false;function mix(){if(!ctx||!master)return;const v=level(),t=ctx.currentTime;['wind','forest','river'].forEach(k=>{if(G[k])G[k].gain.setTargetAtTime(v[k],t,.9)});if(G.music&&musicIn)G.music.gain.setTargetAtTime(v.music,t,.8)}
+ function hawk(){if(!BUF.hawk||!master)return;const src=ctx.createBufferSource();src.buffer=BUF.hawk;const f=ctx.createBiquadFilter();f.type='lowpass';f.frequency.value=2000;const g=ctx.createGain();g.gain.value=.07*(1-.6*scrollP());
+  let n=g;if(ctx.createStereoPanner){const pn=ctx.createStereoPanner();pn.pan.value=(Math.random()*1.4-.7);g.connect(pn);n=pn}src.connect(f);f.connect(g);n.connect(master);src.start()}
+ function hawkLoop(){setTimeout(()=>{hawk();hawkLoop()},18000+Math.random()*20000)}
  function startAudio(){if(!ctx)return;ctx.resume();master=ctx.createGain();master.gain.value=1;master.connect(ctx.destination);on=true;snd.hidden=false;snd.classList.remove('off');
-  ready.forest.then(()=>{if(!BUF.forest)return;chain('forest',BUF.forest);G.forest.gain.setTargetAtTime(.6,ctx.currentTime,.12);setTimeout(mix,2500)});
+  ready.wind.then(()=>{if(!BUF.wind)return;chain('wind',BUF.wind,1600);G.wind.gain.setTargetAtTime(level().wind,ctx.currentTime,.25)});
+  ready.forest.then(()=>{if(!BUF.forest)return;chain('forest',BUF.forest);G.forest.gain.setTargetAtTime(level().forest,ctx.currentTime,.3)});
+  ready.river.then(()=>{if(!BUF.river)return;chain('river',BUF.river,600);setTimeout(mix,3000)});
   ready.music.then(()=>{if(!BUF.music)return;chain('music',BUF.music);setTimeout(()=>{musicIn=true;G.music.gain.setTargetAtTime(level().music,ctx.currentTime,1.4)},1800)});
-  ready.river.then(()=>{if(!BUF.river)return;chain('river',BUF.river,true);setTimeout(mix,3000)})}
+  ready.hawk.then(()=>{setTimeout(hawk,6000);hawkLoop()})}
  addEventListener('scroll',mix,{passive:true});
  snd.onclick=()=>{if(!master)return;on=!on;snd.classList.toggle('off',!on);master.gain.setTargetAtTime(on?1:0,ctx.currentTime,.3)};
  document.addEventListener('visibilitychange',()=>{if(!ctx)return;document.hidden?ctx.suspend():(on&&ctx.resume())});
