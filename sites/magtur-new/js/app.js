@@ -1,0 +1,199 @@
+/* МАГТУР — логика страницы. Каждый раздел начинается с комментария-заголовка.
+   Порядок: счётчики → вещи и списки → гиды → свечение/тексты → кольца → заставка и звук → пара-подсказки → новогоднее → отзывы → заявка → форма. */
+const NOW=new Date().getFullYear();document.querySelectorAll('.yrs').forEach(e=>e.textContent=NOW-2013);
+document.querySelectorAll('.gi').forEach(b=>{b.querySelector('em').textContent=pick(b.dataset.c).length});
+let openC='';
+const MQ=matchMedia('(max-width:760px)'),SEGS=[...document.querySelectorAll('.seg')];
+function placeGuides(){const m=MQ.matches,to=m?SEGS[4]:SEGS[2];
+ ['.gi[data-c="t:bus"]','.gi[data-c="t:rest"]'].forEach(q=>{const e=document.querySelector(q);to.insertBefore(e,to.querySelector('.panel'))})}
+placeGuides();MQ.addEventListener('change',()=>{placeGuides();hang()});
+function side(p,b){const sr=b.closest('.seg').getBoundingClientRect(),r=b.getBoundingClientRect(),right=(r.left+r.width/2-sr.left)/sr.width>.5;p.classList.toggle('L',right);p.classList.toggle('R',!right);const t=Math.max(2,Math.min(60,(r.top-sr.top)/sr.height*100-8));p.style.top=t+'%'}
+function closeAll(){openC='';document.querySelectorAll('.gdb,.gm').forEach(x=>x.classList.remove('on'));document.querySelectorAll('.panel').forEach(p=>{p.classList.remove('on');p.innerHTML=''});document.querySelectorAll('.gi').forEach(x=>x.classList.remove('on'));document.body.classList.remove('gear-on')}
+document.querySelectorAll('.seg .gi').forEach(b=>b.addEventListener('click',()=>{
+  if(openC===b.dataset.c){closeAll();return}closeAll();openC=b.dataset.c;b.classList.add('on');document.body.classList.add('gear-on');
+  const p=b.closest('.seg').querySelector('.panel'),L=pick(openC),nm=b.querySelector('img').alt;side(p,b);
+  p.innerHTML=`<div class="glh"><b>${nm} · ${L.length} ${plural(L.length,'тур','тура','туров')}</b><button type="button" class="glx">Свернуть ✕</button></div>${L.map(t=>`<button type="button" class="tr" data-id="${t.id}"><b>${short(t.name)}</b><span>${t.d} ${plural(t.d,'день','дня','дней')} · ${period(t)}</span><i>→</i></button>`).join('')}`;
+  p.classList.add('on')}));
+document.addEventListener('click',e=>{if(e.target.closest('.glx')){closeAll();return}if(!openC)return;if(e.target.closest('.panel,.gi,.gdb,.gm,.md'))return;closeAll()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeAll()});
+const AL=new Map();
+async function alpha(img){if(AL.has(img.src))return AL.get(img.src);await img.decode().catch(()=>{});const w=600,h=Math.round(img.naturalHeight*w/img.naturalWidth),c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');x.drawImage(img,0,0,w,h);let d;try{d=x.getImageData(0,0,w,h).data}catch(e){return null}const o={w,h,d};AL.set(img.src,o);return o}
+
+/* y of the branch (longest opaque run) in column cx of a segment image */
+function branchY(img,A,cx){const r=img.getBoundingClientRect(),sc=r.width/A.w,ix=Math.round((cx-r.left)/sc);if(ix<2||ix>A.w-3)return null;
+ let best=[0,0],run=0;const YM=Math.round(A.h*(+img.dataset.my||1));for(let y=0;y<YM;y++){let a=0;for(let k=-2;k<=2;k++)a+=A.d[(y*A.w+ix+k)*4+3];if(a>5*120){run++;if(run>best[0])best=[run,y]}else run=0}
+ return best[0]<2?null:r.top+(best[1]-best[0]/2)*sc}
+let cx0=0;
+/* branch line straight from the picture: y as a fraction of the image height at a given x fraction (no screen maths) */
+function branchFrac(img,A,xf){const ix=Math.round(xf*A.w);if(ix<2||ix>A.w-3)return null;const YM=Math.round(A.h*(+img.dataset.my||1));
+ let best=[0,0],run=0;for(let y=0;y<YM;y++){let a=0;for(let k=-2;k<=2;k++)a+=A.d[(y*A.w+ix+k)*4+3];if(a>5*120){run++;if(run>best[0])best=[run,y]}else run=0}
+ return best[0]<2?null:(best[1]-best[0]/2)/A.h}
+const xfOf=(el,seg)=>{const m=MQ.matches,v=el.style.getPropertyValue(m?'--xm':'--x')||el.style.getPropertyValue('--x');return parseFloat(v)/100};
+async function hang(){for(const im of document.querySelectorAll('img.tsg'))await alpha(im);for(const g of document.querySelectorAll('.seg .gi img'))await alpha(g);
+ for(const seg of document.querySelectorAll('.seg')){const img=seg.querySelector('img.tsg'),A=AL.get(img.src);if(!A)continue;
+  for(const g of seg.querySelectorAll('.gi')){const im=g.querySelector('img'),B=AL.get(im.src);let ax=.5;
+   if(B){let y0=-1;for(let y=0;y<B.h&&y0<0;y++)for(let x=0;x<B.w;x++)if(B.d[(y*B.w+x)*4+3]>140){y0=y;break}
+    let sx=0,n=0;for(let y=y0;y<Math.min(B.h,y0+6);y++)for(let x=0;x<B.w;x++)if(B.d[(y*B.w+x)*4+3]>140){sx+=x;n++}if(n)ax=sx/n/B.w}
+   g.style.setProperty('--ax',ax);const yf=branchFrac(img,A,xfOf(g,seg));if(yf!=null)g.style.setProperty('--y',(yf*100-.15)+'%');g.style.setProperty('--dl',(-((cx0++)*1.7)%6)+'s')}}
+ for(const m of document.querySelectorAll('.gm')){const seg=m.closest('.seg'),img=seg.querySelector('img.tsg'),A=AL.get(img.src);if(!A)continue;
+  const yf=branchFrac(img,A,xfOf(m,seg));if(yf!=null)m.style.setProperty('--y',(yf*100-.2)+'%');m.style.setProperty('--dl',(-((cx0++)*1.3)%6)+'s')}
+ const hero=$('hero'),hi=hero.querySelector('img.tsg'),HA=AL.get(hi.src);
+ for(const rp of hero.querySelectorAll('.sign .rp')){const r=rp.getBoundingClientRect(),y=branchY(hi,HA,r.left+r.width/2);if(y!=null)rp.style.setProperty('--rl',Math.max(16,Math.round(r.bottom-y))+'px')}}
+addEventListener('load',()=>{const ci=$('cplImg');if(ci){const a=new Image();a.onload=()=>{ci.src=a.src};a.src=ci.dataset.anim}hang().then(()=>{xmas();window.SITE_READY=true;window.dispatchEvent(new Event('siteready'))})});let rz;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(()=>hang().then(xmas),150)});
+const G=[['g_greb_new','Александр Гребенюк','Эксперт по маршрутам','≈200','восхождений за 30 лет','Руководит Региональным научно-спортивным центром СКФО. Проверяет каждый маршрут на безопасность.'],
+ ['g_umar_new','Умар Айдинов','Основатель МАГТУР','20+','лет в туризме','Собрал команду в 2013 году и сам придумывает маршруты. Возглавляет Региональный союз туриндустрии СКФО.'],
+ ['g_ush_new2','Мария Ушакова','Эксперт по маршрутам','20+','восхождений','Альпинистка и спортивный скалолаз. Отвечает за то, чтобы маршрут был по силам вашей группе.'],
+ ['g_hub_new','Абдуррахман Хубиев','Гид-инструктор','5642','метра — его Эльбрус','В команде с первого дня. Инструктор по горному туризму и горным лыжам, сам стоял на вершине Эльбруса.']];
+if($('gd'))$('gd').innerHTML=G.map((g,i)=>`<button type="button" class="gdb" data-g="${i}"><img src="img/${g[0]}.jpg" alt="${g[1]}" loading="lazy"><b>${g[1]}</b><small>${g[2]}</small></button>`).join('');
+document.querySelectorAll('.gdb,.gm').forEach(b=>b.addEventListener('click',()=>{const i=+b.dataset.g,g=G[i],p=b.closest('.seg').querySelector('.panel');side(p,b);
+  const was=b.classList.contains('on');closeAll();if(was)return;b.classList.add('on');openC='g'+i;
+  p.innerHTML=`<div class="glh"><b>Гид</b><button type="button" class="glx">Свернуть ✕</button></div><div class="gcard"><img src="img/${g[0]}.jpg" alt=""><div><h3>${g[1]}</h3><small>${g[2]}</small></div></div><div class="gnum"><b>${g[3]}</b><span>${g[4]}</span></div><p class="gtxt">${g[5]}</p>`;
+  p.classList.add('on')}));
+document.addEventListener('click',e=>{const r=e.target.closest('.tr');if(!r)return;const t=T.find(x=>x.id==r.dataset.id);
+  $('mdIn').innerHTML=`${galHTML(t)}<div class="md-b"><small class="lbl" style="margin:0">${TYPES[t.type]} · ${t.reg}</small><h3>${t.name}</h3>
+  <div class="md-f"><div><small>Длительность</small>${t.d} дн. / ${t.n} ноч.</div><div><small>Сезон</small>${period(t)}</div><div><small>Возраст</small>от ${t.age} лет</div><div><small>Нагрузка</small>${DIFF[t.diff]||'—'}</div></div>
+  <div class="md-a"><button class="btn solid" type="button" id="mdBook">Хочу этот тур</button><a class="btn" href="${t.url}" target="_blank" rel="noopener">Программа ↗</a></div></div>`;
+  $('md').hidden=false;startGal();$('mdBook').onclick=()=>{$('fTour').value=t.id;$('md').hidden=true;$('book').scrollIntoView({behavior:'smooth'})}});
+const mdClose=()=>{$('md').hidden=true;clearInterval(GT)};$('mdX').onclick=mdClose;$('md').onclick=e=>{if(e.target===$('md'))mdClose()};
+let GT;
+function galHTML(t){const L=[t.img,...(GAL[t.id]||[]).map(f=>'img/gal/'+f)];
+ return `<div class="mg"><div class="mtrack" id="mtrack">${L.map((u,i)=>`<img src="${u}" alt="" ${i>1?'loading="lazy"':''}>`).join('')}</div>
+ <button class="mnav p" type="button" aria-label="Назад">‹</button><button class="mnav n" type="button" aria-label="Вперёд">›</button>
+ <div class="mdots">${L.map((u,i)=>`<i class="${i?'':'on'}"></i>`).join('')}</div><span class="mcnt">${L.length} фото</span></div>`}
+function startGal(){const tr=$('mtrack');if(!tr)return;const dots=[...document.querySelectorAll('.mdots i')],n=dots.length;let i=0,hold=0;
+ const go=k=>{i=(k+n)%n;tr.scrollTo({left:i*tr.clientWidth,behavior:'smooth'})};
+ tr.addEventListener('scroll',()=>{const k=Math.round(tr.scrollLeft/tr.clientWidth);if(k!==i)i=k;dots.forEach((d,j)=>d.classList.toggle('on',j===k))},{passive:true});
+ ['pointerdown','touchstart','wheel'].forEach(ev=>tr.addEventListener(ev,()=>{hold=Date.now()},{passive:true}));
+ document.querySelector('.mnav.p').onclick=()=>{hold=Date.now();go(i-1)};document.querySelector('.mnav.n').onclick=()=>{hold=Date.now();go(i+1)};
+ dots.forEach((d,j)=>d.onclick=()=>{hold=Date.now();go(j)});
+ clearInterval(GT);GT=setInterval(()=>{if($('md').hidden){clearInterval(GT);return}if(Date.now()-hold>6000)go(i+1)},3800)}
+
+/* 1. sequential glow of gear */
+function pingSeq(list){list.forEach((g,i)=>setTimeout(()=>{if(g.classList.contains('on'))return;g.classList.remove('ping');void g.offsetWidth;g.classList.add('ping')},i*520))}
+document.querySelectorAll('.gi').forEach(g=>g.addEventListener('animationend',e=>{if(e.animationName==='pglow')g.classList.remove('ping')}));
+const segIO=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting)pingSeq([...e.target.querySelectorAll('.gi')].sort((a,b)=>parseFloat(getComputedStyle(a).left)-parseFloat(getComputedStyle(b).left)))}),{threshold:.45});
+SEGS.slice(1).forEach(sg=>segIO.observe(sg));
+document.querySelectorAll('a[href="#tours"]').forEach(a=>a.addEventListener('click',()=>setTimeout(()=>pingSeq([...SEGS[1].querySelectorAll('.gi')]),700)));
+/* 3. side texts come out from behind the trunk */
+const sideIO=new IntersectionObserver(es=>es.forEach(e=>e.target.classList.toggle('in',e.isIntersecting)),{threshold:.25,rootMargin:'0px 0px -8% 0px'});
+document.querySelectorAll('.side').forEach(el=>{el.classList.add('rv');sideIO.observe(el)});
+/* 4. rings */
+(function(){const g=$('rings'),N=NOW-2013;const CX=48.38,CY=47.5;let h=`<circle class="c0" cx="${CX}" cy="${CY}" r="1.4" style="--i:0"/>`;
+ for(let i=1;i<=N;i++){const r=2.4+i*(42.5-2.4)/N;h+=`<circle cx="${CX}" cy="${CY}" r="${r.toFixed(2)}" style="--i:${i}"/>`}g.innerHTML=h;
+ let yt;const open=()=>{$('rg').hidden=false;const rg=$('rg');rg.classList.remove('on');void rg.offsetWidth;rg.classList.add('on');let y=2013;$('rgYr').textContent=y;clearInterval(yt);
+  setTimeout(()=>{yt=setInterval(()=>{y++;$('rgYr').textContent=y;if(y>=NOW)clearInterval(yt)},420)},300)};
+ const close=()=>{$('rg').hidden=true;$('rg').classList.remove('on');clearInterval(yt)};
+ $('sliceBtn').addEventListener('click',e=>{e.stopPropagation();open()});$('rootBtn').addEventListener('click',e=>{e.stopPropagation();open()});$('sliceBtn').addEventListener('keydown',e=>{if(e.key==='Enter')open()});
+ $('rgX').onclick=close;document.querySelectorAll('.rg-disc,.mt').forEach(el=>el.addEventListener('click',e=>{e.stopPropagation();open()}));$('rg').addEventListener('click',e=>{if(e.target===$('rg'))close()});document.addEventListener('keydown',e=>{if(e.key==='Escape')close()})})();
+
+/* ===== intro + sound ===== */
+(function(){const intro=$('intro0'),go=$('inGo'),P=$('inP'),bird=$('bird'),br=$('inBr'),stage=$('inStage');let animDone=false,landed=false;
+ const imgs=[...document.images];let shown=0;
+ let disp=0.1;const t0=performance.now();
+ const target=()=>{const n=imgs.filter(i=>i.complete).length,real=n/imgs.length*100,ready=(window.SITE_READY&&animDone)||performance.now()-t0>12000;const timeCap=Math.min(97,(performance.now()-t0)/45);return ready?100:Math.min(97,real,Math.max(timeCap,0.1))};
+ const fmt=v=>(v>=100?'100':v.toFixed(1).replace('.',','))+'%';
+ (function step(){const tg=target();disp+=Math.max(0.1,(tg-disp)*.06)*(disp<tg?1:0);if(disp>tg)disp=tg;if(disp<0.1)disp=0.1;
+  P.textContent=(disp<100?'загружаем лес… ':'лес готов · ')+fmt(disp);
+  if(disp>=100){go.disabled=false;go.classList.add('ready');go.textContent='Войти в лес';return}requestAnimationFrame(step)})();
+ async function place(){await br.decode().catch(()=>{});const A=await alpha(br),sr=stage.getBoundingClientRect(),r=br.getBoundingClientRect(),x=r.left+r.width*.62,y=branchY(br,A,x)||r.top+r.height*.5;
+  const bw=bird.offsetWidth,bh=bw*80/120;stage.style.setProperty('--lx',(x-sr.left-bw*.5)+'px');stage.style.setProperty('--ly',(y-sr.top-bh*.86)+'px');
+  bird.style.setProperty('--lx',(x-sr.left-bw*.5)+'px');bird.style.setProperty('--ly',(y-sr.top-bh*.86)+'px');bird.style.setProperty('--sx',(sr.width+80)+'px');bird.style.setProperty('--sy',(-sr.top-120)+'px');
+  bird.classList.add('fly')}
+ bird.addEventListener('animationend',e=>{if(e.animationName==='fly'){bird.classList.add('landed');landed=true;setTimeout(()=>animDone=true,500)}});
+ place();setTimeout(()=>{animDone=true},9000);
+ /* sound: wind at the top of the tree, birds and a faint river lower; distant hawk; music */
+ let ctx,G={},on=false,BUF={};const snd=$('snd');
+/* files are downloaded early; the AudioContext itself is created inside the tap (iPhone requires that) */
+ const KEYS=['wind','forest','music','river','hawk','drop'],raw={};KEYS.forEach(k=>{raw[k]=fetch('audio/'+k+'.mp3').then(r=>r.arrayBuffer()).catch(()=>null)});
+ const ready={};function decodeAll(){KEYS.forEach(k=>ready[k]=raw[k].then(b=>b?new Promise((ok,no)=>ctx.decodeAudioData(b.slice(0),ok,no)):null).then(x=>{if(x)BUF[k]=x}).catch(e=>console.warn('audio',k,e)))}
+ let master;function chain(k,buf,lp){const src=ctx.createBufferSource();src.buffer=buf;src.loop=true;src.loopStart=.06;src.loopEnd=buf.duration-.06;const g=ctx.createGain();g.gain.value=0;
+  if(lp){const f=ctx.createBiquadFilter();f.type='lowpass';f.frequency.value=lp;f.Q.value=.4;src.connect(f);f.connect(g)}else src.connect(g);g.connect(master);src.start(0,.06);G[k]=g}
+ const ss=(a,b,x)=>{x=Math.min(1,Math.max(0,(x-a)/(b-a)));return x*x*(3-2*x)};
+ const scrollP=()=>{const max=document.documentElement.scrollHeight-innerHeight;return max>0?scrollY/max:0};
+ function level(){const p=scrollP();return {wind:.03+.36*(1-ss(.08,.5,p)),forest:.05+.38*ss(.22,.7,p),river:.006+.025*ss(.55,.97,p),music:.38}}
+ let musicIn=false;function mix(){if(!ctx||!master)return;const v=level(),t=ctx.currentTime;['wind','forest','river'].forEach(k=>{if(G[k])G[k].gain.setTargetAtTime(v[k],t,.9)});if(G.music&&musicIn)G.music.gain.setTargetAtTime(v.music,t,.8)}
+ function hawk(){if(!BUF.hawk||!master)return;const src=ctx.createBufferSource();src.buffer=BUF.hawk;const f=ctx.createBiquadFilter();f.type='lowpass';f.frequency.value=2000;const g=ctx.createGain();g.gain.value=.07*(1-.6*scrollP());
+  let n=g;if(ctx.createStereoPanner){const pn=ctx.createStereoPanner();pn.pan.value=(Math.random()*1.4-.7);g.connect(pn);n=pn}src.connect(f);f.connect(g);n.connect(master);src.start()}
+ function hawkLoop(){setTimeout(()=>{hawk();hawkLoop()},18000+Math.random()*20000)}
+ function startAudio(){if(!ctx){try{ctx=new (window.AudioContext||window.webkitAudioContext)()}catch(e){return}window.__actx=ctx;decodeAll();ctx.onstatechange=()=>{if(ctx.state!=='running'&&!document.hidden)setTimeout(wake,500)}}
+  try{const o=ctx.createOscillator(),g=ctx.createGain();g.gain.value=0;o.connect(g);g.connect(ctx.destination);o.start();o.stop(ctx.currentTime+.05)}catch(e){}
+  try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}try{const sa=new Audio('audio/silence.mp3');sa.loop=true;sa.setAttribute('playsinline','');sa.volume=.01;sa.play().catch(()=>{});window.__silent=sa}catch(e){}ctx.resume();master=ctx.createGain();master.gain.value=1;master.connect(ctx.destination);window.__amaster=master;on=true;snd.hidden=false;snd.classList.remove('off');
+  ready.wind.then(()=>{if(!BUF.wind)return;chain('wind',BUF.wind,1600);G.wind.gain.setTargetAtTime(level().wind,ctx.currentTime,.25)});
+  ready.forest.then(()=>{if(!BUF.forest)return;chain('forest',BUF.forest);G.forest.gain.setTargetAtTime(level().forest,ctx.currentTime,.3)});
+  ready.river.then(()=>{if(!BUF.river)return;chain('river',BUF.river,600);setTimeout(mix,3000)});
+  ready.music.then(()=>{if(!BUF.music)return;chain('music',BUF.music);setTimeout(()=>{musicIn=true;G.music.gain.setTargetAtTime(level().music,ctx.currentTime,1.4)},1800)});
+  ready.hawk.then(()=>{setTimeout(hawk,6000);hawkLoop()});ready.drop.then(()=>{window.__dropBuf=BUF.drop})}
+ addEventListener('scroll',mix,{passive:true});
+ snd.onclick=()=>{if(!master)return;on=!on;snd.classList.toggle('off',!on);master.gain.setTargetAtTime(on?1:0,ctx.currentTime,.3)};
+ /* pause when leaving the page, resume on return (iOS needs a touch to resume) */
+ function wake(){if(!ctx||!on||!master||document.hidden)return;if(ctx.state!=='running')ctx.resume().catch(()=>{})}
+ const WAKE_EV=['touchstart','pointerdown','click','keydown','scroll','wheel'];
+ WAKE_EV.forEach(ev=>addEventListener(ev,wake,{passive:true,capture:true}));
+ document.addEventListener('visibilitychange',()=>{if(!ctx)return;if(document.hidden){ctx.suspend().catch(()=>{})}else{wake();setTimeout(wake,300)}});
+ addEventListener('pagehide',()=>{if(ctx)ctx.suspend().catch(()=>{})});
+ addEventListener('pageshow',()=>{wake();hang().then(xmas)});addEventListener('focus',wake);
+
+ go.onclick=()=>{if(go.disabled)return;startAudio();setTimeout(()=>hang().then(xmas),400);intro.classList.add('out');document.documentElement.classList.remove('locked');setTimeout(()=>intro.remove(),1200);
+  setTimeout(()=>pingSeq([...SEGS[1].querySelectorAll('.gi')]),1500)};
+})();
+
+/* couple tips */
+(function(){const tip=$('tip'),cpl=$('cpl');const T=['Нажмите на вещь — там туры','Лица — наши гиды','Внизу — наша история','Вопросы? Нажмите на нас ☕'];let i=0,t;
+ function show(k){tip.textContent=T[k];tip.classList.add('on')}
+ function run(){clearTimeout(t);i=0;show(0);const next=()=>{i++;if(i<T.length){tip.classList.remove('on');t=setTimeout(()=>{show(i);t=setTimeout(next,2600)},700)}else{t=setTimeout(()=>tip.classList.remove('on'),2600)}};t=setTimeout(next,2600)}
+ cpl.addEventListener('click',e=>{e.stopPropagation();run()});
+ const goBtn=$('inGo');if(goBtn)goBtn.addEventListener('click',()=>setTimeout(run,2600));else setTimeout(run,1500)})();
+
+/* click sound: real water drop recording (CC0, archive.org "The Designer's Choice" collection) — uses the main audio engine */
+(function(){function drop(){const ctx=window.__actx,buf=window.__dropBuf;if(!ctx||!buf)return;if(ctx.state!=='running')ctx.resume().catch(()=>{});const s=ctx.createBufferSource();s.buffer=buf;s.playbackRate.value=.94+Math.random()*.12;
+  const g=ctx.createGain();g.gain.value=.5;s.connect(g);g.connect(window.__amaster||ctx.destination);s.start()}
+ document.addEventListener('click',e=>{if(e.target.closest('button,a,.gi,.gm,.tr,.slicew,.rootbtn,.gdb,[role=button]'))drop()},true)})();
+/* new year: greeting + gentle snow, Nov 15 – Jan 14 */
+(function(){const d=new Date(),m=d.getMonth(),day=d.getDate();const before=(m===10&&day>=15)||m===11,after=m===0&&day<=14;if(!before&&!after)return;
+ const yr=before?d.getFullYear()+1:d.getFullYear();$('nyT').innerHTML=(before?'С наступающим ':'С Новым ')+'<b>'+yr+'</b>';$('ny').hidden=false;
+ document.documentElement.classList.add('xmas');const sn=$('snow');sn.hidden=false;const n=innerWidth<760?22:40;let h='';for(let i=0;i<n;i++){h+=`<i style="left:${(Math.random()*100).toFixed(1)}%;--z:${(3+Math.random()*4).toFixed(1)}px;--d:${(10+Math.random()*10).toFixed(1)}s;--w:${(-Math.random()*20).toFixed(1)}s;--x:${(Math.random()*60-30).toFixed(0)}px"></i>`}sn.innerHTML=h})();
+
+/* xmas: fairy lights along the branches + a few baubles */
+function runAt(img,A,cx){const r=img.getBoundingClientRect(),sc=r.width/A.w,ix=Math.round((cx-r.left)/sc);if(ix<2||ix>A.w-3)return null;const YM=Math.round(A.h*(+img.dataset.my||1));
+ let best=[0,0],run=0;for(let y=0;y<YM;y++){if(A.d[(y*A.w+ix)*4+3]>140){run++;if(run>best[0])best=[run,y]}else run=0}return best[0]<2?null:{y:r.top+(best[1]-best[0]/2)*sc,len:best[0]*sc}}
+function xmas(){if(!document.documentElement.classList.contains('xmas'))return;document.querySelectorAll('.fl,.bb').forEach(e=>e.remove());const mob=innerWidth<760;
+ const BB=[[0,.13,'#f0c25a','#9a6a1f',24,40],[0,.86,'#c94b55','#6e1520',22,30],[1,.94,'#5f8f5a','#1f4022',20,36],[2,.08,'#c94b55','#6e1520',22,44],[3,.06,'#f0c25a','#9a6a1f',24,40]];
+ SEGS.forEach((seg,si)=>{const img=seg.querySelector('img.tsg'),A=AL.get(img.src);if(!A)return;const sr=seg.getBoundingClientRect(),W=sr.width,H=sr.height;let k=0;
+  const step=mob?.03:.016;for(let f=.02;f<.98;f+=step){const cx=sr.left+W*f,rr=runAt(img,A,cx);if(!rr||rr.len>H*.12)continue;if(Math.abs(f-.5)<.09)continue;
+   const e=document.createElement('i');e.className='fl'+(k%5==3?' r':'');e.style.left=(f*100)+'%';e.style.top=(rr.y-sr.top+(k%2?2:-2))+'px';e.style.setProperty('--t',(1.8+Math.random()*2.2).toFixed(2)+'s');e.style.setProperty('--w',(-Math.random()*3).toFixed(2)+'s');e.style.setProperty('--b',(mob?5:5.5)+'px');seg.appendChild(e);k++}
+  BB.filter(b=>b[0]===si).forEach(([_,f0,c1,c2,sz,l])=>{const f=mob?Math.min(.84,Math.max(.16,f0)):f0;const cx=sr.left+W*f,rr=runAt(img,A,cx);if(!rr)return;const e=document.createElement('span');e.className='bb';e.innerHTML='<i></i><b></b>';e.style.left=(f*100)+'%';e.style.top=(rr.y-sr.top)+'px';
+   e.style.setProperty('--c1',c1);e.style.setProperty('--c2',c2);e.style.setProperty('--s',(mob?sz*.75:sz)+'px');e.style.setProperty('--l',(mob?l*.7:l)+'px');e.style.setProperty('--w',(-Math.random()*5).toFixed(2)+'s');seg.appendChild(e)})})}
+
+/* underground roots: draw organic roots from the trunk base down to every review's knot */
+(function(){const sec=$('reviews'),svg=$('uroots');if(!sec)return;
+ const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target)}}),{threshold:.2});
+ sec.querySelectorAll('.rvw').forEach(r=>io.observe(r));
+ function rnd(a){let x=Math.sin(a*99.13)*43758.5;return x-Math.floor(x)}
+ function draw(){const sr=sec.getBoundingClientRect(),W=sr.width,H=sr.height;svg.setAttribute('viewBox',`0 0 ${W} ${H}`);let p='';
+  const cx=W/2,top=-20;const knots=[...sec.querySelectorAll('.knot')].map(k=>{const r=k.getBoundingClientRect();return [r.left+r.width/2-sr.left,r.top+r.height/2-sr.top]});
+  const grad=`<defs><linearGradient id="rg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6b4a30"/><stop offset="1" stop-color="#3b281a"/></linearGradient></defs>`;
+  knots.forEach(([x,y],i)=>{const sx=cx+(rnd(i+1)-.5)*W*.12,w0=Math.max(2.2,9-i*.8);
+   const c1x=sx+(x-sx)*.15+(rnd(i+3)-.5)*80,c1y=top+(y-top)*.35,c2x=x+(rnd(i+5)-.5)*120,c2y=y-(y-top)*.25;
+   p+=`<path d="M${sx} ${top} C${c1x} ${c1y} ${c2x} ${c2y} ${x} ${y}" stroke="url(#rg)" stroke-width="${w0}" opacity=".95"/>`;
+   p+=`<path d="M${sx} ${top} C${c1x} ${c1y} ${c2x} ${c2y} ${x} ${y}" stroke="rgba(255,225,180,.12)" stroke-width="${w0*.35}" transform="translate(-1 -1)"/>`;
+   for(let k=0;k<3;k++){const t=.35+k*.2,bx=(1-t)**3*sx+3*(1-t)**2*t*c1x+3*(1-t)*t*t*c2x+t**3*x,by=(1-t)**3*top+3*(1-t)**2*t*c1y+3*(1-t)*t*t*c2y+t**3*y,dir=rnd(i*7+k)>.5?1:-1,len=40+rnd(i+k*3)*90;
+    p+=`<path d="M${bx} ${by} q${dir*len*.5} ${len*.3} ${dir*len} ${len*.75}" stroke="#4a3322" stroke-width="${Math.max(1,w0*.3)}" opacity=".8"/>`}});
+  for(let j=0;j<7;j++){const x=W*rnd(j+40),y=H*(.2+rnd(j+50)*.75);p+=`<ellipse cx="${x}" cy="${y}" rx="${4+rnd(j)*8}" ry="${3+rnd(j+1)*5}" fill="#5a4636" opacity=".55"/>`}
+  svg.innerHTML=grad+p}
+ })();
+
+/* booking: tapping the small form opens a full-screen sheet with big fields (no zoom, easy typing) */
+(function(){const form=$('form'),home=form.parentNode,next=form.nextSibling,sheet=$('bks');
+ function open(e){if(sheet.contains(form))return;e&&e.preventDefault();$('bksIn').appendChild(form);sheet.hidden=false;setTimeout(()=>$('fName').focus(),250)}
+ function close(){home.insertBefore(form,next);sheet.hidden=true}
+ form.addEventListener('pointerdown',e=>{if(!sheet.contains(form))open(e)},true);form.addEventListener('focusin',e=>{if(!sheet.contains(form)){e.target.blur();open()}});
+ $('bksX').onclick=close;sheet.addEventListener('click',e=>{if(e.target===sheet)close()});
+ document.querySelectorAll('a[href="#book"]').forEach(a=>a.addEventListener('click',e=>{e.preventDefault();open()}));
+ form.addEventListener('submit',()=>setTimeout(close,300))})();
+/* form */
+$('fTour').innerHTML='<option value="">Пока не знаю — помогите выбрать</option>'+T.map(t=>`<option value="${t.id}">${t.name}</option>`).join('');
+$('form').onsubmit=e=>{e.preventDefault();const t=T.find(x=>x.id==$('fTour').value);
+  const text=`Здравствуйте! Хочу в тур${t?' «'+short(t.name)+'»':''}.\nИмя: ${$('fName').value}\nКонтакт: ${$('fPhone').value}`;
+  window.open('https://t.me/MAGTOURsales?text='+encodeURIComponent(text),'_blank')};
+
+
