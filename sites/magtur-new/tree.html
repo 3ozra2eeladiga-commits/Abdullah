@@ -604,8 +604,12 @@ document.querySelectorAll('.side').forEach(el=>{el.classList.add('rv');sideIO.ob
 /* ===== intro + sound ===== */
 (function(){const intro=$('intro0'),go=$('inGo'),P=$('inP'),bird=$('bird'),br=$('inBr'),stage=$('inStage');let animDone=false,landed=false;
  const imgs=[...document.images];let shown=0;
- const prog=()=>{const n=imgs.filter(i=>i.complete).length,pc=Math.round(n/imgs.length*100);shown=Math.max(shown,Math.min(pc,window.SITE_READY?100:96));P.textContent=(shown<100?'загружаем лес… ':'лес готов · ')+shown+'%';};
- const tick=setInterval(()=>{prog();if(window.SITE_READY&&animDone){clearInterval(tick);prog();go.disabled=false;go.classList.add('ready');go.textContent='Войти в лес'}},200);
+ let disp=0.1;const t0=performance.now();
+ const target=()=>{const n=imgs.filter(i=>i.complete).length,real=n/imgs.length*100,ready=window.SITE_READY&&animDone;const timeCap=Math.min(97,(performance.now()-t0)/45);return ready?100:Math.min(97,real,Math.max(timeCap,0.1))};
+ const fmt=v=>(v>=100?'100':v.toFixed(1).replace('.',','))+'%';
+ (function step(){const tg=target();disp+=Math.max(0.1,(tg-disp)*.06)*(disp<tg?1:0);if(disp>tg)disp=tg;if(disp<0.1)disp=0.1;
+  P.textContent=(disp<100?'загружаем лес… ':'лес готов · ')+fmt(disp);
+  if(disp>=100){go.disabled=false;go.classList.add('ready');go.textContent='Войти в лес';return}requestAnimationFrame(step)})();
  async function place(){await br.decode().catch(()=>{});const A=await alpha(br),sr=stage.getBoundingClientRect(),r=br.getBoundingClientRect(),x=r.left+r.width*.62,y=branchY(br,A,x)||r.top+r.height*.5;
   const bw=bird.offsetWidth,bh=bw*80/120;stage.style.setProperty('--lx',(x-sr.left-bw*.5)+'px');stage.style.setProperty('--ly',(y-sr.top-bh*.86)+'px');
   bird.style.setProperty('--lx',(x-sr.left-bw*.5)+'px');bird.style.setProperty('--ly',(y-sr.top-bh*.86)+'px');bird.style.setProperty('--sx',(sr.width+80)+'px');bird.style.setProperty('--sy',(-sr.top-120)+'px');
@@ -614,7 +618,7 @@ document.querySelectorAll('.side').forEach(el=>{el.classList.add('rv');sideIO.ob
  place();setTimeout(()=>{animDone=true},9000);
  /* sound: wind at the top of the tree, birds and a faint river lower; distant hawk; music */
  let ctx,G={},on=false,BUF={};const snd=$('snd');
- try{ctx=new (window.AudioContext||window.webkitAudioContext)()}catch(e){}
+try{ctx=new (window.AudioContext||window.webkitAudioContext)()}catch(e){}window.__actx=ctx;
  const KEYS=['wind','forest','music','river','hawk'],raw={};KEYS.forEach(k=>{raw[k]=fetch('audio/'+k+'.mp3').then(r=>r.arrayBuffer())});
  const ready={};if(ctx)KEYS.forEach(k=>ready[k]=raw[k].then(b=>new Promise((ok,no)=>ctx.decodeAudioData(b,ok,no))).then(x=>BUF[k]=x).catch(e=>console.warn('audio',k,e)));
  let master;function chain(k,buf,lp){const src=ctx.createBufferSource();src.buffer=buf;src.loop=true;src.loopStart=.06;src.loopEnd=buf.duration-.06;const g=ctx.createGain();g.gain.value=0;
@@ -626,7 +630,7 @@ document.querySelectorAll('.side').forEach(el=>{el.classList.add('rv');sideIO.ob
  function hawk(){if(!BUF.hawk||!master)return;const src=ctx.createBufferSource();src.buffer=BUF.hawk;const f=ctx.createBiquadFilter();f.type='lowpass';f.frequency.value=2000;const g=ctx.createGain();g.gain.value=.07*(1-.6*scrollP());
   let n=g;if(ctx.createStereoPanner){const pn=ctx.createStereoPanner();pn.pan.value=(Math.random()*1.4-.7);g.connect(pn);n=pn}src.connect(f);f.connect(g);n.connect(master);src.start()}
  function hawkLoop(){setTimeout(()=>{hawk();hawkLoop()},18000+Math.random()*20000)}
- function startAudio(){if(!ctx)return;ctx.resume();master=ctx.createGain();master.gain.value=1;master.connect(ctx.destination);on=true;snd.hidden=false;snd.classList.remove('off');
+ function startAudio(){if(!ctx)return;ctx.resume();master=ctx.createGain();master.gain.value=1;master.connect(ctx.destination);window.__amaster=master;on=true;snd.hidden=false;snd.classList.remove('off');
   ready.wind.then(()=>{if(!BUF.wind)return;chain('wind',BUF.wind,1600);G.wind.gain.setTargetAtTime(level().wind,ctx.currentTime,.25)});
   ready.forest.then(()=>{if(!BUF.forest)return;chain('forest',BUF.forest);G.forest.gain.setTargetAtTime(level().forest,ctx.currentTime,.3)});
   ready.river.then(()=>{if(!BUF.river)return;chain('river',BUF.river,600);setTimeout(mix,3000)});
@@ -652,6 +656,14 @@ document.querySelectorAll('.side').forEach(el=>{el.classList.add('rv');sideIO.ob
  function run(){clearTimeout(t);i=0;show(0);const next=()=>{i++;if(i<T.length){tip.classList.remove('on');t=setTimeout(()=>{show(i);t=setTimeout(next,2600)},700)}else{t=setTimeout(()=>tip.classList.remove('on'),2600)}};t=setTimeout(next,2600)}
  cpl.addEventListener('click',e=>{e.stopPropagation();run()});
  const goBtn=$('inGo');if(goBtn)goBtn.addEventListener('click',()=>setTimeout(run,2600));else setTimeout(run,1500)})();
+
+/* soft natural click: a water drop on wood, synthesized */
+(function(){function drop(){const ctx=window.__actx;if(!ctx)return;if(ctx.state!=='running')ctx.resume().catch(()=>{});const t=ctx.currentTime+.01,out=window.__amaster||ctx.destination;
+  const o=ctx.createOscillator(),g=ctx.createGain();o.type='sine';o.frequency.setValueAtTime(1400,t);o.frequency.exponentialRampToValueAtTime(420,t+.09);
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.16,t+.006);g.gain.exponentialRampToValueAtTime(.0008,t+.22);o.connect(g);g.connect(out);o.start(t);o.stop(t+.25);
+  const n=ctx.createBufferSource(),b=ctx.createBuffer(1,Math.round(ctx.sampleRate*.05),ctx.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/d.length,3);
+  n.buffer=b;const bp=ctx.createBiquadFilter();bp.type='bandpass';bp.frequency.value=950;bp.Q.value=3;const g2=ctx.createGain();g2.gain.value=.12;n.connect(bp);bp.connect(g2);g2.connect(out);n.start(t)}
+ document.addEventListener('click',e=>{if(e.target.closest('button,a,.gi,.gm,.tr,.slicew,.rootbtn,.gdb,[role=button]'))drop()},true)})();
 /* form */
 $('fTour').innerHTML='<option value="">Пока не знаю — помогите выбрать</option>'+T.map(t=>`<option value="${t.id}">${t.name}</option>`).join('');
 $('form').onsubmit=e=>{e.preventDefault();const t=T.find(x=>x.id==$('fTour').value);
