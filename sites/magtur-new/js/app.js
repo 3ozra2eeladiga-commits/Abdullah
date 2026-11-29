@@ -111,9 +111,9 @@ document.querySelectorAll('.side').forEach(el=>{el.classList.add('rv');sideIO.ob
  /* sound: wind at the top of the tree, birds and a faint river lower; distant hawk; music */
  let ctx,G={},on=false,BUF={};const snd=$('snd');
 /* files are downloaded early; the AudioContext itself is created inside the tap (iPhone requires that) */
- const KEYS=['wind','forest','music','river','hawk','drop'],raw={};KEYS.forEach(k=>{raw[k]=fetch('audio/'+k+'.mp3').then(r=>r.arrayBuffer()).catch(()=>null)});
+ const KEYS=['wind','forest','music','river','hawk','drop','birds'],raw={};KEYS.forEach(k=>{raw[k]=fetch('audio/'+k+'.mp3').then(r=>r.arrayBuffer()).catch(()=>null)});
  const ready={};/* звуки распаковываются по очереди, не все сразу: так вход в лес не подтормаживает (сначала лёгкие, музыка — когда заставка уже исчезла) */
- const DELAY={drop:0,wind:0,forest:700,music:1400,river:2000,hawk:2400,silence:0};
+ const DELAY={drop:0,wind:0,forest:700,music:1400,river:2000,hawk:2400,birds:2800,silence:0};
  function decodeAll(){KEYS.forEach(k=>ready[k]=raw[k].then(b=>new Promise(r=>setTimeout(()=>r(b),DELAY[k]||0))).then(b=>b?new Promise((ok,no)=>ctx.decodeAudioData(b.slice(0),ok,no)):null).then(x=>{if(x)BUF[k]=x}).catch(e=>console.warn('audio',k,e)))}
  let master;function chain(k,buf,lp){const src=ctx.createBufferSource();src.buffer=buf;src.loop=true;src.loopStart=.06;src.loopEnd=buf.duration-.06;const g=ctx.createGain();g.gain.value=0;
   if(lp){const f=ctx.createBiquadFilter();f.type='lowpass';f.frequency.value=lp;f.Q.value=.4;src.connect(f);f.connect(g)}else src.connect(g);g.connect(master);src.start(0,.06);G[k]=g}
@@ -123,6 +123,9 @@ document.querySelectorAll('.side').forEach(el=>{el.classList.add('rv');sideIO.ob
  let musicIn=false;function mix(){if(!ctx||!master)return;const v=level(),t=ctx.currentTime;['wind','forest','river'].forEach(k=>{if(G[k])G[k].gain.setTargetAtTime(v[k],t,.9)});if(G.music&&musicIn)G.music.gain.setTargetAtTime(v.music,t,.8)}
  function hawk(){if(!BUF.hawk||!master)return;const src=ctx.createBufferSource();src.buffer=BUF.hawk;const f=ctx.createBiquadFilter();f.type='lowpass';f.frequency.value=2000;const g=ctx.createGain();g.gain.value=.07*(1-.6*scrollP());
   let n=g;if(ctx.createStereoPanner){const pn=ctx.createStereoPanner();pn.pan.value=(Math.random()*1.4-.7);g.connect(pn);n=pn}src.connect(f);f.connect(g);n.connect(master);src.start()}
+ function birds(){if(!BUF.birds||!master)return;const s=ctx.createBufferSource();s.buffer=BUF.birds;const g=ctx.createGain();g.gain.value=.16*(1-.5*scrollP());let n=g;
+  if(ctx.createStereoPanner){const pn=ctx.createStereoPanner();pn.pan.setValueAtTime(.6,ctx.currentTime);pn.pan.linearRampToValueAtTime(-.6,ctx.currentTime+3.4);g.connect(pn);n=pn}s.connect(g);n.connect(master);s.start()}
+ window.__skySound={hawk:()=>hawk(),birds:()=>birds()};
  function hawkLoop(){setTimeout(()=>{hawk();hawkLoop()},18000+Math.random()*20000)}
  function startAudio(){if(!ctx){try{ctx=new (window.AudioContext||window.webkitAudioContext)()}catch(e){return}window.__actx=ctx;decodeAll();ctx.onstatechange=()=>{if(ctx.state!=='running'&&!document.hidden)setTimeout(wake,500)}}
   try{const o=ctx.createOscillator(),g=ctx.createGain();g.gain.value=0;o.connect(g);g.connect(ctx.destination);o.start();o.stop(ctx.currentTime+.05)}catch(e){}
@@ -131,7 +134,7 @@ document.querySelectorAll('.side').forEach(el=>{el.classList.add('rv');sideIO.ob
   ready.forest.then(()=>{if(!BUF.forest)return;chain('forest',BUF.forest);G.forest.gain.setTargetAtTime(level().forest,ctx.currentTime,.3)});
   ready.river.then(()=>{if(!BUF.river)return;chain('river',BUF.river,600);setTimeout(mix,3000)});
   ready.music.then(()=>{if(!BUF.music)return;chain('music',BUF.music);setTimeout(()=>{musicIn=true;G.music.gain.setTargetAtTime(level().music,ctx.currentTime,1.4)},1800)});
-  ready.hawk.then(()=>{setTimeout(hawk,6000);hawkLoop()});ready.drop.then(()=>{window.__dropBuf=BUF.drop})}
+  ready.hawk.then(()=>{if(!window.__sky)hawkLoop()});ready.drop.then(()=>{window.__dropBuf=BUF.drop})}
  addEventListener('scroll',mix,{passive:true});
  snd.onclick=()=>{if(!master)return;on=!on;snd.classList.toggle('off',!on);master.gain.setTargetAtTime(on?1:0,ctx.currentTime,.3)};
  /* pause when leaving the page, resume on return (iOS needs a touch to resume) */
@@ -197,3 +200,18 @@ $('form').onsubmit=e=>{e.preventDefault();const t=T.find(x=>x.id==$('fTour').val
   window.open('https://t.me/MAGTOURsales?text='+encodeURIComponent(text),'_blank')};
 
 
+
+/* Небо: орёл пролетает, когда человек у кроны (вверху страницы). Не чаще раза в 40 с; звук крика и птиц — синхронно с видео */
+(function(){const v=$('sky');if(!v||matchMedia('(prefers-reduced-motion: reduce)').matches)return;window.__sky=true;
+ let last=-1e9,away=true,armed=false,cues={};const T_HAWK=1.0,T_BIRDS=5.6;
+ function load(){if(v.src)return;v.src=v.dataset.src;v.load()}
+ function play(){if(!armed||document.hidden)return;const now=performance.now();if(now-last<40000)return;last=now;away=false;cues={};
+  v.currentTime=0;const p=v.play();if(p&&p.catch)p.catch(()=>{});v.classList.add('on')}
+ v.addEventListener('timeupdate',()=>{const s=window.__skySound;if(!s)return;
+  if(!cues.h&&v.currentTime>=T_HAWK){cues.h=1;s.hawk()}if(!cues.b&&v.currentTime>=T_BIRDS){cues.b=1;s.birds()}});
+ v.addEventListener('ended',()=>v.classList.remove('on'));
+ const atTop=()=>scrollY<innerHeight*.7;
+ addEventListener('scroll',()=>{if(!armed)return;if(!atTop()){away=true;return}if(away)play()},{passive:true});
+ /* после входа в лес: подгрузить видео и показать первый пролёт через несколько секунд */
+ const go=$('inGo');if(go)go.addEventListener('click',()=>{load();setTimeout(()=>{armed=true;if(atTop())play()},7000)});
+})();
