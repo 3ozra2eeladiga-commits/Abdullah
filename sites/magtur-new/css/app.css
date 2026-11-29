@@ -289,23 +289,6 @@ html.xmas .sign::before{content:"";position:absolute;left:-6px;right:-6px;top:-1
 .uh h2{margin:6px 0 10px;font:900 clamp(1.6rem,4.2vw,3rem)/1 Onest;letter-spacing:-.035em;text-transform:uppercase;color:#f6ead6}
 .uh small{color:#c9b394;font-size:.86rem}
 .rvs{position:absolute;inset:0}
-.rvs .rvw{display:none}
-/* янтарные капли на кончиках корней; нажатие открывает отзыв */
-.amb{position:absolute;left:var(--x);top:var(--y);translate:-50% -50%;width:30px;height:34px;padding:0;border:1px solid rgba(255,255,255,.8);cursor:pointer;pointer-events:auto;
- border-radius:50% 50% 50% 50%/42% 42% 58% 58%;font-size:0;
- background:radial-gradient(circle at 34% 28%,#fff 0 9%,rgba(240,250,255,.92) 22%,rgba(196,226,240,.78) 55%,rgba(118,160,184,.85) 100%);
- box-shadow:0 0 0 4px rgba(255,255,255,.12),0 0 18px 6px rgba(225,245,255,.55),0 3px 8px rgba(10,20,30,.4),inset 0 -4px 6px rgba(60,100,130,.35);
- transition:scale .25s,box-shadow .25s;animation:ambb 4s ease-in-out infinite;animation-delay:calc(var(--i)*-.5s)}
-.amb::before{content:"";position:absolute;inset:-14px}
-@keyframes ambb{50%{translate:-50% calc(-50% + 3px);box-shadow:0 0 0 5px rgba(255,255,255,.16),0 0 28px 10px rgba(225,245,255,.7),0 3px 8px rgba(10,20,30,.4),inset 0 -4px 6px rgba(60,100,130,.35)}}
-.amb::after{content:"";position:absolute;inset:-2px;border-radius:inherit;border:2px solid rgba(235,248,255,.95);opacity:0;animation:ambp 4.5s ease-out infinite;animation-delay:calc(var(--i)*.55s);pointer-events:none}
-@keyframes ambp{0%{opacity:0;scale:1}6%{opacity:.8}30%{opacity:0;scale:1.9}100%{opacity:0;scale:1.9}}
-.amb:hover,.amb:focus-visible{scale:1.2;outline:none;box-shadow:0 0 0 6px rgba(255,255,255,.2),0 0 34px 14px rgba(230,248,255,.85),0 3px 8px rgba(10,20,30,.4),inset 0 -4px 6px rgba(60,100,130,.35)}
-.rvp{position:fixed;inset:0;z-index:70;display:grid;place-items:center;padding:18px;background:rgba(22,13,6,.55);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
-.rvp[hidden]{display:none}
-.rvp-in{position:relative;width:min(460px,100%);animation:pin .35s ease}
-.rvp .rvw{opacity:1;transform:none;padding:26px 24px 20px}
-.rvp-x{position:absolute;right:10px;top:8px;z-index:2;width:36px;height:36px;border:0;border-radius:50%;background:rgba(43,36,28,.08);color:#2b241c;font-size:1.4rem;cursor:pointer}
 .rvw{position:relative;background:linear-gradient(160deg,#f7efe2,#ecdfca);color:#2b241c;border-radius:18px;padding:20px 20px 16px;box-shadow:0 24px 40px -22px rgba(0,0,0,.8),inset 0 1px 0 #fff;
  opacity:0;transform:translateY(24px);transition:opacity .9s ease,transform .9s cubic-bezier(.2,.8,.2,1)}
 .rvw.in{opacity:1;transform:none}
@@ -318,8 +301,7 @@ html.xmas .sign::before{content:"";position:absolute;left:-6px;right:-6px;top:-1
 .ufoot{position:absolute;left:50%;bottom:2.5%;translate:-50% 0;pointer-events:auto}
 .ufoot .btn2{background:#f3e7d4;color:#2b241c}
 @media (max-width:760px){
-  .amb{left:var(--xm);top:var(--ym);width:26px;height:30px}
-    .uh{bottom:11%;width:69%;padding:10px 14px 12px}.uh h2{font-size:1.12rem!important}.uh small{display:block;font-size:.72rem}
+      .uh{bottom:11%;width:69%;padding:10px 14px 12px}.uh h2{font-size:1.12rem!important}.uh small{display:block;font-size:.72rem}
   .rvw p{font-size:.95rem}
   .form3 input{font-size:16px!important}
 }
@@ -533,3 +515,22 @@ html.muted .gt-strum,html.muted .gt-head{animation-play-state:paused}
 .pd summary span{font:700 .68rem/1.35 "JetBrains Mono",monospace;letter-spacing:.06em;text-transform:uppercase;color:#6f5a40}
 .pd p{margin:0 0 14px;font:400 .9rem/1.55 Onest;color:#3a2a1c}
 @media(max-width:760px){#mdIn{max-height:94vh}}
+
+/* Отзывы: цитата на тёмной земле (вместо капель). Все отзывы лежат в одной клетке сетки, виден один — .cur */
+.rvs.rvq{position:absolute;inset:auto auto auto 50%;top:50%;width:min(680px,62%);translate:-50% 0;display:grid;pointer-events:auto;text-align:center;padding:22px 34px 18px;border-radius:24px;background:rgba(18,12,7,.58);-webkit-backdrop-filter:blur(7px) saturate(1.05);backdrop-filter:blur(7px) saturate(1.05);border:1px solid rgba(246,234,214,.12);box-shadow:0 20px 50px -20px rgba(0,0,0,.7)}
+.rvq .rvw{grid-area:1/1;position:relative;left:auto;top:auto;translate:none;width:auto;background:none!important;box-shadow:none!important;padding:0 6px;border-radius:0;color:#f6ead6;opacity:0!important;transform:translateY(10px);transition:opacity .9s ease,transform .9s ease;pointer-events:none}
+.rvq .rvw.cur{opacity:1!important;transform:none;pointer-events:auto}
+.rvq .rvw::before{content:"\201C";display:block;height:.55em;font:600 4.4rem/1 'Cormorant Garamond',Georgia,serif;color:#d9a441;opacity:.75}
+.rvq .knot{display:none}
+.rvq .rvw .st{margin:6px 0 10px;color:#d9a441;font-size:.8rem;letter-spacing:.3em}
+.rvq .rvw p{margin:0 0 16px;font:400 1.14rem/1.6 Onest;color:#f6ead6;text-shadow:0 2px 14px rgba(0,0,0,.85);display:-webkit-box;-webkit-line-clamp:6;-webkit-box-orient:vertical;overflow:hidden}
+.rvq .rvw footer{justify-content:center;gap:4px 12px;color:#cbb89a;font-size:.78rem}
+.rvq .rvw footer b{color:#fff;font:800 .86rem Onest}
+.rvq .rvw footer a{margin-left:0;color:#e9c27a}
+.rvd{grid-area:2/1;display:flex;justify-content:center;gap:9px;margin-top:18px}
+.rvd button{width:7px;height:7px;padding:0;border:0;border-radius:50%;background:rgba(246,234,214,.35);cursor:pointer;transition:background .3s,transform .3s}
+.rvd button.on{background:#d9a441;transform:scale(1.35)}
+.rvn{position:absolute;top:34%;width:38px;height:38px;border-radius:50%;border:1px solid rgba(246,234,214,.35);background:rgba(14,9,5,.35);color:#f6ead6;font:400 1.5rem/1 Onest;cursor:pointer;transition:background .25s}
+.rvn:hover{background:rgba(14,9,5,.6)}
+.rvn.p{left:-60px}.rvn.n{right:-60px}
+@media(max-width:760px){.rvs.rvq{top:7%;width:70%;padding:14px 14px 10px;border-radius:18px}.rvq .rvw p{font-size:.88rem;-webkit-line-clamp:5;margin-bottom:8px}.rvq .rvw footer span{display:none}.rvq .rvw .st{margin:2px 0 6px}.rvq .rvw::before{font-size:3.2rem}.rvn{display:none}.rvd{margin-top:12px}}

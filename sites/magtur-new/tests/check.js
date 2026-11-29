@@ -59,7 +59,7 @@ async function open(b,opt){
     ok(w[0]<=w[1],`нет сдвига вбок (ширина ${w[0]} ≤ ${w[1]})`);
     // 2б. Тексты и кнопки целиком на экране (не обрезаны краем)
     const cut=await p.evaluate(()=>{const out=[];const W=innerWidth;
-      document.querySelectorAll('.uh,.uh>*,.amb,.lman,.ufoot a,.foot2,.credits summary,.side h2,.side p,.top2 a,.top2 b,.tg').forEach(e=>{
+      document.querySelectorAll('.uh,.uh>*,.rvq .rvw.cur p,.lman,.ufoot a,.foot2,.credits summary,.side h2,.side p,.top2 a,.top2 b,.tg').forEach(e=>{
         const r=e.getBoundingClientRect();if(!r.width||getComputedStyle(e).visibility==='hidden')return;
         if(r.left<-1||r.right>W+1)out.push((e.className||e.tagName)+' ['+Math.round(r.left)+'…'+Math.round(r.right)+']')});return out});
     ok(cut.length===0,'тексты и кнопки не обрезаны краем экрана'+(cut.length?': '+cut.slice(0,5).join(', '):''));
@@ -97,12 +97,10 @@ async function open(b,opt){
     ok(bk.open&&bk.inside,'окно записи открывается');
     ok(bk.fs>=16,`шрифт полей ≥16px (iPhone не зумит): ${bk.fs}`);
     await tap(p,'#bksX');
-    // 9. Отзывы: янтарные капли на корнях, нажатие открывает отзыв
-    ok(await p.evaluate(()=>document.querySelectorAll('.amb').length)>=6,'янтарные капли с отзывами на месте');
-    await tap(p,'.amb');await p.waitForTimeout(400);
-    const rv=await p.evaluate(()=>{const x=document.querySelector('#rvp .rvw');if(document.getElementById('rvp').hidden||!x)return null;const r=x.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth&&r.top>=0&&r.bottom<=innerHeight});
-    ok(rv===true,'нажатие на каплю открывает отзыв целиком на экране');
-    await tap(p,'#rvpX');
+    // 9. Отзывы: цитата под землёй, стрелка/точка переключает отзыв
+    const rv=await p.evaluate(()=>{const q=document.querySelector('.rvq');if(!q)return null;const cur=()=>[...q.querySelectorAll('.rvw')].findIndex(a=>a.classList.contains('cur'));
+      const d=q.querySelectorAll('.rvd button');d[2].click();const a=cur();d[4].click();const b=cur();const r=q.querySelector('.rvw.cur').getBoundingClientRect();return {n:q.querySelectorAll('.rvw').length,a,b,w:r.width}});
+    ok(rv&&rv.n>=6&&rv.a===2&&rv.b===4&&rv.w>100,'отзывы показываются цитатой и переключаются');
     // 10. Нет ошибок и потерянных файлов
     ok(errs.length===0,'нет ошибок в консоли'+(errs.length?': '+errs.slice(0,3).join(' | '):''));
     ok(miss.length===0,'все файлы найдены'+(miss.length?': '+[...new Set(miss)].slice(0,5).join(', '):''));

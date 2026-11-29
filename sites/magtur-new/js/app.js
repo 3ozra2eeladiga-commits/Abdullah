@@ -183,13 +183,19 @@ function xmas(){if(!document.documentElement.classList.contains('xmas'))return;d
    e.style.setProperty('--c1',c1);e.style.setProperty('--c2',c2);e.style.setProperty('--s',(mob?sz*.75:sz)+'px');e.style.setProperty('--l',(mob?l*.7:l)+'px');e.style.setProperty('--w',(-Math.random()*5).toFixed(2)+'s');seg.appendChild(e)})})}
 
 /* underground roots: draw organic roots from the trunk base down to every review's knot */
-(function(){const sec=$('reviews');if(!sec)return;const box=sec.querySelector('.rvs'),pop=$('rvp'),C=$('rvpC');
- sec.querySelectorAll('.rvw').forEach(r=>{const name=r.querySelector('footer b').textContent.trim(),b=document.createElement('button');
-  b.type='button';b.className='amb';b.setAttribute('style',r.getAttribute('style'));b.setAttribute('aria-label','Отзыв: '+name);
-  b.innerHTML='';
-  b.onclick=()=>{C.innerHTML='';const k=r.cloneNode(true);k.querySelector('.knot')?.remove();C.appendChild(k);pop.hidden=false};box.appendChild(b)});
- const close=()=>{pop.hidden=true};$('rvpX').onclick=close;pop.addEventListener('click',e=>{if(e.target===pop)close()});
- document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!pop.hidden)close()})})();
+/* Отзывы под землёй: одна цитата на тёмной земле, плавно сменяется каждые 8 с; стрелки, точки, свайп пальцем */
+(function(){const sec=$('reviews');if(!sec)return;const box=sec.querySelector('.rvs'),A=[...box.querySelectorAll('.rvw')];if(!A.length)return;
+ let i=0,T=0;box.classList.add('rvq');
+ box.insertAdjacentHTML('beforeend','<button type="button" class="rvn p" aria-label="Предыдущий отзыв">‹</button><button type="button" class="rvn n" aria-label="Следующий отзыв">›</button><div class="rvd">'+A.map((_,k)=>`<button type="button" aria-label="Отзыв ${k+1}"></button>`).join('')+'</div>');
+ const D=[...box.querySelectorAll('.rvd button')];
+ function show(k){i=(k+A.length)%A.length;A.forEach((a,j)=>a.classList.toggle('cur',j===i));D.forEach((d,j)=>d.classList.toggle('on',j===i))}
+ function auto(){clearInterval(T);T=setInterval(()=>{if(!document.hidden)show(i+1)},8000)}
+ box.querySelector('.rvn.p').onclick=()=>{show(i-1);auto()};box.querySelector('.rvn.n').onclick=()=>{show(i+1);auto()};
+ D.forEach((d,j)=>d.onclick=()=>{show(j);auto()});
+ box.addEventListener('mouseenter',()=>clearInterval(T));box.addEventListener('mouseleave',auto);
+ let x0=null;box.addEventListener('touchstart',e=>{x0=e.touches[0].clientX},{passive:true});
+ box.addEventListener('touchend',e=>{if(x0==null)return;const dx=e.changedTouches[0].clientX-x0;x0=null;if(Math.abs(dx)>40){show(i+(dx<0?1:-1));auto()}},{passive:true});
+ show(0);auto()})();
 
 /* booking: tapping the small form opens a full-screen sheet with big fields (no zoom, easy typing) */
 (function(){const form=$('form'),home=form.parentNode,next=form.nextSibling,sheet=$('bks');
