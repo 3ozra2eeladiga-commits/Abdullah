@@ -327,6 +327,19 @@ html,body{background:var(--cer)!important;color:var(--ink2)!important}
 @keyframes oglow{0%,100%{filter:drop-shadow(0 0 4px #fff) drop-shadow(0 0 12px rgba(255,214,140,.95)) drop-shadow(0 0 24px rgba(255,165,50,.8)) brightness(1.06)}50%{filter:drop-shadow(0 0 5px #fff) drop-shadow(0 0 18px rgba(255,214,140,1)) drop-shadow(0 0 36px rgba(255,165,50,1)) brightness(1.12)}}
 .gi.ping .tg{animation:ptag 1.7s ease-out 1}
 @keyframes ptag{30%{background-color:#2b241c;color:#f8f2e8}}
+.rg-box{grid-template-columns:auto minmax(0,1fr) minmax(0,1fr)!important}
+.mt{width:150px;align-self:end;clip-path:inset(100% 0 0 0);transform-origin:50% 100%}
+.mt img{display:block;width:100%;height:auto}.mt img+img{margin-top:-1.4525%}
+.rg.on .mt{animation:grow 6.2s cubic-bezier(.35,.1,.25,1) .2s forwards}
+@keyframes grow{0%{clip-path:inset(100% 0 0 0);transform:scale(.92)}100%{clip-path:inset(0 0 0 0);transform:scale(1)}}
+/* 2. clickable slice */
+.slicew img{animation:sp 2.6s ease-in-out infinite}
+@keyframes sp{0%,100%{filter:drop-shadow(0 22px 22px rgba(80,55,25,.35))}50%{filter:drop-shadow(0 0 14px rgba(255,214,140,1)) drop-shadow(0 0 28px rgba(255,165,50,.8))}}
+.slicew{position:relative}
+.slicew::after{content:"нажмите";position:absolute;left:50%;top:44%;transform:translate(-50%,-50%);background:rgba(43,36,28,.82);color:#f8f2e8;font:700 .62rem/1 "JetBrains Mono",monospace;letter-spacing:.14em;text-transform:uppercase;padding:7px 10px;border-radius:99px;pointer-events:none}
+.slicew span::after{content:""!important}
+.rootbtn{position:absolute;left:30%;width:40%;top:62%;height:34%;z-index:3;background:none;border:0;cursor:pointer;pointer-events:auto}
+@media(max-width:760px){.rg-box{grid-template-columns:auto minmax(0,1fr)!important}.mt{width:74px;grid-row:1}.rg-disc{grid-row:1;width:100%!important;max-width:280px;justify-self:center}.rg-t{grid-column:1/-1}.slicew::after{font-size:.46rem;padding:5px 7px}}
 /* list panel */
 .panel{position:absolute;z-index:6;top:8%;width:var(--sw,30%);max-height:84%;overflow:auto;background:rgba(246,240,230,.42);-webkit-backdrop-filter:blur(6px) saturate(1.1);backdrop-filter:blur(6px) saturate(1.1);border:1px solid rgba(255,255,255,.55);border-radius:20px;padding:16px;box-shadow:0 30px 60px -30px rgba(80,55,25,.45);display:none;pointer-events:auto}
 .panel.on{display:block;animation:pin .35s ease}
@@ -393,6 +406,7 @@ html,body{background:var(--cer)!important;color:var(--ink2)!important}
   <div class="panel"></div></div>
  <div class="seg"><img class="tsg" src="gear/treeB.webp" alt="" data-my=".52">
   <span class="yr" style="top:58%">2013</span>
+  <button class="rootbtn" type="button" id="rootBtn" aria-label="Растём с 2013 года"></button>
   <div class="side L" id="age" style="--t:4.2%"><p class="lbl">Корни</p><h2>Растём с 2013 года</h2><p>Каждый год — новое кольцо: новые маршруты, гиды и люди, которые возвращаются.</p>
    <div class="stats"><div><b class="yrs">13</b><small>лет</small></div><div><b>20 000+</b><small>туристов</small></div><div><b>19</b><small>маршрутов</small></div></div>
    <div class="slicew" id="sliceBtn" role="button" tabindex="0" aria-label="Открыть кольца"><img src="gear/slice.webp" alt="Спил с годовыми кольцами"><span><b class="yrs">13</b> колец — <b class="yrs">13</b> лет</span></div></div>
@@ -402,6 +416,7 @@ html,body{background:var(--cer)!important;color:var(--ink2)!important}
 <footer class="foot2">МАГТУР · авторские туры по Кавказу · <a href="https://t.me/MAGTOURsales" target="_blank" rel="noopener">Telegram @MAGTOURsales</a></footer>
 </div>
 <div class="rg" id="rg" hidden><div class="rg-box" role="dialog" aria-modal="true"><button class="rg-x" type="button" id="rgX" aria-label="Закрыть">×</button>
+ <div class="mt" aria-hidden="true"><img src="gear/tree0.webp" alt=""><img src="gear/tree1.webp" alt=""><img src="gear/tree2.webp" alt=""><img src="gear/tree3.webp" alt=""><img src="gear/treeB.webp" alt=""></div>
  <div class="rg-disc"><img src="gear/slice.webp" alt=""><svg viewBox="0 0 100 100" aria-hidden="true"><defs><filter id="glw" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation=".9" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs><g id="rings"></g></svg></div>
  <div class="rg-t"><div class="rg-yr"><small>Каждое кольцо — год</small><span id="rgYr">2013</span></div><h2>Растём с 2013 года</h2>
  <p>Начинали с одного маршрута и небольшой команды. Каждый год — новое кольцо: новые маршруты, гиды и люди, которые возвращаются к нам снова.</p>
@@ -519,7 +534,7 @@ document.querySelectorAll('.side').forEach(el=>{el.classList.add('rv');sideIO.ob
  let yt;const open=()=>{$('rg').hidden=false;const rg=$('rg');rg.classList.remove('on');void rg.offsetWidth;rg.classList.add('on');let y=2013;$('rgYr').textContent=y;clearInterval(yt);
   setTimeout(()=>{yt=setInterval(()=>{y++;$('rgYr').textContent=y;if(y>=NOW)clearInterval(yt)},420)},300)};
  const close=()=>{$('rg').hidden=true;$('rg').classList.remove('on');clearInterval(yt)};
- $('sliceBtn').addEventListener('click',e=>{e.stopPropagation();open()});$('sliceBtn').addEventListener('keydown',e=>{if(e.key==='Enter')open()});
+ $('sliceBtn').addEventListener('click',e=>{e.stopPropagation();open()});$('rootBtn').addEventListener('click',e=>{e.stopPropagation();open()});$('sliceBtn').addEventListener('keydown',e=>{if(e.key==='Enter')open()});
  $('rgX').onclick=close;$('rg').addEventListener('click',e=>{if(e.target===$('rg'))close()});document.addEventListener('keydown',e=>{if(e.key==='Escape')close()})})();
 /* form */
 $('fTour').innerHTML='<option value="">Пока не знаю — помогите выбрать</option>'+T.map(t=>`<option value="${t.id}">${t.name}</option>`).join('');
