@@ -224,7 +224,7 @@ html,body{background:var(--cer)!important;color:var(--ink2)!important}
  .g2{width:calc(50% - 20px)}}
 
 /* ===== ДЕРЕВО v2 ===== */
-:root{--tw:150%;--ov:-1.4525%}
+:root{--tw:112%;--ov:-1.4525%}
 .gi img{animation:none!important;margin-top:0!important;transform:none!important;height:var(--S);width:auto;display:block}
 .gi:not(.deco):hover img{filter:drop-shadow(0 22px 18px rgba(80,60,35,.32)) brightness(1.06)}
 .page{position:relative;overflow-x:clip}
@@ -235,8 +235,8 @@ html,body{background:var(--cer)!important;color:var(--ink2)!important}
 .seg .gi,.seg .side,.seg .sign,.seg a,.seg button,.seg input{pointer-events:auto}
 .seg .gi{position:absolute;left:var(--x);top:var(--y,30%);z-index:1;transform:translateX(var(--ox,-50%))}
 .gi{--S:calc(var(--s) * var(--k,1))}
-.side{position:absolute;z-index:4;top:var(--t,18%);width:var(--sw,23%)}
-.side.L{left:var(--sl,19%)}.side.R{right:var(--sl,19%)}
+.side{position:absolute;z-index:4;top:var(--t,18%);width:var(--sw,29%)}
+.side.L{left:var(--sl,8%)}.side.R{right:var(--sl,8%)}
 .top2{position:absolute;z-index:8}
 /* sign */
 .sign{position:absolute;left:50%;top:var(--st,40%);transform:translateX(-50%);z-index:5;display:grid;justify-items:center;gap:12px;text-align:center;padding:34px 54px 30px;background:linear-gradient(160deg,#fbf7ef,#efe6d6);border-radius:24px;box-shadow:0 26px 34px -22px rgba(80,55,25,.5),0 6px 12px -6px rgba(80,55,25,.25),inset 0 1px 0 #fff,inset 0 -3px 8px rgba(120,96,64,.15)}
@@ -256,16 +256,25 @@ html,body{background:var(--cer)!important;color:var(--ink2)!important}
 .form3 input{min-width:0;font:500 1rem Onest;border:0;border-radius:99px;padding:14px 18px;background:rgba(255,255,255,.75);color:var(--ink2)}
 .stats{display:flex;gap:18px;flex-wrap:wrap;margin-top:14px}
 .stats div{display:grid;gap:3px}.stats b{font:900 1.8rem/1 Onest;color:var(--ink2)}.stats small{font-size:.78rem;color:var(--mist)}
+.gdb{display:grid;justify-items:center;text-align:center;gap:4px;background:none;border:0;padding:4px;border-radius:14px;cursor:pointer;font:inherit;color:inherit;transition:background .3s}
+.gdb:hover{background:rgba(255,255,255,.4)}.gdb.on{background:rgba(255,255,255,.55);box-shadow:0 0 0 2px rgba(43,36,28,.15)}
+.gdb img{width:min(92px,100%);aspect-ratio:1;border-radius:50%;object-fit:cover;filter:grayscale(1);box-shadow:0 10px 20px -10px rgba(80,60,35,.5);transition:filter .4s}
+.gdb:hover img,.gdb.on img{filter:none}
+.gdb b{font:800 .85rem/1.15 Onest}.gdb small{font-size:.74rem;color:var(--mist);line-height:1.25}
+.gcard{display:flex;gap:14px;align-items:center;margin-top:10px}.gcard img{width:84px;height:84px;border-radius:50%;object-fit:cover;flex:none}
+.gcard h3{margin:0;font:900 1.25rem/1.1 Onest;color:var(--ink2)}.gcard small{color:var(--mist);font-size:.85rem}
+.gnum{display:flex;align-items:baseline;gap:10px;margin:16px 0 6px}.gnum b{font:900 2.2rem/1 Onest;color:var(--ink2)}.gnum span{color:#5b4a36;font-size:.9rem}
+.gtxt{margin:0;color:#3d3226;line-height:1.5;font-size:.98rem}
 /* list panel */
-.panel{position:absolute;z-index:6;top:8%;width:var(--sw,25%);max-height:84%;overflow:auto;background:rgba(246,240,230,.42);-webkit-backdrop-filter:blur(6px) saturate(1.1);backdrop-filter:blur(6px) saturate(1.1);border:1px solid rgba(255,255,255,.55);border-radius:20px;padding:16px;box-shadow:0 30px 60px -30px rgba(80,55,25,.45);display:none;pointer-events:auto}
+.panel{position:absolute;z-index:6;top:8%;width:var(--sw,30%);max-height:84%;overflow:auto;background:rgba(246,240,230,.42);-webkit-backdrop-filter:blur(6px) saturate(1.1);backdrop-filter:blur(6px) saturate(1.1);border:1px solid rgba(255,255,255,.55);border-radius:20px;padding:16px;box-shadow:0 30px 60px -30px rgba(80,55,25,.45);display:none;pointer-events:auto}
 .panel.on{display:block;animation:pin .35s ease}
 @keyframes pin{from{opacity:0;transform:translateY(8px)}}
-.panel.L{left:var(--sl,18%)}.panel.R{right:var(--sl,18%)}
+.panel.L{left:var(--sl,7%)}.panel.R{right:var(--sl,7%)}
 .panel .tr{width:100%;margin-top:8px;background:rgba(255,255,255,.55)}.panel .tr:hover{background:rgba(255,255,255,.85)}
 .gear-on .gi:not(.on){opacity:.45}
 /* roots */
-.rootsw{position:relative;margin-top:-4.525%;pointer-events:none;z-index:3}
-.rootsw img{display:block;position:relative;left:50%;width:109.25%;transform:translateX(-51.04%)}
+.rootsw{position:relative;margin-top:-5.49%;pointer-events:none;z-index:3}
+.rootsw img{display:block;position:relative;left:50%;width:132.57%;transform:translateX(-51.04%)}
 .slicew{display:grid;justify-items:start;gap:10px;margin-top:22px;pointer-events:none}
 .slicew img{width:clamp(110px,17vw,250px);filter:drop-shadow(0 22px 22px rgba(80,55,25,.35));transform:rotate(-6deg)}
 .slicew span{font:600 .68rem/1.4 "JetBrains Mono",monospace;letter-spacing:.14em;text-transform:uppercase;color:#9a856b}
@@ -275,15 +284,15 @@ html,body{background:var(--cer)!important;color:var(--ink2)!important}
  :root{--tw:130%;--ov:-1.888%}
  .top2{left:16px;right:16px;top:14px}.nav2{gap:14px}.nav2 a{font-size:.85rem}
  .gi{--k:.42}.seg .gi{left:var(--xm)}
- .tg{font-size:.5rem;padding:5px 7px 5px 14px;background-position:-3px 0}
+ .tg{font-size:.48rem;letter-spacing:.02em;padding:5px 6px 5px 13px;background-position:-3px 0}
  .sign{padding:20px 18px 18px;gap:8px;width:min(82vw,330px)}.sign b{font-size:2.7rem}.sign small{font-size:.48rem;letter-spacing:.12em}.sign p{font-size:.85rem}
  .sign .btn2{padding:12px 16px;font-size:.85rem}
  .side{--sw:27.5%;--sl:12.5%}.side .lbl{font-size:.5rem;letter-spacing:.14em}.side h2{font-size:1.15rem}.side p{font-size:.8rem}
- .gd3{gap:10px 8px}.gd3 img{width:56px}.gd3 b{font-size:.66rem}.gd3 small{font-size:.58rem}
+ .gd3{grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}.gdb{padding:1px}.gdb img{width:100%}.gdb b,.gdb small{display:none}
  .form3 input{padding:10px 12px;font-size:.82rem}.form3 .btn2{padding:11px 12px;font-size:.82rem}
  .stats{gap:10px}.stats b{font-size:1.1rem}.stats small{font-size:.62rem}
- .panel{--sl:8px;position:fixed;left:8px!important;right:8px!important;top:auto;bottom:8px;width:auto;max-height:62vh;border-radius:22px;z-index:30}
- #age{--t:2%!important}#yrNow{display:none}.slicew{margin-top:10px}.slicew img{width:80px}.slicew span{font-size:.5rem}
+ .panel{--sl:8px;position:fixed;left:8px!important;right:8px!important;top:auto!important;bottom:8px;width:auto;max-height:62vh;border-radius:22px;z-index:30}
+ #age{--t:24%!important}#guides{--t:6%!important}#yrNow{display:none}.slicew{margin-top:10px}.slicew img{width:80px}.slicew span{font-size:.5rem}
  .yr{font-size:.5rem}}
 </style>
 </head>
@@ -297,29 +306,29 @@ html,body{background:var(--cer)!important;color:var(--ink2)!important}
    <p>Горы, лошади, лыжи и тишина.<br>Выберите, как отдыхать.</p>
    <div class="cta2"><a class="btn2" href="#tours">Выбрать тур ↓</a><a class="btn2 ghost" href="https://t.me/MAGTOURsales" target="_blank" rel="noopener">Telegram</a></div></div>
   <span class="yr" style="top:90%" id="yrNow">2026</span></div>
- <div class="seg" id="tours"><img class="tsg" src="gear/tree1.webp" alt="">
-  <button class="gi" type="button" data-c="r:kbr" style="--x:62%;--xm:63%;--s:215px"><img src="gear/jacket.webp" alt="Эльбрус"><span class="tg">Эльбрус<em></em></span></button>
-  <button class="gi" type="button" data-c="t:hike" style="--x:75%;--xm:79%;--s:200px"><img src="gear/boots.webp" alt="Пешком"><span class="tg">Пешком<em></em></span></button>
-  <div class="side L" style="--t:30%"><p class="lbl">Выберите, как отдыхать</p><h2>Нажмите на снаряжение</h2></div>
-  <div class="panel L"></div></div>
+  <div class="seg" id="tours"><img class="tsg" src="gear/tree1.webp" alt="">
+  <button class="gi" type="button" data-c="r:kbr" style="--x:62%;--xm:62%;--s:225px"><img src="gear/jacket.webp" alt="Эльбрус"><span class="tg">Эльбрус<em></em></span></button>
+  <button class="gi" type="button" data-c="t:hike" style="--x:76%;--xm:79%;--s:210px"><img src="gear/boots.webp" alt="Пешком"><span class="tg">Пешком<em></em></span></button>
+  <div class="side L" style="--t:58%"><p class="lbl">Выберите, как отдыхать</p><h2>Нажмите на снаряжение</h2></div>
+  <div class="panel"></div></div>
  <div class="seg"><img class="tsg" src="gear/tree2.webp" alt="">
-  <button class="gi" type="button" data-c="t:ski" style="--x:25%;--xm:25%;--s:250px"><img src="gear/ski.webp" alt="Горные лыжи"><span class="tg">Горные лыжи<em></em></span></button>
-  <button class="gi" type="button" data-c="t:horse" style="--x:38%;--xm:39%;--s:215px"><img src="gear/bridle.webp" alt="Верхом"><span class="tg">Верхом<em></em></span></button>
-  <div class="side R" id="guides" style="--t:14%"><p class="lbl">Вас поведут</p><div class="gd3" id="gd"></div></div>
-  <div class="panel R"></div></div>
+  <button class="gi" type="button" data-c="t:ski" style="--x:63%;--xm:63%;--s:255px"><img src="gear/ski.webp" alt="Горные лыжи"><span class="tg">Горные лыжи<em></em></span></button>
+  <button class="gi" type="button" data-c="t:horse" style="--x:77%;--xm:79%;--s:225px"><img src="gear/bridle.webp" alt="Верхом"><span class="tg">Верхом<em></em></span></button>
+  <button class="gi" type="button" data-c="t:bus" style="--x:24%;--xm:66%;--s:205px"><img src="gear/camera.webp" alt="Экскурсии"><span class="tg">Экскурсии<em></em></span></button>
+  <button class="gi" type="button" data-c="t:rest" style="--x:36%;--xm:79%;--s:220px"><img src="gear/mug.webp" alt="Ретрит и отдых"><span class="tg">Ретрит и отдых<em></em></span></button>
+  <div class="side L" id="guides" style="--t:4%"><p class="lbl">Вас поведут</p><div class="gd3" id="gd"></div></div>
+  <div class="panel"></div></div>
  <div class="seg"><img class="tsg" src="gear/tree3.webp" alt="">
-  <button class="gi" type="button" data-c="t:bus" style="--x:63%;--xm:66%;--s:200px"><img src="gear/camera.webp" alt="Экскурсии"><span class="tg">Экскурсии<em></em></span></button>
-  <button class="gi" type="button" data-c="t:rest" style="--x:76%;--xm:78%;--s:215px"><img src="gear/mug.webp" alt="Ретрит и отдых"><span class="tg">Ретрит и отдых<em></em></span></button>
-  <div class="side L" id="book" style="--t:16%"><p class="lbl">Заявка</p><h2>Осталось выбрать даты</h2>
+  <button class="gi" type="button" data-c="all:" style="--x:28%;--xm:27%;--s:250px"><img src="gear/pack.webp" alt="Все туры"><span class="tg">Все туры<em></em></span></button>
+  <div class="side R" id="book" style="--t:22%"><p class="lbl">Заявка</p><h2>Осталось выбрать даты</h2>
    <form class="form3" id="form"><input id="fName" required placeholder="Имя"><input id="fPhone" required placeholder="Телефон или @telegram"><select id="fTour" hidden></select><button class="btn2" type="submit">Отправить</button></form></div>
-  <div class="panel L"></div></div>
+  <div class="panel"></div></div>
  <div class="seg"><img class="tsg" src="gear/tree4.webp" alt="">
-  <button class="gi" type="button" data-c="all:" style="--x:30%;--xm:28%;--s:240px"><img src="gear/pack.webp" alt="Все туры"><span class="tg">Все туры<em></em></span></button>
-  <div class="side R" id="age" style="--t:20%"><p class="lbl">Корни</p><h2>Растём с 2013 года</h2><p>Каждый год — новое кольцо: новые маршруты, гиды и люди, которые возвращаются.</p>
+  <div class="side L" id="age" style="--t:8%"><p class="lbl">Корни</p><h2>Растём с 2013 года</h2><p>Каждый год — новое кольцо: новые маршруты, гиды и люди, которые возвращаются.</p>
    <div class="stats"><div><b class="yrs">13</b><small>лет</small></div><div><b>20 000+</b><small>туристов</small></div><div><b>19</b><small>маршрутов</small></div></div>
    <div class="slicew"><img src="gear/slice.webp" alt="Спил с годовыми кольцами"><span><b class="yrs">13</b> колец — <b class="yrs">13</b> лет</span></div></div>
-  <div class="panel R"></div></div>
- <div class="rootsw"><img src="gear/roots3.webp" alt=""><span class="yr" style="top:22%">2013</span></div>
+  <div class="panel"></div></div>
+<div class="rootsw"><img src="gear/roots3.webp" alt=""><span class="yr" style="top:22%">2013</span></div>
 </div>
 <footer class="foot2">МАГТУР · авторские туры по Кавказу · <a href="https://t.me/MAGTOURsales" target="_blank" rel="noopener">Telegram @MAGTOURsales</a></footer>
 </div>
@@ -360,13 +369,18 @@ const pick=c=>{const [k,v]=c.split(':');return k==='all'?T:T.filter(t=>k==='t'?t
 const NOW=new Date().getFullYear();document.querySelectorAll('.yrs').forEach(e=>e.textContent=NOW-2013);$('yrNow').textContent=NOW;
 document.querySelectorAll('.gi').forEach(b=>{b.querySelector('em').textContent=pick(b.dataset.c).length});
 let openC='';
-function closeAll(){openC='';document.querySelectorAll('.panel').forEach(p=>{p.classList.remove('on');p.innerHTML=''});document.querySelectorAll('.gi').forEach(x=>x.classList.remove('on'));document.body.classList.remove('gear-on')}
+const MQ=matchMedia('(max-width:760px)'),SEGS=[...document.querySelectorAll('.seg')];
+function placeGuides(){const m=MQ.matches,to=m?SEGS[4]:SEGS[2];
+ ['.gi[data-c="t:bus"]','.gi[data-c="t:rest"]'].forEach(q=>{const e=document.querySelector(q);to.insertBefore(e,to.querySelector('.panel'))})}
+placeGuides();MQ.addEventListener('change',()=>{placeGuides();hang()});
+function side(p,b){const sr=b.closest('.seg').getBoundingClientRect(),r=b.getBoundingClientRect(),right=(r.left+r.width/2-sr.left)/sr.width>.5;p.classList.toggle('L',right);p.classList.toggle('R',!right);const t=Math.max(2,Math.min(60,(r.top-sr.top)/sr.height*100-8));p.style.top=t+'%'}
+function closeAll(){openC='';document.querySelectorAll('.gdb').forEach(x=>x.classList.remove('on'));document.querySelectorAll('.panel').forEach(p=>{p.classList.remove('on');p.innerHTML=''});document.querySelectorAll('.gi').forEach(x=>x.classList.remove('on'));document.body.classList.remove('gear-on')}
 document.querySelectorAll('.seg .gi').forEach(b=>b.addEventListener('click',()=>{
   if(openC===b.dataset.c){closeAll();return}closeAll();openC=b.dataset.c;b.classList.add('on');document.body.classList.add('gear-on');
-  const p=b.closest('.seg').querySelector('.panel'),L=pick(openC),nm=b.querySelector('img').alt;
+  const p=b.closest('.seg').querySelector('.panel'),L=pick(openC),nm=b.querySelector('img').alt;side(p,b);
   p.innerHTML=`<div class="glh"><b>${nm} · ${L.length} ${plural(L.length,'тур','тура','туров')}</b><button type="button" class="glx">Свернуть ✕</button></div>${L.map(t=>`<button type="button" class="tr" data-id="${t.id}"><b>${short(t.name)}</b><span>${t.d} ${plural(t.d,'день','дня','дней')} · ${period(t)}</span><i>→</i></button>`).join('')}`;
   p.classList.add('on')}));
-document.addEventListener('click',e=>{if(e.target.closest('.glx'))closeAll()});
+document.addEventListener('click',e=>{if(e.target.closest('.glx')){closeAll();return}if(!openC)return;if(e.target.closest('.panel,.gi,.gdb,.md'))return;closeAll()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeAll()});
 const AL=new Map();
 async function alpha(img){if(AL.has(img.src))return AL.get(img.src);await img.decode().catch(()=>{});const w=600,h=Math.round(img.naturalHeight*w/img.naturalWidth),c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');x.drawImage(img,0,0,w,h);let d;try{d=x.getImageData(0,0,w,h).data}catch(e){return null}const o={w,h,d};AL.set(img.src,o);return o}
@@ -385,8 +399,15 @@ async function hang(){for(const im of document.querySelectorAll('img.tsg'))await
  const hero=$('hero'),hi=hero.querySelector('img.tsg'),HA=AL.get(hi.src);
  for(const rp of hero.querySelectorAll('.sign .rp')){const r=rp.getBoundingClientRect(),y=branchY(hi,HA,r.left+r.width/2);if(y!=null)rp.style.setProperty('--rl',Math.max(16,Math.round(r.bottom-y))+'px')}}
 addEventListener('load',hang);let rz;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(hang,150)});
-const G=[['g_greb_new','Александр Гребенюк','≈200 восхождений'],['g_umar_new','Умар Айдинов','основатель'],['g_ush_new2','Мария Ушакова','альпинистка'],['g_hub_new','Абдуррахман Хубиев','гид-инструктор']];
-$('gd').innerHTML=G.map(g=>`<div><img src="img/${g[0]}.jpg" alt="${g[1]}" loading="lazy"><b>${g[1]}</b><small>${g[2]}</small></div>`).join('');
+const G=[['g_greb_new','Александр Гребенюк','Эксперт по маршрутам','≈200','восхождений за 30 лет','Руководит Региональным научно-спортивным центром СКФО. Проверяет каждый маршрут на безопасность.'],
+ ['g_umar_new','Умар Айдинов','Основатель МАГТУР','20+','лет в туризме','Собрал команду в 2013 году и сам придумывает маршруты. Возглавляет Региональный союз туриндустрии СКФО.'],
+ ['g_ush_new2','Мария Ушакова','Эксперт по маршрутам','20+','восхождений','Альпинистка и спортивный скалолаз. Отвечает за то, чтобы маршрут был по силам вашей группе.'],
+ ['g_hub_new','Абдуррахман Хубиев','Гид-инструктор','5642','метра — его Эльбрус','В команде с первого дня. Инструктор по горному туризму и горным лыжам, сам стоял на вершине Эльбруса.']];
+$('gd').innerHTML=G.map((g,i)=>`<button type="button" class="gdb" data-g="${i}"><img src="img/${g[0]}.jpg" alt="${g[1]}" loading="lazy"><b>${g[1]}</b><small>${g[2]}</small></button>`).join('');
+document.querySelectorAll('.gdb').forEach(b=>b.addEventListener('click',()=>{const i=+b.dataset.g,g=G[i],p=b.closest('.seg').querySelector('.panel');side(p,b);
+  const was=b.classList.contains('on');closeAll();if(was)return;b.classList.add('on');openC='g'+i;
+  p.innerHTML=`<div class="glh"><b>Гид</b><button type="button" class="glx">Свернуть ✕</button></div><div class="gcard"><img src="img/${g[0]}.jpg" alt=""><div><h3>${g[1]}</h3><small>${g[2]}</small></div></div><div class="gnum"><b>${g[3]}</b><span>${g[4]}</span></div><p class="gtxt">${g[5]}</p>`;
+  p.classList.add('on')}));
 document.addEventListener('click',e=>{const r=e.target.closest('.tr');if(!r)return;const t=T.find(x=>x.id==r.dataset.id);
   $('mdIn').innerHTML=`<img src="${t.img}" alt=""><div class="md-b"><small class="lbl" style="margin:0">${TYPES[t.type]} · ${t.reg}</small><h3>${t.name}</h3>
   <div class="md-f"><div><small>Длительность</small>${t.d} дн. / ${t.n} ноч.</div><div><small>Сезон</small>${period(t)}</div><div><small>Возраст</small>от ${t.age} лет</div><div><small>Нагрузка</small>${DIFF[t.diff]||'—'}</div></div>
