@@ -347,7 +347,9 @@ html.xmas .sign::before{content:"";position:absolute;left:-6px;right:-6px;top:-1
 .slicew{display:grid;justify-items:start;gap:10px;margin-top:22px;pointer-events:none}
 .slicew img{width:clamp(110px,17vw,250px);filter:drop-shadow(0 22px 22px rgba(80,55,25,.35));transform:rotate(-6deg)}
 .slicew span{font:600 .68rem/1.4 "JetBrains Mono",monospace;letter-spacing:.14em;text-transform:uppercase;color:#9a856b}
-.yr{position:absolute;left:50%;transform:translateX(-50%);z-index:5;font:700 .7rem/1 "JetBrains Mono",monospace;letter-spacing:.14em;color:#f3e7d2;text-shadow:0 1px 1px rgba(0,0,0,.7)}
+/* «2013», вырезанное в коре ножом: тёмный край канавки + светлая древесина внутри */
+.yr{position:absolute;left:50.5%;width:7.5%;aspect-ratio:110/50;transform:translateX(-50%) rotate(-4deg);z-index:5;opacity:.93;pointer-events:none}
+.yr svg{display:block;width:100%;height:100%;overflow:visible}
 .foot2{text-align:center;padding:10px 20px 34px;color:var(--mist);font-size:.85rem}
 .foot2 a{color:var(--ink2)}
 @media (max-width:760px){
@@ -387,7 +389,6 @@ html.xmas .sign::before{content:"";position:absolute;left:-6px;right:-6px;top:-1
   .slicew{margin-top:10px}
   .slicew img{width:80px}
   .slicew span{font-size:.5rem}
-  .yr{font-size:.5rem}
 }
 @media (max-width:360px){
   .sign .btn2{padding:10px 12px;font-size:.78rem}
