@@ -522,3 +522,19 @@ html.xmas .sign::before{content:"";position:absolute;left:-6px;right:-6px;top:-1
 .panel .ch,.panel .tr{position:relative;z-index:1}
 .ch-x{z-index:2;background:#2b241c!important;color:#f8f2e8!important;box-shadow:0 2px 6px rgba(0,0,0,.25)}
 @media(max-width:760px){.pfir{width:130px;right:-30px;top:-14px}.bks-box{padding-top:92px}.bks-ivy{height:130px;top:-30px}}
+
+/* Гитарист на правой нижней ветке (нарисован кодом). Сидит на верхнем крае ветки: top ставит seatSitters() */
+.gtr{position:absolute;left:var(--x);top:30%;width:clamp(110px,10vw,170px);aspect-ratio:170/190;translate:-59% -63%;z-index:3;pointer-events:none}
+.gt-svg{width:100%;height:100%;display:block;overflow:visible;filter:drop-shadow(0 6px 8px rgba(60,40,20,.28))}
+.gt-svg *{transform-box:view-box}
+.gt-strum{transform-origin:110px 80px;animation:gts .5s ease-in-out infinite alternate}
+@keyframes gts{to{transform:rotate(7deg)}}
+.gt-head{transform-origin:99px 70px;animation:gth 1s ease-in-out infinite alternate}
+@keyframes gth{to{transform:rotate(4deg)}}
+.gt-n{opacity:0;animation:gtn 4.5s ease-out infinite}
+.gt-n.n2{animation-delay:1.5s}.gt-n.n3{animation-delay:3s}
+@keyframes gtn{0%{opacity:0;transform:translate(74px,108px) scale(.6)}12%{opacity:.9}100%{opacity:0;transform:translate(26px,0) scale(1.15) rotate(-14deg)}}
+html.muted .gt-n{animation-play-state:paused;opacity:0}
+html.muted .gt-strum,html.muted .gt-head{animation-play-state:paused}
+@media(max-width:760px){.gtr{left:var(--xm);width:76px}}
+@media(prefers-reduced-motion:reduce){.gt-svg *{animation:none!important}}
