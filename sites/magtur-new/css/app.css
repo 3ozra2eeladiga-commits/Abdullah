@@ -290,25 +290,16 @@ html.xmas .sign::before{content:"";position:absolute;left:-6px;right:-6px;top:-1
 .rvs{position:absolute;inset:0}
 .rvs .rvw{display:none}
 /* янтарные капли на кончиках корней; нажатие открывает отзыв */
-.amb{position:absolute;left:var(--x);top:var(--y);translate:-50% -50%;width:46px;height:52px;padding:0;border:1px solid rgba(255,236,200,.75);cursor:pointer;pointer-events:auto;
- border-radius:50% 50% 50% 50%/42% 42% 58% 58%;color:#fff8ea;font:700 1.6rem/60px 'Cormorant Garamond',Georgia,serif;text-align:center;text-shadow:0 1px 3px rgba(90,40,0,.6);
- background:radial-gradient(circle at 34% 28%,rgba(255,253,244,.98) 0 6%,rgba(255,220,160,.75) 18%,rgba(232,156,66,.7) 52%,rgba(140,72,18,.88) 100%);
- box-shadow:0 4px 12px rgba(20,10,0,.45),0 0 20px 5px rgba(255,190,100,.5),inset 0 -5px 8px rgba(80,36,6,.45);transition:scale .25s,box-shadow .25s;animation:ambb 4s ease-in-out infinite;animation-delay:calc(var(--i)*-.5s)}
-@keyframes ambb{50%{translate:-50% calc(-50% + 3px);box-shadow:0 5px 14px rgba(20,10,0,.45),0 0 30px 9px rgba(255,196,110,.65),inset 0 -5px 8px rgba(80,36,6,.45)}}
-.amb::after{content:"";position:absolute;inset:-2px;border-radius:inherit;border:2px solid rgba(255,222,160,.9);opacity:0;animation:ambp 4.5s ease-out infinite;animation-delay:calc(var(--i)*.55s);pointer-events:none}
+.amb{position:absolute;left:var(--x);top:var(--y);translate:-50% -50%;width:30px;height:34px;padding:0;border:1px solid rgba(255,255,255,.8);cursor:pointer;pointer-events:auto;
+ border-radius:50% 50% 50% 50%/42% 42% 58% 58%;font-size:0;
+ background:radial-gradient(circle at 34% 28%,#fff 0 9%,rgba(240,250,255,.92) 22%,rgba(196,226,240,.78) 55%,rgba(118,160,184,.85) 100%);
+ box-shadow:0 0 0 4px rgba(255,255,255,.12),0 0 18px 6px rgba(225,245,255,.55),0 3px 8px rgba(10,20,30,.4),inset 0 -4px 6px rgba(60,100,130,.35);
+ transition:scale .25s,box-shadow .25s;animation:ambb 4s ease-in-out infinite;animation-delay:calc(var(--i)*-.5s)}
+.amb::before{content:"";position:absolute;inset:-14px}
+@keyframes ambb{50%{translate:-50% calc(-50% + 3px);box-shadow:0 0 0 5px rgba(255,255,255,.16),0 0 28px 10px rgba(225,245,255,.7),0 3px 8px rgba(10,20,30,.4),inset 0 -4px 6px rgba(60,100,130,.35)}}
+.amb::after{content:"";position:absolute;inset:-2px;border-radius:inherit;border:2px solid rgba(235,248,255,.95);opacity:0;animation:ambp 4.5s ease-out infinite;animation-delay:calc(var(--i)*.55s);pointer-events:none}
 @keyframes ambp{0%{opacity:0;scale:1}6%{opacity:.8}30%{opacity:0;scale:1.9}100%{opacity:0;scale:1.9}}
-.amb:hover,.amb:focus-visible{scale:1.18;outline:none;box-shadow:0 5px 14px rgba(20,10,0,.45),0 0 34px 12px rgba(255,200,120,.75),inset 0 -5px 8px rgba(80,36,6,.45)}
-.amb small{position:absolute;top:100%;left:50%;translate:-50% 6px;white-space:nowrap;font:600 .74rem/1.2 Onest;color:#f6ead6;text-shadow:0 1px 6px rgba(0,0,0,.9);opacity:0;transition:opacity .25s;pointer-events:none}
-.amb:hover small,.amb:focus-visible small{opacity:1}
-.amb small i{display:block;font-style:normal;color:#e9c27a;letter-spacing:.12em;font-size:.64rem}
-.ahint{position:absolute;left:53%;top:62%;translate:-50% 0;z-index:4;margin:0;padding:8px 14px;border-radius:99px;white-space:nowrap;pointer-events:none;
- background:rgba(30,19,11,.62);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);border:1px solid rgba(255,220,160,.35);
- color:#fbecd2;font:600 .8rem/1.2 Onest;letter-spacing:.01em;box-shadow:0 6px 18px rgba(0,0,0,.35);animation:ahb 2.6s ease-in-out infinite;transition:opacity .5s}
-.ahint b{color:#ffd391;font-weight:800}
-.ahint.gone{opacity:0}
-.ah-m{display:none}
-@media(max-width:760px){.ah-d{display:none}.ah-m{display:inline}}
-@keyframes ahb{50%{translate:-50% 4px}}
+.amb:hover,.amb:focus-visible{scale:1.2;outline:none;box-shadow:0 0 0 6px rgba(255,255,255,.2),0 0 34px 14px rgba(230,248,255,.85),0 3px 8px rgba(10,20,30,.4),inset 0 -4px 6px rgba(60,100,130,.35)}
 .rvp{position:fixed;inset:0;z-index:70;display:grid;place-items:center;padding:18px;background:rgba(22,13,6,.55);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
 .rvp[hidden]{display:none}
 .rvp-in{position:relative;width:min(460px,100%);animation:pin .35s ease}
@@ -326,10 +317,8 @@ html.xmas .sign::before{content:"";position:absolute;left:-6px;right:-6px;top:-1
 .ufoot{position:absolute;left:50%;bottom:2.5%;translate:-50% 0;pointer-events:auto}
 .ufoot .btn2{background:#f3e7d4;color:#2b241c}
 @media (max-width:760px){
-  .amb{left:var(--xm);top:var(--ym);width:34px;height:38px;font-size:1.25rem;line-height:44px}
-  .ahint{left:50%;top:55%}
-  .amb small{display:none}
-  .uh{bottom:11%;width:69%;padding:10px 14px 12px}.uh h2{font-size:1.12rem!important}.uh small{display:block;font-size:.72rem}
+  .amb{left:var(--xm);top:var(--ym);width:26px;height:30px}
+    .uh{bottom:11%;width:69%;padding:10px 14px 12px}.uh h2{font-size:1.12rem!important}.uh small{display:block;font-size:.72rem}
   .rvw p{font-size:.95rem}
   .form3 input{font-size:16px!important}
 }
