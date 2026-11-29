@@ -77,6 +77,10 @@ async function open(b,opt){
     if(pn){await tap(p,'.panel.on .tr');await p.waitForTimeout(500);
       const md=await p.evaluate(()=>!document.getElementById('md').hidden&&document.querySelectorAll('#mdIn img').length);
       ok(md>0,'карточка тура открылась, фото: '+md);
+      const pr=await p.evaluate(()=>{const b=document.getElementById('mdProg');if(!b)return 'нет кнопки';b.click();const s=document.getElementById('mdIn');s.scrollTop=s.scrollHeight;
+        const x=document.getElementById('mdX').getBoundingClientRect();return {days:document.querySelectorAll('#mdProgBox .pd').length,open:!document.getElementById('mdProgBox').hidden,xv:x.top>=0&&x.bottom<=innerHeight&&x.right<=innerWidth}});
+      ok(pr.days>0&&pr.open,'программа по дням открывается в карточке ('+(pr.days||0)+' дней)');
+      ok(pr.xv===true,'крестик карточки виден и после прокрутки');
       await tap(p,'#mdX');await p.waitForTimeout(200)}
     await p.evaluate(()=>closeAll&&closeAll()).catch(()=>{});
     // 6. Гид: клик по медальону открывает его карточку

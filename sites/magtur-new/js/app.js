@@ -61,8 +61,12 @@ document.querySelectorAll('.gdb,.gm').forEach(b=>b.addEventListener('click',()=>
 document.addEventListener('click',e=>{const r=e.target.closest('.tr');if(!r)return;const t=T.find(x=>x.id==r.dataset.id);
   $('mdIn').innerHTML=`${galHTML(t)}<div class="md-b"><small class="lbl" style="margin:0">${TYPES[t.type]} · ${t.reg}</small><h3>${t.name}</h3>
   <div class="md-f"><div><small>Длительность</small>${t.d} дн. / ${t.n} ноч.</div><div><small>Сезон</small>${period(t)}</div><div><small>Возраст</small>от ${t.age} лет</div><div><small>Нагрузка</small>${DIFF[t.diff]||'—'}</div></div>
-  <div class="md-a"><button class="btn solid" type="button" id="mdBook">Хочу этот тур</button><a class="btn" href="${t.url}" target="_blank" rel="noopener">Программа ↗︎</a></div></div>`;
-  $('md').hidden=false;startGal();$('mdBook').onclick=()=>{$('fTour').value=t.id;$('md').hidden=true;$('book').scrollIntoView({behavior:'smooth'})}});
+  <div class="md-a"><button class="btn solid" type="button" id="mdBook">Хочу этот тур</button>${(window.PROG&&PROG[t.id]&&PROG[t.id].length)?'<button class="btn" type="button" id="mdProg">Программа по дням</button>':''}</div>${progHTML(t)}</div>`;
+  $('md').hidden=false;$('mdIn').scrollTop=0;startGal();const pb=$('mdProg');if(pb)pb.onclick=()=>{const bx=$('mdProgBox'),open=bx.hidden;bx.hidden=!open;pb.textContent=open?'Скрыть программу':'Программа по дням';if(open)setTimeout(()=>bx.scrollIntoView({behavior:'smooth',block:'start'}),60)};$('mdBook').onclick=()=>{$('fTour').value=t.id;$('md').hidden=true;$('book').scrollIntoView({behavior:'smooth'})}});
+/* программа тура по дням — прямо в карточке, без перехода на другой сайт */
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function progHTML(t){const D=window.PROG&&PROG[t.id];if(!D||!D.length)return'';
+ return `<div class="md-prog" id="mdProgBox" hidden><p class="md-ph">Программа по дням</p>${D.map((d,i)=>`<details class="pd"${i===0?' open':''}><summary><b>${esc(d[0])}</b><span>${esc(d[1])}</span></summary><p>${esc(d[2]).replace(/\n/g,'<br>')}</p></details>`).join('')}</div>`}
 const mdClose=()=>{$('md').hidden=true;clearInterval(GT)};$('mdX').onclick=mdClose;$('md').onclick=e=>{if(e.target===$('md'))mdClose()};
 let GT;
 function galHTML(t){const L=[t.img,...(GAL[t.id]||[]).map(f=>'img/gal/'+f)];
