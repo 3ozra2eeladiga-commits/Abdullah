@@ -459,3 +459,52 @@ html.xmas .sign::before{content:"";position:absolute;left:-6px;right:-6px;top:-1
 @media(max-width:760px){.lman{left:13.5%;bottom:1.5%;width:44px}.lm-say{bottom:30%;max-width:150px;font-size:.62rem;padding:5px 8px}
   #reviews .ufoot{bottom:15%}#reviews .uh{bottom:25%}}
 @media(prefers-reduced-motion:reduce){.lm-glow,.lm-flame{animation:none}}
+
+/* «Глава» в панели туров: живая мини-сцена + название + одна строка */
+.ch{position:relative;display:grid;grid-template-columns:76px 1fr;gap:12px;align-items:center;padding:2px 30px 10px 0;margin-bottom:2px;border-bottom:1px solid rgba(43,36,28,.1)}
+.ch-pic svg{display:block;width:76px;height:76px;border-radius:16px;background:linear-gradient(180deg,#f6eedf,#e7dac3);box-shadow:inset 0 0 0 1px rgba(43,36,28,.08)}
+.ch-t small{display:block;font:700 .62rem/1 "JetBrains Mono",monospace;letter-spacing:.14em;text-transform:uppercase;color:#9a856b}
+.ch-t h3{margin:4px 0 3px;font:900 1.15rem/1.05 Onest;letter-spacing:-.02em;color:#2b241c}
+.ch-t p{margin:0;font:500 .8rem/1.35 Onest;color:#5b4a36}
+.ch-x{position:absolute;right:-4px;top:-4px;width:30px;height:30px;border:0;border-radius:50%;background:rgba(43,36,28,.08);color:#2b241c;font-size:.9rem;cursor:pointer}
+.ch-x:hover{background:rgba(43,36,28,.16)}
+.ch-pic svg *{transform-box:view-box}
+.sc-bob{animation:scb .5s ease-in-out infinite alternate}
+@keyframes scb{to{transform:translateY(-1px)}}
+.sc-l1{transform-origin:37px 51px;animation:scl 1s ease-in-out infinite alternate}
+.sc-l2{transform-origin:37px 51px;animation:scl 1s ease-in-out infinite alternate-reverse}
+@keyframes scl{from{transform:rotate(-16deg)}to{transform:rotate(16deg)}}
+.sc-flag{transform-origin:46px 17px;animation:scf .8s ease-in-out infinite alternate}
+@keyframes scf{to{transform:scaleX(.7) skewY(6deg)}}
+.sc-rope{animation:scr 1.4s linear infinite}
+@keyframes scr{to{stroke-dashoffset:-8}}
+.sc-climb{animation:scc 4s ease-in-out infinite}
+@keyframes scc{0%{transform:translate(4px,8px);opacity:0}15%{opacity:1}80%{opacity:1}100%{transform:translate(-5px,-9px);opacity:0}}
+.sc-gallop{animation:scg .36s ease-in-out infinite alternate}
+@keyframes scg{to{transform:translateY(-2px)}}
+.sc-h1{transform-origin:32px 51px;animation:sch .36s ease-in-out infinite alternate}
+.sc-h2{transform-origin:48px 51px;animation:sch .36s ease-in-out infinite alternate-reverse}
+@keyframes sch{from{transform:rotate(-18deg)}to{transform:rotate(18deg)}}
+.sc-ski{animation:scs 3s ease-in-out infinite}
+@keyframes scs{0%{transform:translate(-22px,-12px);opacity:0}15%{opacity:1}85%{opacity:1}100%{transform:translate(18px,10px);opacity:0}}
+.sc-spray{animation:scp .5s ease-out infinite}.sc-spray.s2{animation-delay:.25s}
+@keyframes scp{0%{opacity:1;transform:translate(0,0)}100%{opacity:0;transform:translate(-6px,-3px)}}
+.sc-trees{animation:sct 3s linear infinite}
+@keyframes sct{to{transform:translateX(-30px)}}
+.sc-road{animation:scd .6s linear infinite}
+@keyframes scd{to{stroke-dashoffset:-11}}
+.sc-van{animation:scv .3s ease-in-out infinite alternate}
+@keyframes scv{to{transform:translateY(-.8px)}}
+.sc-wheel{animation:scw .5s linear infinite}
+@keyframes scw{to{transform:rotate(360deg)}}
+.sc-steam{animation:scst 2s ease-in-out infinite}
+@keyframes scst{0%{opacity:0;transform:translateY(2px)}40%{opacity:.9}100%{opacity:0;transform:translateY(-5px)}}
+.sc-fire{transform-origin:59px 64px;animation:scfi .4s ease-in-out infinite alternate}
+@keyframes scfi{to{transform:scale(.88,1.1)}}
+.sc-rise{animation:scri 6s ease-in-out infinite alternate}
+@keyframes scri{from{transform:translateY(14px)}to{transform:translateY(-8px)}}
+.sc-trail{animation:scr 2s linear infinite}
+.sc-sun{animation:scsu 4s ease-in-out infinite alternate}
+@keyframes scsu{to{opacity:.75}}
+@media(max-width:760px){.ch{grid-template-columns:62px 1fr;gap:10px}.ch-pic svg{width:62px;height:62px;border-radius:13px}.ch-t h3{font-size:1.02rem}.ch-t p{font-size:.74rem}}
+@media(prefers-reduced-motion:reduce){.ch-pic svg *{animation:none!important}}
