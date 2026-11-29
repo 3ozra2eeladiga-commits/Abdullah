@@ -505,8 +505,8 @@ document.querySelectorAll('a[href="#tours"]').forEach(a=>a.addEventListener('cli
 const sideIO=new IntersectionObserver(es=>es.forEach(e=>e.target.classList.toggle('in',e.isIntersecting)),{threshold:.25,rootMargin:'0px 0px -8% 0px'});
 document.querySelectorAll('.side').forEach(el=>{el.classList.add('rv');sideIO.observe(el)});
 /* 4. rings */
-(function(){const g=$('rings'),N=NOW-2013;let h='<circle class="c0" cx="50" cy="50" r="1.6" style="--i:0"/>';
- for(let i=1;i<=N;i++){const r=2.6+i*(44.5-2.6)/N;h+=`<circle cx="50" cy="50" r="${r.toFixed(2)}" style="--i:${i}"/>`}g.innerHTML=h;
+(function(){const g=$('rings'),N=NOW-2013;const CX=48.38,CY=47.5;let h=`<circle class="c0" cx="${CX}" cy="${CY}" r="1.4" style="--i:0"/>`;
+ for(let i=1;i<=N;i++){const r=2.4+i*(42.5-2.4)/N;h+=`<circle cx="${CX}" cy="${CY}" r="${r.toFixed(2)}" style="--i:${i}"/>`}g.innerHTML=h;
  let yt;const open=()=>{$('rg').hidden=false;const rg=$('rg');rg.classList.remove('on');void rg.offsetWidth;rg.classList.add('on');let y=2013;$('rgYr').textContent=y;clearInterval(yt);
   setTimeout(()=>{yt=setInterval(()=>{y++;$('rgYr').textContent=y;if(y>=NOW)clearInterval(yt)},420)},300)};
  const close=()=>{$('rg').hidden=true;$('rg').classList.remove('on');clearInterval(yt)};
