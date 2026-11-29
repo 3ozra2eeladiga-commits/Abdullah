@@ -429,10 +429,16 @@ html.xmas .sign::before{content:"";position:absolute;left:-6px;right:-6px;top:-1
 @keyframes bsw{0%,100%{rotate:-5deg}50%{rotate:5deg}}
 @keyframes kp{50%{box-shadow:0 0 18px 6px rgba(255,190,90,.75)}}
 @keyframes pin{from{opacity:0;transform:translateY(8px)}}
-/* Небо: далёкий орёл и стайка птиц (видео). Фон видео — цвет сайта; darken убирает его полностью, остаются только птицы */
-.sky{position:absolute;left:6%;top:200px;width:min(40%,560px);aspect-ratio:16/9;z-index:1;pointer-events:none;mix-blend-mode:darken;opacity:0;transition:opacity 1.2s}
-.sky.on{opacity:1}
-@media(max-width:760px){.sky{left:-10%;width:120%;top:190px}}
+/* Небо: орёл летит через весь экран над плакатом; фон видео — цвет сайта, darken делает его невидимым */
+.sky{position:absolute;left:0;top:7vh;width:clamp(64px,6.5vw,112px);aspect-ratio:240/264;z-index:6;pointer-events:none;mix-blend-mode:darken;opacity:0;transform:translateX(-14vw)}
+.sky video{display:block;width:100%;height:100%}
+.sky.go{opacity:1;animation:eagleFly 10s linear forwards}
+@keyframes eagleFly{0%{transform:translate(-14vw,14px)}35%{transform:translate(30vw,-4px)}65%{transform:translate(66vw,-14px)}100%{transform:translate(108vw,-2px)}}
+/* стайка птиц: каждый раз своя высота, размер и направление (ставит скрипт) */
+.birds{position:fixed;left:var(--bx,-20vw);top:var(--by,20vh);width:var(--bw,150vw);aspect-ratio:1600/676;z-index:6;pointer-events:none;mix-blend-mode:darken;opacity:0;transition:opacity .5s}
+.birds.on{opacity:1}
+.birds.flip{transform:scaleX(-1)}
+@media(max-width:760px){.sky{top:45vh;width:58px}}
 
 /* телефон, повёрнутый горизонтально (низкий экран): заставка компактнее, кнопка «Войти» целиком видна */
 @media (max-height:500px) and (orientation:landscape){

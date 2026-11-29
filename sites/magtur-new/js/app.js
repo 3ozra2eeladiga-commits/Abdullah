@@ -125,9 +125,9 @@ document.querySelectorAll('.side').forEach(el=>{el.classList.add('rv');sideIO.ob
  let musicIn=false;function mix(){if(!ctx||!master)return;const v=level(),t=ctx.currentTime;['wind','forest','river'].forEach(k=>{if(G[k])G[k].gain.setTargetAtTime(v[k],t,.9)});if(G.music&&musicIn)G.music.gain.setTargetAtTime(v.music,t,.8)}
  function hawk(){if(!BUF.hawk||!master)return;const src=ctx.createBufferSource();src.buffer=BUF.hawk;const f=ctx.createBiquadFilter();f.type='lowpass';f.frequency.value=2000;const g=ctx.createGain();g.gain.value=.07*(1-.6*scrollP());
   let n=g;if(ctx.createStereoPanner){const pn=ctx.createStereoPanner();pn.pan.value=(Math.random()*1.4-.7);g.connect(pn);n=pn}src.connect(f);f.connect(g);n.connect(master);src.start()}
- function birds(){if(!BUF.birds||!master)return;const s=ctx.createBufferSource();s.buffer=BUF.birds;const g=ctx.createGain();g.gain.value=.16*(1-.5*scrollP());let n=g;
-  if(ctx.createStereoPanner){const pn=ctx.createStereoPanner();pn.pan.setValueAtTime(.6,ctx.currentTime);pn.pan.linearRampToValueAtTime(-.6,ctx.currentTime+3.4);g.connect(pn);n=pn}s.connect(g);n.connect(master);s.start()}
- window.__skySound={hawk:()=>hawk(),birds:()=>birds()};
+ function birds(dir=1){if(!BUF.birds||!master)return;const s=ctx.createBufferSource();s.buffer=BUF.birds;const g=ctx.createGain();g.gain.value=.16*(1-.5*scrollP());let n=g;
+  if(ctx.createStereoPanner){const pn=ctx.createStereoPanner();pn.pan.setValueAtTime(.6*dir,ctx.currentTime);pn.pan.linearRampToValueAtTime(-.6*dir,ctx.currentTime+3.4);g.connect(pn);n=pn}s.connect(g);n.connect(master);s.start()}
+ window.__skySound={hawk:()=>hawk(),birds:d=>birds(d)};
  function hawkLoop(){setTimeout(()=>{hawk();hawkLoop()},18000+Math.random()*20000)}
  function startAudio(){if(!ctx){try{ctx=new (window.AudioContext||window.webkitAudioContext)()}catch(e){return}window.__actx=ctx;decodeAll();ctx.onstatechange=()=>{if(ctx.state!=='running'&&!document.hidden)setTimeout(wake,500)}}
   try{const o=ctx.createOscillator(),g=ctx.createGain();g.gain.value=0;o.connect(g);g.connect(ctx.destination);o.start();o.stop(ctx.currentTime+.05)}catch(e){}
@@ -203,19 +203,24 @@ $('form').onsubmit=e=>{e.preventDefault();const t=T.find(x=>x.id==$('fTour').val
 
 
 
-/* Небо: орёл пролетает, когда человек у кроны (вверху страницы). Не чаще раза в 40 с; звук крика и птиц — синхронно с видео */
-(function(){const v=$('sky');if(!v||matchMedia('(prefers-reduced-motion: reduce)').matches)return;window.__sky=true;
- let last=-1e9,away=true,armed=false,cues={};const T_HAWK=1.0,T_BIRDS=6.0;
- function load(){if(v.src)return;v.src=v.canPlayType('video/mp4; codecs="avc1.4D401F"')?v.dataset.src:v.dataset.src.replace('.mp4','.webm');v.load()}
- function play(){if(!armed||document.hidden)return;const now=performance.now();if(now-last<40000)return;last=now;away=false;cues={};
-  v.currentTime=0;const p=v.play();if(p&&p.catch)p.catch(()=>{});v.classList.add('on')}
- v.addEventListener('timeupdate',()=>{const s=window.__skySound;if(!s)return;
-  if(!cues.h&&v.currentTime>=T_HAWK){cues.h=1;s.hawk()}if(!cues.b&&v.currentTime>=T_BIRDS){cues.b=1;s.birds()}});
- v.addEventListener('ended',()=>v.classList.remove('on'));
+/* Небо. Орёл: пролетает через весь экран вверху (над плакатом), на середине пути кричит и улетает за край.
+   Показ: через 7 с после входа и снова при каждом возвращении наверх, не чаще раза в 40 с.
+   Птицы: стайка пролетает постоянно — раз в 9–21 с, каждый раз на другой высоте, в другую сторону и другого размера (не под землёй). */
+(function(){const box=$('sky'),v=$('skyE'),bv=$('birds');if(!box||!v||matchMedia('(prefers-reduced-motion: reduce)').matches)return;window.__sky=true;
+ const src=el=>{if(el.src)return;el.src=el.canPlayType('video/mp4; codecs="avc1.4D401F"')?el.dataset.src:el.dataset.src.replace('.mp4','.webm');el.load()};
+ const snd=()=>window.__skySound;const R=(a,b)=>a+Math.random()*(b-a);
+ let last=-1e9,away=true,armed=false,flyT=0;
+ function fly(){if(!armed||document.hidden)return;const now=performance.now();if(now-last<40000)return;last=now;away=false;
+  box.classList.remove('go');void box.offsetWidth;box.classList.add('go');v.currentTime=0;const p=v.play();if(p&&p.catch)p.catch(()=>{});
+  clearTimeout(flyT);setTimeout(()=>snd()&&snd().hawk(),4600);flyT=setTimeout(()=>{v.pause();box.classList.remove('go')},10300)}
  const atTop=()=>scrollY<innerHeight*.7;
- addEventListener('scroll',()=>{if(!armed)return;if(!atTop()){away=true;return}if(away)play()},{passive:true});
- /* после входа в лес: подгрузить видео и показать первый пролёт через несколько секунд */
- const go=$('inGo');if(go)go.addEventListener('click',()=>{load();setTimeout(()=>{armed=true;if(atTop())play()},7000)});
+ addEventListener('scroll',()=>{if(!armed)return;if(!atTop()){away=true;return}if(away)fly()},{passive:true});
+ function flock(){setTimeout(flock,R(9000,21000));if(!armed||document.hidden||!bv)return;
+  const max=document.documentElement.scrollHeight-innerHeight,p=max>0?scrollY/max:0;if(p>.6)return; /* под землёй птиц нет */
+  const flip=Math.random()<.5;const bw=innerWidth<760?R(120,170):R(55,85);bv.style.setProperty('--bw',bw.toFixed(0)+'vw');bv.style.setProperty('--bx',(bw>100?-(bw-100)/2+R(-8,8):R(0,100-bw)).toFixed(0)+'vw');bv.style.setProperty('--by',R(-6,40).toFixed(1)+'vh');
+  bv.classList.toggle('flip',flip);bv.currentTime=0;const q=bv.play();if(q&&q.catch)q.catch(()=>{});bv.classList.add('on');setTimeout(()=>snd()&&snd().birds(flip?-1:1),300)}
+ if(bv)bv.addEventListener('ended',()=>bv.classList.remove('on'));
+ const go=$('inGo');if(go)go.addEventListener('click',()=>{src(v);if(bv)src(bv);setTimeout(()=>{armed=true;if(atTop())fly()},7000);setTimeout(flock,16000)});
 })();
 
 /* человек с лампой: фраза появляется, когда его видно */
