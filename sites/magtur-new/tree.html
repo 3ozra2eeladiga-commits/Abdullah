@@ -404,6 +404,18 @@ html.locked,html.locked body{overflow:hidden}
 @keyframes fall{0%{transform:translate(0,0)}50%{transform:translate(var(--x,20px),55vh)}100%{transform:translate(calc(var(--x,20px) * -.4),112vh);opacity:0}}
 @media (prefers-reduced-motion:reduce){.snow{display:none}}
 @media(max-width:760px){.ny{font-size:.9rem}.ny svg{width:17px;height:17px}}
+/* ===== xmas mood ===== */
+html.xmas .snow{position:fixed;height:100vh;z-index:9}
+.fl{position:absolute;width:var(--b,6px);height:var(--b,6px);border-radius:50%;background:#ffe3a1;box-shadow:0 0 6px 2px rgba(255,200,90,.85),0 0 16px 4px rgba(255,170,60,.35);transform:translate(-50%,-50%);z-index:3;pointer-events:none;animation:twl var(--t,2.6s) ease-in-out var(--w,0s) infinite}
+.fl.r{background:#ffb0a0;box-shadow:0 0 6px 2px rgba(240,110,90,.7),0 0 14px 4px rgba(220,80,60,.3)}
+@keyframes twl{0%,100%{opacity:1}50%{opacity:.35}}
+.bb{position:absolute;z-index:3;pointer-events:none;display:grid;justify-items:center;transform:translateX(-50%);transform-origin:50% 0;animation:bsw 5s ease-in-out var(--w,0s) infinite}
+.bb i{width:1px;height:var(--l,34px);background:rgba(120,90,60,.7)}
+.bb b{width:var(--s,22px);aspect-ratio:1;border-radius:50%;margin-top:-1px;background:radial-gradient(circle at 32% 30%,rgba(255,255,255,.95) 0 8%,var(--c1) 22%,var(--c2) 70%,#1d140c 100%);box-shadow:0 6px 10px -4px rgba(40,25,10,.5);position:relative}
+.bb b::before{content:"";position:absolute;left:50%;top:-4px;width:34%;height:6px;transform:translateX(-50%);border-radius:2px;background:linear-gradient(#e9cf8a,#9a7a3a)}
+@keyframes bsw{0%,100%{rotate:-5deg}50%{rotate:5deg}}
+html.xmas .sign::before{content:"";position:absolute;left:-6px;right:-6px;top:-10px;height:26px;border-radius:20px 20px 12px 12px;background:radial-gradient(14px 12px at 12% 100%,#fff 98%,transparent) ,radial-gradient(10px 14px at 31% 100%,#fff 98%,transparent),radial-gradient(16px 10px at 57% 100%,#fff 98%,transparent),radial-gradient(9px 15px at 78% 100%,#fff 98%,transparent),linear-gradient(#ffffff,#f3f6f8);box-shadow:0 4px 8px -4px rgba(80,100,120,.35),inset 0 2px 3px #fff;z-index:2;pointer-events:none}
+@media (prefers-reduced-motion:reduce){.fl,.bb{animation:none}}
 /* list panel */
 .panel{position:absolute;z-index:6;top:8%;width:var(--sw,30%);max-height:84%;overflow:auto;background:rgba(246,240,230,.42);-webkit-backdrop-filter:blur(6px) saturate(1.1);backdrop-filter:blur(6px) saturate(1.1);border:1px solid rgba(255,255,255,.55);border-radius:20px;padding:16px;box-shadow:0 30px 60px -30px rgba(80,55,25,.45);display:none;pointer-events:auto}
 .panel.on{display:block;animation:pin .35s ease}
@@ -570,7 +582,7 @@ let cx0=0;async function hang(){for(const im of document.querySelectorAll('img.t
   const cx=sr.left+parseFloat(getComputedStyle(m).left),y=A&&branchY(img,A,cx);if(y!=null)m.style.setProperty('--y',(y-sr.top-2)+'px');m.style.setProperty('--dl',(-((cx0++)*1.3)%6)+'s')}
  const hero=$('hero'),hi=hero.querySelector('img.tsg'),HA=AL.get(hi.src);
  for(const rp of hero.querySelectorAll('.sign .rp')){const r=rp.getBoundingClientRect(),y=branchY(hi,HA,r.left+r.width/2);if(y!=null)rp.style.setProperty('--rl',Math.max(16,Math.round(r.bottom-y))+'px')}}
-addEventListener('load',()=>{hang().then(()=>{window.SITE_READY=true;window.dispatchEvent(new Event('siteready'))})});let rz;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(hang,150)});
+addEventListener('load',()=>{hang().then(()=>{xmas();window.SITE_READY=true;window.dispatchEvent(new Event('siteready'))})});let rz;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(()=>hang().then(xmas),150)});
 const G=[['g_greb_new','Александр Гребенюк','Эксперт по маршрутам','≈200','восхождений за 30 лет','Руководит Региональным научно-спортивным центром СКФО. Проверяет каждый маршрут на безопасность.'],
  ['g_umar_new','Умар Айдинов','Основатель МАГТУР','20+','лет в туризме','Собрал команду в 2013 году и сам придумывает маршруты. Возглавляет Региональный союз туриндустрии СКФО.'],
  ['g_ush_new2','Мария Ушакова','Эксперт по маршрутам','20+','восхождений','Альпинистка и спортивный скалолаз. Отвечает за то, чтобы маршрут был по силам вашей группе.'],
@@ -684,7 +696,18 @@ try{ctx=new (window.AudioContext||window.webkitAudioContext)()}catch(e){}window.
 /* new year: greeting + gentle snow, Nov 15 – Jan 14 */
 (function(){const d=new Date(),m=d.getMonth(),day=d.getDate();const before=(m===10&&day>=15)||m===11,after=m===0&&day<=14;if(!before&&!after)return;
  const yr=before?d.getFullYear()+1:d.getFullYear();$('nyT').innerHTML=(before?'С наступающим ':'С Новым ')+'<b>'+yr+'</b>';$('ny').hidden=false;
- const sn=$('snow');sn.hidden=false;const n=innerWidth<760?12:22;let h='';for(let i=0;i<n;i++){h+=`<i style="left:${(Math.random()*100).toFixed(1)}%;--z:${(3+Math.random()*4).toFixed(1)}px;--d:${(10+Math.random()*10).toFixed(1)}s;--w:${(-Math.random()*20).toFixed(1)}s;--x:${(Math.random()*60-30).toFixed(0)}px"></i>`}sn.innerHTML=h})();
+ document.documentElement.classList.add('xmas');const sn=$('snow');sn.hidden=false;const n=innerWidth<760?22:40;let h='';for(let i=0;i<n;i++){h+=`<i style="left:${(Math.random()*100).toFixed(1)}%;--z:${(3+Math.random()*4).toFixed(1)}px;--d:${(10+Math.random()*10).toFixed(1)}s;--w:${(-Math.random()*20).toFixed(1)}s;--x:${(Math.random()*60-30).toFixed(0)}px"></i>`}sn.innerHTML=h})();
+
+/* xmas: fairy lights along the branches + a few baubles */
+function runAt(img,A,cx){const r=img.getBoundingClientRect(),sc=r.width/A.w,ix=Math.round((cx-r.left)/sc);if(ix<2||ix>A.w-3)return null;const YM=Math.round(A.h*(+img.dataset.my||1));
+ let best=[0,0],run=0;for(let y=0;y<YM;y++){if(A.d[(y*A.w+ix)*4+3]>140){run++;if(run>best[0])best=[run,y]}else run=0}return best[0]<2?null:{y:r.top+(best[1]-best[0]/2)*sc,len:best[0]*sc}}
+function xmas(){if(!document.documentElement.classList.contains('xmas'))return;document.querySelectorAll('.fl,.bb').forEach(e=>e.remove());const mob=innerWidth<760;
+ const BB=[[0,.13,'#f0c25a','#9a6a1f',24,40],[0,.86,'#c94b55','#6e1520',22,30],[1,.94,'#5f8f5a','#1f4022',20,36],[2,.08,'#c94b55','#6e1520',22,44],[3,.06,'#f0c25a','#9a6a1f',24,40]];
+ SEGS.forEach((seg,si)=>{const img=seg.querySelector('img.tsg'),A=AL.get(img.src);if(!A)return;const sr=seg.getBoundingClientRect(),W=sr.width,H=sr.height;let k=0;
+  const step=mob?.03:.016;for(let f=.02;f<.98;f+=step){const cx=sr.left+W*f,rr=runAt(img,A,cx);if(!rr||rr.len>H*.12)continue;if(Math.abs(f-.5)<.09)continue;
+   const e=document.createElement('i');e.className='fl'+(k%5==3?' r':'');e.style.left=(f*100)+'%';e.style.top=(rr.y-sr.top+(k%2?2:-2))+'px';e.style.setProperty('--t',(1.8+Math.random()*2.2).toFixed(2)+'s');e.style.setProperty('--w',(-Math.random()*3).toFixed(2)+'s');e.style.setProperty('--b',(mob?5:5.5)+'px');seg.appendChild(e);k++}
+  BB.filter(b=>b[0]===si).forEach(([_,f0,c1,c2,sz,l])=>{const f=mob?Math.min(.84,Math.max(.16,f0)):f0;const cx=sr.left+W*f,rr=runAt(img,A,cx);if(!rr)return;const e=document.createElement('span');e.className='bb';e.innerHTML='<i></i><b></b>';e.style.left=(f*100)+'%';e.style.top=(rr.y-sr.top)+'px';
+   e.style.setProperty('--c1',c1);e.style.setProperty('--c2',c2);e.style.setProperty('--s',(mob?sz*.75:sz)+'px');e.style.setProperty('--l',(mob?l*.7:l)+'px');e.style.setProperty('--w',(-Math.random()*5).toFixed(2)+'s');seg.appendChild(e)})})}
 /* form */
 $('fTour').innerHTML='<option value="">Пока не знаю — помогите выбрать</option>'+T.map(t=>`<option value="${t.id}">${t.name}</option>`).join('');
 $('form').onsubmit=e=>{e.preventDefault();const t=T.find(x=>x.id==$('fTour').value);
