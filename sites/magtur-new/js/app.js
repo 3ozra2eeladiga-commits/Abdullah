@@ -30,15 +30,11 @@ let cx0=0;
 function branchFrac(img,A,xf){const ix=Math.round(xf*A.w);if(ix<2||ix>A.w-3)return null;const YM=Math.round(A.h*(+img.dataset.my||1));
  let best=[0,0],run=0;for(let y=0;y<YM;y++){let a=0;for(let k=-2;k<=2;k++)a+=A.d[(y*A.w+ix+k)*4+3];if(a>5*120){run++;if(run>best[0])best=[run,y]}else run=0}
  return best[0]<2?null:(best[1]-best[0]/2)/A.h}
-function branchTop(img,A,xf){const ix=Math.round(xf*A.w);if(ix<2||ix>A.w-3)return null;const YM=Math.round(A.h*(+img.dataset.my||1));
- let best=[0,0],run=0;for(let y=0;y<YM;y++){let a=0;for(let k=-2;k<=2;k++)a+=A.d[(y*A.w+ix+k)*4+3];if(a>5*120){run++;if(run>best[0])best=[run,y]}else run=0}
- return best[0]<2?null:(best[1]-best[0]+1)/A.h}
 const xfOf=(el,seg)=>{const m=MQ.matches,v=el.style.getPropertyValue(m?'--xm':'--x')||el.style.getPropertyValue('--x');return parseFloat(v)/100};
 /* подпись вещи не должна вылезать за край экрана: сдвигаем её внутрь (вещь остаётся на ветке) */
 function fitTags(){document.querySelectorAll('.gi .tg').forEach(t=>{t.style.translate='';const r=t.getBoundingClientRect();if(!r.width)return;const W=innerWidth,m=6;
  const d=r.right>W-m?W-m-r.right:(r.left<m?m-r.left:0);if(d)t.style.translate=Math.round(d)+'px 0'})}
 addEventListener('resize',()=>setTimeout(fitTags,200));
-function seatSitters(){document.querySelectorAll('.seg .gtr').forEach(el=>{const img=el.closest('.seg').querySelector('img.tsg'),A=AL.get(img.src);if(!A)return;const f=branchTop(img,A,xfOf(el));if(f!=null)el.style.top=(f*100)+'%'})}
 async function hang(){for(const im of document.querySelectorAll('img.tsg'))await alpha(im);for(const g of document.querySelectorAll('.seg .gi img'))await alpha(g);
  for(const seg of document.querySelectorAll('.seg')){const img=seg.querySelector('img.tsg'),A=AL.get(img.src);if(!A)continue;
   for(const g of seg.querySelectorAll('.gi')){const im=g.querySelector('img'),B=AL.get(im.src);let ax=.5;
@@ -49,10 +45,10 @@ async function hang(){for(const im of document.querySelectorAll('img.tsg'))await
   const yf=branchFrac(img,A,xfOf(m,seg));if(yf!=null)m.style.setProperty('--y',(yf*100-.2)+'%');m.style.setProperty('--dl',(-((cx0++)*1.3)%6)+'s')}
  const hero=$('hero'),hi=hero.querySelector('img.tsg'),HA=AL.get(hi.src);
  for(const rp of hero.querySelectorAll('.sign .rp')){const r=rp.getBoundingClientRect(),y=branchY(hi,HA,r.left+r.width/2);if(y!=null)rp.style.setProperty('--rl',Math.max(16,Math.round(r.bottom-y))+'px')}}
-addEventListener('load',()=>{const ci=$('cplImg');if(ci){const a=new Image();a.onload=()=>{ci.src=a.src};a.src=ci.dataset.anim}hang().then(()=>{xmas();fitTags();seatSitters();window.__hw=innerWidth;
+addEventListener('load',()=>{const ci=$('cplImg');if(ci){const a=new Image();a.onload=()=>{ci.src=a.src};a.src=ci.dataset.anim}hang().then(()=>{xmas();fitTags();window.__hw=innerWidth;
  /* плавность: заранее распаковать все картинки дерева и вещей, пока идёт заставка — иначе телефон делает это в момент входа и подтормаживает */
  const pics=[...document.querySelectorAll('.page img')].filter(i=>i.loading!=='lazy');
- return Promise.race([Promise.all(pics.map(i=>i.decode?i.decode().catch(()=>{}):0)),new Promise(r=>setTimeout(r,6000))])}).then(()=>{window.SITE_READY=true;window.dispatchEvent(new Event('siteready'))})});let rz;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(()=>hang().then(()=>{xmas();seatSitters()}),150)});
+ return Promise.race([Promise.all(pics.map(i=>i.decode?i.decode().catch(()=>{}):0)),new Promise(r=>setTimeout(r,6000))])}).then(()=>{window.SITE_READY=true;window.dispatchEvent(new Event('siteready'))})});let rz;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(()=>hang().then(()=>{xmas();}),150)});
 const G=[['g_greb_new','Александр Гребенюк','Эксперт по маршрутам','≈200','восхождений за 30 лет','Руководит Региональным научно-спортивным центром СКФО. Проверяет каждый маршрут на безопасность.'],
  ['g_umar_new','Умар Айдинов','Основатель МАГТУР','20+','лет в туризме','Собрал команду в 2013 году и сам придумывает маршруты. Возглавляет Региональный союз туриндустрии СКФО.'],
  ['g_ush_new2','Мария Ушакова','Эксперт по маршрутам','20+','восхождений','Альпинистка и спортивный скалолаз. Отвечает за то, чтобы маршрут был по силам вашей группе.'],
@@ -151,7 +147,7 @@ document.querySelectorAll('.side').forEach(el=>{el.classList.add('rv');sideIO.ob
  addEventListener('pagehide',()=>{if(ctx)ctx.suspend().catch(()=>{})});
  addEventListener('pageshow',()=>{wake();hang().then(xmas)});addEventListener('focus',wake);
 
- go.onclick=()=>{if(go.disabled)return;startAudio();if(innerWidth!==window.__hw)setTimeout(()=>hang().then(()=>{xmas();fitTags();seatSitters();window.__hw=innerWidth}),1300);intro.classList.add('out');document.documentElement.classList.remove('locked');setTimeout(()=>intro.remove(),1200);
+ go.onclick=()=>{if(go.disabled)return;startAudio();if(innerWidth!==window.__hw)setTimeout(()=>hang().then(()=>{xmas();fitTags();window.__hw=innerWidth}),1300);intro.classList.add('out');document.documentElement.classList.remove('locked');setTimeout(()=>intro.remove(),1200);
   setTimeout(()=>pingSeq([...SEGS[1].querySelectorAll('.gi')]),1500)};
 })();
 

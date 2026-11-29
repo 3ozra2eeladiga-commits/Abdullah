@@ -523,18 +523,19 @@ html.xmas .sign::before{content:"";position:absolute;left:-6px;right:-6px;top:-1
 .ch-x{z-index:2;background:#2b241c!important;color:#f8f2e8!important;box-shadow:0 2px 6px rgba(0,0,0,.25)}
 @media(max-width:760px){.pfir{width:130px;right:-30px;top:-14px}.bks-box{padding-top:92px}.bks-ivy{height:130px;top:-30px}}
 
-/* Гитарист на правой нижней ветке (нарисован кодом). Сидит на верхнем крае ветки: top ставит seatSitters() */
-.gtr{position:absolute;left:var(--x);top:30%;width:clamp(110px,10vw,170px);aspect-ratio:170/190;translate:-59% -63%;z-index:3;pointer-events:none}
-.gt-svg{width:100%;height:100%;display:block;overflow:visible;filter:drop-shadow(0 6px 8px rgba(60,40,20,.28))}
+/* Гитарист: сидит у ствола справа, спиной к дереву, смотрит вдаль (нарисован кодом).
+   Место и наклон в % картинки treeB — одинаково на любом экране */
+.gtr{position:absolute;left:var(--gx,62.5%);top:var(--gy,59%);width:16%;aspect-ratio:200/170;z-index:3;pointer-events:none;transform-origin:24% 79%;transform:rotate(var(--gr,16deg))}
+.gt-svg{width:100%;height:100%;display:block;overflow:visible;filter:drop-shadow(0 5px 7px rgba(50,32,15,.3))}
 .gt-svg *{transform-box:view-box}
-.gt-strum{transform-origin:110px 80px;animation:gts .5s ease-in-out infinite alternate}
-@keyframes gts{to{transform:rotate(7deg)}}
-.gt-head{transform-origin:99px 70px;animation:gth 1s ease-in-out infinite alternate}
-@keyframes gth{to{transform:rotate(4deg)}}
-.gt-n{opacity:0;animation:gtn 4.5s ease-out infinite}
-.gt-n.n2{animation-delay:1.5s}.gt-n.n3{animation-delay:3s}
-@keyframes gtn{0%{opacity:0;transform:translate(74px,108px) scale(.6)}12%{opacity:.9}100%{opacity:0;transform:translate(26px,0) scale(1.15) rotate(-14deg)}}
+/* играет медленно, как музыка: рука и голова двигаются плавно, ноты — по одной, не чаще раза в 4 с */
+.gt-strum{transform-origin:44px 80px;animation:gts 2s ease-in-out infinite alternate}
+@keyframes gts{to{transform:rotate(-4deg)}}
+.gt-head{transform-origin:46px 70px;animation:gth 4s ease-in-out infinite alternate}
+@keyframes gth{to{transform:rotate(-3deg)}}
+.gt-n{opacity:0;animation:gtn 8s ease-in-out infinite}
+.gt-n.n2{animation-delay:4s}
+@keyframes gtn{0%{opacity:0;transform:translate(86px,96px) scale(.7)}10%{opacity:.85}45%{opacity:0;transform:translate(112px,18px) scale(1.05) rotate(10deg)}100%{opacity:0;transform:translate(112px,18px)}}
 html.muted .gt-n{animation-play-state:paused;opacity:0}
 html.muted .gt-strum,html.muted .gt-head{animation-play-state:paused}
-@media(max-width:760px){.gtr{left:var(--xm);width:76px}}
 @media(prefers-reduced-motion:reduce){.gt-svg *{animation:none!important}}
