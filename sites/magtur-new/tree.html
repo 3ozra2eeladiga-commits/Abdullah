@@ -370,6 +370,18 @@ html.locked,html.locked body{overflow:hidden}
 .snd svg{width:22px;height:22px;fill:none;stroke:#2b241c;stroke-width:2;stroke-linecap:round}
 .snd.off .w{display:none}.snd:not(.off) .x{display:none}
 .credits{font-size:.7rem;color:var(--mist);margin-top:6px}
+/* couple on the sign */
+.cpl{position:absolute;right:-6%;bottom:calc(100% - var(--ch,150px) * .41);width:auto;height:var(--ch,150px);padding:0;border:0;background:none;cursor:pointer;z-index:3;transform-origin:50% 59%}
+.cpl img{height:100%;width:auto;display:block;filter:drop-shadow(0 10px 10px rgba(60,40,20,.35))}
+.cpl:hover img{filter:drop-shadow(0 10px 10px rgba(60,40,20,.35)) brightness(1.05)}
+.stm{position:absolute;width:12%;aspect-ratio:1/2;border-radius:50%;background:radial-gradient(ellipse at 50% 60%,rgba(255,255,255,.95),rgba(255,255,255,0) 70%);filter:blur(3px);opacity:0;animation:steam 3.2s ease-out infinite;pointer-events:none}
+.stm.a{left:48%;top:30%}.stm.b{left:51%;top:28%;animation-delay:1.1s}.stm.c{left:28%;top:41%;animation-delay:.55s;width:10%}
+@keyframes steam{0%{opacity:0;transform:translateY(0) scale(.6)}25%{opacity:.85}100%{opacity:0;transform:translateY(-60%) translateX(10%) scale(1.3)}}
+.tip{position:absolute;right:8%;bottom:calc(100% + var(--ch,150px) * .62);width:min(250px,64vw);background:#2b241c;color:#f8f2e8;border-radius:16px;padding:12px 14px;font:600 .86rem/1.35 Onest;text-align:left;box-shadow:0 14px 30px -14px rgba(40,25,10,.7);opacity:0;transform:translateY(6px) scale(.97);transition:opacity .35s,transform .35s;pointer-events:none;z-index:4}
+.tip::after{content:"";position:absolute;right:26%;bottom:-7px;width:14px;height:14px;background:#2b241c;transform:rotate(45deg);border-radius:2px}
+.tip.on{opacity:1;transform:none}
+.tip small{display:block;opacity:.6;font:600 .58rem/1 "JetBrains Mono",monospace;letter-spacing:.12em;margin-top:8px;text-transform:uppercase}
+@media(max-width:760px){.cpl{--ch:104px;right:-4%}.tip{font-size:.72rem;padding:9px 11px;width:min(205px,56vw);right:30%;bottom:auto;top:-56px}.tip::after{right:-6px;bottom:auto;top:46%}}
 /* list panel */
 .panel{position:absolute;z-index:6;top:8%;width:var(--sw,30%);max-height:84%;overflow:auto;background:rgba(246,240,230,.42);-webkit-backdrop-filter:blur(6px) saturate(1.1);backdrop-filter:blur(6px) saturate(1.1);border:1px solid rgba(255,255,255,.55);border-radius:20px;padding:16px;box-shadow:0 30px 60px -30px rgba(80,55,25,.45);display:none;pointer-events:auto}
 .panel.on{display:block;animation:pin .35s ease}
@@ -421,7 +433,9 @@ html.locked,html.locked body{overflow:hidden}
 <div class="top2"><span class="logo">МАГТУР</span><nav class="nav2"><a href="#tours">Туры</a><a href="#guides">Гиды</a><a href="#book">Заявка</a></nav></div>
 <div class="tree" id="tree">
  <div class="seg" id="hero"><img class="tsg" src="gear/tree0.webp" alt="">
-  <div class="sign" style="--st:38%"><i class="rp l"></i><i class="rp r"></i><b>МАГТУР</b><small>Авторские туры по Кавказу · с 2013</small>
+  <div class="sign" style="--st:38%"><i class="rp l"></i><i class="rp r"></i>
+   <button class="cpl" id="cpl" type="button" aria-label="Подсказки"><img src="gear/couple.webp" alt="Парень и девушка пьют чай"><i class="stm a"></i><i class="stm b"></i><i class="stm c"></i></button>
+   <div class="tip" id="tip" aria-live="polite"></div><b>МАГТУР</b><small>Авторские туры по Кавказу · с 2013</small>
    <p>Горы, лошади, лыжи и тишина.<br>Выберите, как отдыхать.</p>
    <div class="cta2"><a class="btn2" href="#tours">Выбрать тур ↓</a><a class="btn2 ghost" href="https://t.me/MAGTOURsales" target="_blank" rel="noopener">Telegram</a></div></div>
   <span class="yr" style="top:90%" id="yrNow">2026</span></div>
@@ -605,6 +619,13 @@ document.querySelectorAll('.side').forEach(el=>{el.classList.add('rv');sideIO.ob
  go.onclick=()=>{if(go.disabled)return;startAudio();intro.classList.add('out');document.documentElement.classList.remove('locked');setTimeout(()=>intro.remove(),1200);
   setTimeout(()=>pingSeq([...SEGS[1].querySelectorAll('.gi')]),1500)};
 })();
+
+/* couple tips */
+(function(){const tip=$('tip'),cpl=$('cpl');const T=['Привет! Нажмите на любую вещь на дереве — откроются туры 🎒','Лица на шнурках — наши гиды. Нажмите, чтобы познакомиться','Внизу, у корней, спил — история, как мы растём','Если что-то непонятно — нажмите на нас. А мы пока попьём чаю ☕'];let i=0,t;
+ function show(k){tip.innerHTML=T[k]+`<small>${k+1} / ${T.length}${k<T.length-1?' · дальше →':''}</small>`;tip.classList.add('on')}
+ function run(){clearTimeout(t);i=0;show(0);const next=()=>{i++;if(i<T.length){tip.classList.remove('on');t=setTimeout(()=>{show(i);t=setTimeout(next,4200)},350)}else{t=setTimeout(()=>tip.classList.remove('on'),4200)}};t=setTimeout(next,4200)}
+ cpl.addEventListener('click',e=>{e.stopPropagation();run()});
+ const goBtn=$('inGo');if(goBtn)goBtn.addEventListener('click',()=>setTimeout(run,2600));else setTimeout(run,1500)})();
 /* form */
 $('fTour').innerHTML='<option value="">Пока не знаю — помогите выбрать</option>'+T.map(t=>`<option value="${t.id}">${t.name}</option>`).join('');
 $('form').onsubmit=e=>{e.preventDefault();const t=T.find(x=>x.id==$('fTour').value);
