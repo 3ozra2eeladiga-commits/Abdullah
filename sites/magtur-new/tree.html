@@ -477,7 +477,7 @@ html.locked,html.locked body{overflow:hidden}
   <div class="panel"></div></div>
 
 </div>
-<footer class="foot2">МАГТУР · авторские туры по Кавказу · <a href="https://t.me/MAGTOURsales" target="_blank" rel="noopener">Telegram @MAGTOURsales</a><div class="credits">Музыка: Э. Сати «Гимнопедия №1», гитара — Michael Laucke (общественное достояние, Wikimedia Commons). Звуки: лес — Martynas Baranauskas; ветер и крик ястреба — archive.org (общественное достояние); река — Wikimedia Commons (общественное достояние).</div></footer>
+<footer class="foot2">МАГТУР · авторские туры по Кавказу · <a href="https://t.me/MAGTOURsales" target="_blank" rel="noopener">Telegram @MAGTOURsales</a><div class="credits">Музыка: Э. Сати «Гимнопедия №1», гитара — Michael Laucke (общественное достояние, Wikimedia Commons). Звуки: лес — Martynas Baranauskas; ветер и крик ястреба — archive.org (общественное достояние); капля — The Designer’s Choice, archive.org (CC0); река — Wikimedia Commons (общественное достояние).</div></footer>
 </div>
 <div class="rg" id="rg" hidden><div class="rg-box" role="dialog" aria-modal="true"><button class="rg-x" type="button" id="rgX" aria-label="Закрыть">×</button>
  <div class="mt" aria-hidden="true"><img src="gear/tree0.webp" alt=""><img src="gear/tree1.webp" alt=""><img src="gear/tree2.webp" alt=""><img src="gear/tree3.webp" alt=""><img src="gear/treeB.webp" alt=""></div>
@@ -657,12 +657,11 @@ try{ctx=new (window.AudioContext||window.webkitAudioContext)()}catch(e){}window.
  cpl.addEventListener('click',e=>{e.stopPropagation();run()});
  const goBtn=$('inGo');if(goBtn)goBtn.addEventListener('click',()=>setTimeout(run,2600));else setTimeout(run,1500)})();
 
-/* soft natural click: a water drop on wood, synthesized */
-(function(){function drop(){const ctx=window.__actx;if(!ctx)return;if(ctx.state!=='running')ctx.resume().catch(()=>{});const t=ctx.currentTime+.01,out=window.__amaster||ctx.destination;
-  const o=ctx.createOscillator(),g=ctx.createGain();o.type='sine';o.frequency.setValueAtTime(1400,t);o.frequency.exponentialRampToValueAtTime(420,t+.09);
-  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.16,t+.006);g.gain.exponentialRampToValueAtTime(.0008,t+.22);o.connect(g);g.connect(out);o.start(t);o.stop(t+.25);
-  const n=ctx.createBufferSource(),b=ctx.createBuffer(1,Math.round(ctx.sampleRate*.05),ctx.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/d.length,3);
-  n.buffer=b;const bp=ctx.createBiquadFilter();bp.type='bandpass';bp.frequency.value=950;bp.Q.value=3;const g2=ctx.createGain();g2.gain.value=.12;n.connect(bp);bp.connect(g2);g2.connect(out);n.start(t)}
+/* click sound: real water drop recording (CC0, archive.org "The Designer's Choice" collection) */
+(function(){let buf=null;const ctx0=()=>window.__actx;
+ fetch('audio/drop.mp3').then(r=>r.arrayBuffer()).then(b=>{const c=ctx0();if(c)c.decodeAudioData(b,x=>buf=x,()=>{})}).catch(()=>{});
+ function drop(){const ctx=ctx0();if(!ctx||!buf)return;if(ctx.state!=='running')ctx.resume().catch(()=>{});const s=ctx.createBufferSource();s.buffer=buf;s.playbackRate.value=.94+Math.random()*.12;
+  const g=ctx.createGain();g.gain.value=.5;s.connect(g);g.connect(window.__amaster||ctx.destination);s.start()}
  document.addEventListener('click',e=>{if(e.target.closest('button,a,.gi,.gm,.tr,.slicew,.rootbtn,.gdb,[role=button]'))drop()},true)})();
 /* form */
 $('fTour').innerHTML='<option value="">Пока не знаю — помогите выбрать</option>'+T.map(t=>`<option value="${t.id}">${t.name}</option>`).join('');
