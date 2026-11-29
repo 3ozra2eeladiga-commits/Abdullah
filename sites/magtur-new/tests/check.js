@@ -77,8 +77,12 @@ async function open(b,opt){
     ok(bk.open&&bk.inside,'окно записи открывается');
     ok(bk.fs>=16,`шрифт полей ≥16px (iPhone не зумит): ${bk.fs}`);
     await tap(p,'#bksX');
-    // 9. Отзывы есть
-    ok(await p.evaluate(()=>document.querySelectorAll('.rvw').length)>=6,'отзывы на месте');
+    // 9. Отзывы: янтарные капли на корнях, нажатие открывает отзыв
+    ok(await p.evaluate(()=>document.querySelectorAll('.amb').length)>=6,'янтарные капли с отзывами на месте');
+    await tap(p,'.amb');await p.waitForTimeout(400);
+    const rv=await p.evaluate(()=>{const x=document.querySelector('#rvp .rvw');if(document.getElementById('rvp').hidden||!x)return null;const r=x.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth&&r.top>=0&&r.bottom<=innerHeight});
+    ok(rv===true,'нажатие на каплю открывает отзыв целиком на экране');
+    await tap(p,'#rvpX');
     // 10. Нет ошибок и потерянных файлов
     ok(errs.length===0,'нет ошибок в консоли'+(errs.length?': '+errs.slice(0,3).join(' | '):''));
     ok(miss.length===0,'все файлы найдены'+(miss.length?': '+[...new Set(miss)].slice(0,5).join(', '):''));

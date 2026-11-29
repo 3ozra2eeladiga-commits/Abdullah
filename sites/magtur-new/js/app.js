@@ -165,9 +165,13 @@ function xmas(){if(!document.documentElement.classList.contains('xmas'))return;d
    e.style.setProperty('--c1',c1);e.style.setProperty('--c2',c2);e.style.setProperty('--s',(mob?sz*.75:sz)+'px');e.style.setProperty('--l',(mob?l*.7:l)+'px');e.style.setProperty('--w',(-Math.random()*5).toFixed(2)+'s');seg.appendChild(e)})})}
 
 /* underground roots: draw organic roots from the trunk base down to every review's knot */
-(function(){const sec=$('reviews');if(!sec)return;
- const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target)}}),{threshold:.2});
- sec.querySelectorAll('.rvw').forEach(r=>io.observe(r))})();
+(function(){const sec=$('reviews');if(!sec)return;const box=sec.querySelector('.rvs'),pop=$('rvp'),C=$('rvpC');
+ sec.querySelectorAll('.rvw').forEach(r=>{const name=r.querySelector('footer b').textContent.trim(),b=document.createElement('button');
+  b.type='button';b.className='amb';b.setAttribute('style',r.getAttribute('style'));b.setAttribute('aria-label','Отзыв: '+name);
+  b.innerHTML=`${name[0].toUpperCase()}<small>${name}<i>★★★★★</i></small>`;
+  b.onclick=()=>{C.innerHTML='';const k=r.cloneNode(true);k.querySelector('.knot')?.remove();C.appendChild(k);pop.hidden=false};box.appendChild(b)});
+ const close=()=>{pop.hidden=true};$('rvpX').onclick=close;pop.addEventListener('click',e=>{if(e.target===pop)close()});
+ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!pop.hidden)close()})})();
 
 /* booking: tapping the small form opens a full-screen sheet with big fields (no zoom, easy typing) */
 (function(){const form=$('form'),home=form.parentNode,next=form.nextSibling,sheet=$('bks');
