@@ -467,54 +467,26 @@ html.xmas .sign::before{content:"";position:absolute;left:-6px;right:-6px;top:-1
   #reviews .ufoot{bottom:15%}#reviews .uh{bottom:25%}}
 @media(prefers-reduced-motion:reduce){.lm-glow,.lm-flame{animation:none}}
 
-/* «Глава» в панели туров: живая мини-сцена + название + одна строка */
-.ch{position:relative;display:grid;grid-template-columns:76px 1fr;gap:12px;align-items:center;padding:2px 30px 10px 0;margin-bottom:2px;border-bottom:1px solid rgba(43,36,28,.1)}
-.ch-pic svg{display:block;width:76px;height:76px;border-radius:16px;background:linear-gradient(180deg,#f6eedf,#e7dac3);box-shadow:inset 0 0 0 1px rgba(43,36,28,.08)}
-.ch-t small{display:block;font:700 .62rem/1 "JetBrains Mono",monospace;letter-spacing:.14em;text-transform:uppercase;color:#9a856b}
-.ch-t h3{margin:4px 0 3px;font:900 1.15rem/1.05 Onest;letter-spacing:-.02em;color:#2b241c}
-.ch-t p{margin:0;font:500 .8rem/1.35 Onest;color:#5b4a36}
-.ch-x{position:absolute;right:-4px;top:-4px;width:30px;height:30px;border:0;border-radius:50%;background:rgba(43,36,28,.08);color:#2b241c;font-size:.9rem;cursor:pointer}
-.ch-x:hover{background:rgba(43,36,28,.16)}
-.ch-pic svg *{transform-box:view-box}
-.sc-bob{animation:scb .5s ease-in-out infinite alternate}
-@keyframes scb{to{transform:translateY(-1px)}}
-.sc-l1{transform-origin:37px 51px;animation:scl 1s ease-in-out infinite alternate}
-.sc-l2{transform-origin:37px 51px;animation:scl 1s ease-in-out infinite alternate-reverse}
-@keyframes scl{from{transform:rotate(-16deg)}to{transform:rotate(16deg)}}
-.sc-flag{transform-origin:46px 17px;animation:scf .8s ease-in-out infinite alternate}
-@keyframes scf{to{transform:scaleX(.7) skewY(6deg)}}
-.sc-rope{animation:scr 1.4s linear infinite}
-@keyframes scr{to{stroke-dashoffset:-8}}
-.sc-climb{animation:scc 4s ease-in-out infinite}
-@keyframes scc{0%{transform:translate(4px,8px);opacity:0}15%{opacity:1}80%{opacity:1}100%{transform:translate(-5px,-9px);opacity:0}}
-.sc-gallop{animation:scg .36s ease-in-out infinite alternate}
-@keyframes scg{to{transform:translateY(-2px)}}
-.sc-h1{transform-origin:32px 51px;animation:sch .36s ease-in-out infinite alternate}
-.sc-h2{transform-origin:48px 51px;animation:sch .36s ease-in-out infinite alternate-reverse}
-@keyframes sch{from{transform:rotate(-18deg)}to{transform:rotate(18deg)}}
-.sc-ski{animation:scs 3s ease-in-out infinite}
-@keyframes scs{0%{transform:translate(-22px,-12px);opacity:0}15%{opacity:1}85%{opacity:1}100%{transform:translate(18px,10px);opacity:0}}
-.sc-spray{animation:scp .5s ease-out infinite}.sc-spray.s2{animation-delay:.25s}
-@keyframes scp{0%{opacity:1;transform:translate(0,0)}100%{opacity:0;transform:translate(-6px,-3px)}}
-.sc-trees{animation:sct 3s linear infinite}
-@keyframes sct{to{transform:translateX(-30px)}}
-.sc-road{animation:scd .6s linear infinite}
-@keyframes scd{to{stroke-dashoffset:-11}}
-.sc-van{animation:scv .3s ease-in-out infinite alternate}
-@keyframes scv{to{transform:translateY(-.8px)}}
-.sc-wheel{animation:scw .5s linear infinite}
-@keyframes scw{to{transform:rotate(360deg)}}
-.sc-steam{animation:scst 2s ease-in-out infinite}
-@keyframes scst{0%{opacity:0;transform:translateY(2px)}40%{opacity:.9}100%{opacity:0;transform:translateY(-5px)}}
-.sc-fire{transform-origin:59px 64px;animation:scfi .4s ease-in-out infinite alternate}
-@keyframes scfi{to{transform:scale(.88,1.1)}}
-.sc-rise{animation:scri 6s ease-in-out infinite alternate}
-@keyframes scri{from{transform:translateY(14px)}to{transform:translateY(-8px)}}
-.sc-trail{animation:scr 2s linear infinite}
-.sc-sun{animation:scsu 4s ease-in-out infinite alternate}
-@keyframes scsu{to{opacity:.75}}
-@media(max-width:760px){.ch{grid-template-columns:62px 1fr;gap:10px}.ch-pic svg{width:62px;height:62px;border-radius:13px}.ch-t h3{font-size:1.02rem}.ch-t p{font-size:.74rem}}
-@media(prefers-reduced-motion:reduce){.ch-pic svg *{animation:none!important}}
+/* Шапка раздела в панели туров: настоящее фото + название + одна строка (серьёзный стиль, без рисунков) */
+.ch{position:relative;margin:0 0 6px}
+.ch-ban{position:relative;height:118px;border-radius:14px;overflow:hidden;background:#cdbfa8}
+.ch-ban img{width:100%;height:100%;object-fit:cover;display:block;animation:chz 14s ease-in-out infinite alternate}
+@keyframes chz{to{transform:scale(1.07)}}
+.ch-ban::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(20,14,8,0) 30%,rgba(20,14,8,.72))}
+.ch-cap{position:absolute;left:14px;bottom:11px;right:52px;z-index:1;color:#fff}
+.ch-cap small{display:block;font:700 .6rem/1 "JetBrains Mono",monospace;letter-spacing:.16em;text-transform:uppercase;opacity:.85}
+.ch-cap h3{margin:5px 0 0;font:900 1.3rem/1 Onest;letter-spacing:-.02em}
+.ch-p{margin:10px 2px 4px;font:500 .82rem/1.4 Onest;color:#4a3b2a}
+.ch-x{position:absolute;right:9px;top:9px;z-index:2;width:30px;height:30px;border:0;border-radius:50%;background:rgba(20,14,8,.55)!important;color:#fff!important;font-size:.85rem;cursor:pointer;-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)}
+.ch-x:hover{background:rgba(20,14,8,.75)!important}
+/* строка тура: миниатюра этого тура + название + регион, дни, сезон */
+.tr.tr2{grid-template-columns:52px 1fr 18px;gap:12px;padding:8px 12px 8px 8px}
+.tr-i{width:52px;height:52px;border-radius:10px;object-fit:cover;display:block;background:#d9ccb6}
+.tr.tr2 .tr-t{display:grid;gap:3px;min-width:0;white-space:normal;font-size:inherit;color:inherit}
+.tr-t b{font:800 .95rem/1.2 Onest;color:#2b241c}
+.tr-t small{font:500 .74rem/1.3 Onest;color:#7a6550;white-space:normal}
+@media(max-width:760px){.ch-ban{height:100px}.ch-cap h3{font-size:1.12rem}.ch-p{font-size:.76rem}.tr.tr2{grid-template-columns:48px 1fr 16px}.tr-i{width:48px;height:48px}.tr.tr2 .tr-t{grid-column:2}.tr.tr2 i{grid-row:auto;grid-column:3}}
+@media(prefers-reduced-motion:reduce){.ch-ban img{animation:none}}
 
 /* Окно записи: живой плющ по верхнему краю */
 .bks-box{padding-top:112px}
@@ -527,7 +499,6 @@ html.xmas .sign::before{content:"";position:absolute;left:-6px;right:-6px;top:-1
 .pfir{position:absolute;right:-34px;top:-18px;width:170px;pointer-events:none;z-index:0;transform:rotate(var(--fr,0deg));filter:drop-shadow(0 4px 5px rgba(40,25,10,.25))}
 .pfir.m{transform:scaleX(-1) rotate(var(--fr,0deg))}
 .panel .ch,.panel .tr{position:relative;z-index:1}
-.ch-x{z-index:2;background:#2b241c!important;color:#f8f2e8!important;box-shadow:0 2px 6px rgba(0,0,0,.25)}
 @media(max-width:760px){.pfir{width:130px;right:-30px;top:-14px}.bks-box{padding-top:92px}.bks-ivy{height:130px;top:-30px}}
 
 /* Гитарист: сидит у ствола справа, спиной к дереву, смотрит вдаль (нарисован кодом).

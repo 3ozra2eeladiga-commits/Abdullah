@@ -12,9 +12,9 @@ function closeAll(){openC='';document.querySelectorAll('.gdb,.gm').forEach(x=>x.
 document.querySelectorAll('.seg .gi').forEach(b=>b.addEventListener('click',()=>{
   if(openC===b.dataset.c){closeAll();return}closeAll();openC=b.dataset.c;b.classList.add('on');document.body.classList.add('gear-on');
   const p=b.closest('.seg').querySelector('.panel'),L=pick(openC),nm=b.querySelector('img').alt;side(p,b);
-  const SC=window.SCENES||{},ST=window.SCENE_TEXT||{},k=openC;
+  const k=openC,CX=CATX[k]||CATX['all:'];
   const FI=['t:hike','r:kbr','t:horse','t:ski','t:bus','t:rest','all:'].indexOf(k),fv=(FI<0?0:FI)%3+1,fm=FI%2?' m':'';
-  p.innerHTML=`<img class="pfir${fm}" src="gear/fir${fv}.webp" alt="" aria-hidden="true" style="--fr:${[-8,6,-3,10,-12,4,-6][FI<0?0:FI]}deg"><div class="ch">${SC[k]?`<div class="ch-pic">${SC[k]}</div>`:''}<div class="ch-t"><small>${L.length} ${plural(L.length,'тур','тура','туров')}</small><h3>${nm}</h3>${ST[k]?`<p>${ST[k]}</p>`:''}</div><button type="button" class="glx ch-x" aria-label="Свернуть">✕</button></div>${L.map(t=>`<button type="button" class="tr" data-id="${t.id}"><b>${short(t.name)}</b><span>${t.d} ${plural(t.d,'день','дня','дней')} · ${period(t)}</span><i>→</i></button>`).join('')}`;
+  p.innerHTML=`<img class="pfir${fm}" src="gear/fir${fv}.webp" alt="" aria-hidden="true" style="--fr:${[-8,6,-3,10,-12,4,-6][FI<0?0:FI]}deg"><div class="ch"><div class="ch-ban"><img src="img/cat/${CX[0]}.webp" alt=""><div class="ch-cap"><small>${L.length} ${plural(L.length,'тур','тура','туров')}</small><h3>${nm}</h3></div><button type="button" class="glx ch-x" aria-label="Свернуть">✕</button></div><p class="ch-p">${CX[1]}</p></div>${L.map(t=>`<button type="button" class="tr tr2" data-id="${t.id}"><img class="tr-i" src="img/th/t${t.id}.webp" alt="" loading="lazy"><span class="tr-t"><b>${short(t.name)}</b><small>${t.reg} · ${t.d} ${plural(t.d,'день','дня','дней')} · ${period(t)}</small></span><i>→</i></button>`).join('')}`;
   p.classList.add('on')}));
 document.addEventListener('click',e=>{if(e.target.closest('.glx')){closeAll();return}if(!openC)return;if(e.target.closest('.panel,.gi,.gdb,.gm,.md'))return;closeAll()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeAll()});
