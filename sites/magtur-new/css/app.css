@@ -426,6 +426,6 @@ html.xmas .sign::before{content:"";position:absolute;left:-6px;right:-6px;top:-1
 @keyframes kp{50%{box-shadow:0 0 18px 6px rgba(255,190,90,.75)}}
 @keyframes pin{from{opacity:0;transform:translateY(8px)}}
 /* Небо: далёкий орёл и стайка птиц (видео). Фон видео — цвет сайта; darken убирает его полностью, остаются только птицы */
-.sky{position:absolute;left:50%;top:0;translate:-50% 0;width:min(100%,1300px);aspect-ratio:16/9;z-index:1;pointer-events:none;mix-blend-mode:darken;opacity:0;transition:opacity 1.2s}
+.sky{position:absolute;left:6%;top:200px;width:min(40%,560px);aspect-ratio:16/9;z-index:1;pointer-events:none;mix-blend-mode:darken;opacity:0;transition:opacity 1.2s}
 .sky.on{opacity:1}
-@media(max-width:760px){.sky{width:150%;top:40px}}
+@media(max-width:760px){.sky{left:-10%;width:120%;top:190px}}

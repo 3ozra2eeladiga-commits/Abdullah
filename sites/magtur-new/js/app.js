@@ -203,8 +203,8 @@ $('form').onsubmit=e=>{e.preventDefault();const t=T.find(x=>x.id==$('fTour').val
 
 /* Небо: орёл пролетает, когда человек у кроны (вверху страницы). Не чаще раза в 40 с; звук крика и птиц — синхронно с видео */
 (function(){const v=$('sky');if(!v||matchMedia('(prefers-reduced-motion: reduce)').matches)return;window.__sky=true;
- let last=-1e9,away=true,armed=false,cues={};const T_HAWK=1.0,T_BIRDS=5.6;
- function load(){if(v.src)return;v.src=v.dataset.src;v.load()}
+ let last=-1e9,away=true,armed=false,cues={};const T_HAWK=1.0,T_BIRDS=6.0;
+ function load(){if(v.src)return;v.src=v.canPlayType('video/mp4; codecs="avc1.4D401F"')?v.dataset.src:v.dataset.src.replace('.mp4','.webm');v.load()}
  function play(){if(!armed||document.hidden)return;const now=performance.now();if(now-last<40000)return;last=now;away=false;cues={};
   v.currentTime=0;const p=v.play();if(p&&p.catch)p.catch(()=>{});v.classList.add('on')}
  v.addEventListener('timeupdate',()=>{const s=window.__skySound;if(!s)return;
