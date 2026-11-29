@@ -62,11 +62,31 @@ document.addEventListener('click',e=>{const r=e.target.closest('.tr');if(!r)retu
   $('mdIn').innerHTML=`${galHTML(t)}<div class="md-b"><small class="lbl" style="margin:0">${TYPES[t.type]} · ${t.reg}</small><h3>${t.name}</h3>
   <div class="md-f"><div><small>Длительность</small>${t.d} дн. / ${t.n} ноч.</div><div><small>Сезон</small>${period(t)}</div><div><small>Возраст</small>от ${t.age} лет</div><div><small>Нагрузка</small>${DIFF[t.diff]||'—'}</div></div>
   <div class="md-a"><button class="btn solid" type="button" id="mdBook">Хочу этот тур</button>${(window.PROG&&PROG[t.id]&&PROG[t.id].length)?'<button class="btn" type="button" id="mdProg">Программа по дням</button>':''}</div>${progHTML(t)}</div>`;
-  $('md').hidden=false;$('mdIn').scrollTop=0;startGal();const pb=$('mdProg');if(pb)pb.onclick=()=>{const bx=$('mdProgBox'),open=bx.hidden;bx.hidden=!open;pb.textContent=open?'Скрыть программу':'Программа по дням';if(open)setTimeout(()=>bx.scrollIntoView({behavior:'smooth',block:'start'}),60)};$('mdBook').onclick=()=>{$('fTour').value=t.id;$('md').hidden=true;$('book').scrollIntoView({behavior:'smooth'})}});
+  $('md').hidden=false;$('mdIn').scrollTop=0;startGal();const pb=$('mdProg');if(pb)pb.onclick=()=>{const bx=$('mdProgBox'),open=bx.hidden;bx.hidden=!open;pb.textContent=open?'Скрыть программу':'Программа по дням';if(open)setTimeout(()=>bx.scrollIntoView({behavior:'smooth',block:'start'}),60)};$('mdBook').onclick=()=>{mdClose();window.openBooking&&openBooking(t.id)}});
 /* программа тура по дням — прямо в карточке, без перехода на другой сайт */
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+/* значок дня: по словам в заголовке и тексте дня (самолёт, дорога, водопад, озеро, лошадь, горы, канатка, лыжи, экскурсия, еда, отдых, тропа) */
+const PI={
+ plane:'<path d="M2.5 13.5l19-6.5-3 2.5-5 9-2-1 1-6-5.5 1.8-1.5 2.4-1.6-.4.9-3.1-2.3-1.7z"/>',
+ home:'<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/>',
+ car:'<path d="M3 15l1.6-5.2A2 2 0 0 1 6.5 8.4h11a2 2 0 0 1 1.9 1.4L21 15v3.5H3z"/><circle cx="7.5" cy="18.5" r="1.8"/><circle cx="16.5" cy="18.5" r="1.8"/><path d="M5 12.5h14"/>',
+ fall:'<path d="M3 4h18"/><path d="M7 4v9M12 4v12M17 4v8"/><path d="M4 19c2-1.5 4-1.5 6 0s4 1.5 6 0 4-1.5 4-1.5"/>',
+ lake:'<path d="M3 13l5-6 3 3.5L14 7l7 6"/><path d="M3 17c2 1 4 1 6 0s4-1 6 0 4 1 6 0"/><path d="M5 20.5c2 .8 4 .8 6 0s4-.8 6 0"/>',
+ horse:'<path d="M6 21v-5.5l-2-2 3.5-7L11 4l1 2.5h3l3.5 3-1.5 2-2.5-1-2 3.5V21"/><path d="M10 21v-4.5"/>',
+ peak:'<path d="M2 20l7-12 4 6 2.5-3.5L22 20z"/><path d="M7.2 11l1.8-3 2 3"/>',
+ cable:'<path d="M2 5l20 4"/><path d="M12 7v3"/><rect x="8" y="10" width="8" height="7" rx="1.5"/><path d="M8 13.5h8"/>',
+ ski:'<circle cx="15" cy="4.5" r="1.8"/><path d="M5 20l14-5"/><path d="M8 13l3-4 3.5 1.5 1 3.5-3 1.5"/><path d="M11 9l-2.5-2"/>',
+ tower:'<path d="M8 21V7l4-4 4 4v14"/><path d="M6 21h12"/><path d="M11 10h2M11 14h2"/>',
+ food:'<path d="M3 12h18a9 9 0 0 1-18 0z"/><path d="M8 8c0-1.5 1-1.5 1-3M12 8c0-1.5 1-1.5 1-3M16 8c0-1.5 1-1.5 1-3"/>',
+ rest:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/>',
+ trail:'<path d="M4 20c3-1 4-4 7-5s3-4 6-6 3-3 3-3"/><circle cx="4" cy="20" r="1.3"/><path d="M18 3.5l2 1.5-1 2"/>'};
+const PR=[['home',/отъезд|возвращ|домой|выезд в москву|до свидания|прощ/i],['plane',/аэропорт|прил[её]т|прибыти|встреча группы|встреча в |^встреча/i],['cable',/канат|подъ[её]мник|кресельн/i],['ski',/катани|склон|лыж|сноуб/i],
+ ['horse',/седл|конн|лошад|верхом|джигит/i],['fall',/водопад/i],['lake',/озер|озёр|река|термал|источник/i],['peak',/ледник|эльбрус|вершин|пик |чегет|перевал|плато|хреб/i],
+ ['tower',/экскурс|музей|город|крепост|башн|аул|храм|мечет|кр[её]пост|махачкал|владикавказ|дербент|грозн|ессентук|железновод|пятигорск|кисловодск|нальчик|черкесск|лермонтов/i],['food',/ужин|обед|кухн|хычин|застол|дегустац/i],
+ ['rest',/отдых|свободн|сауна|спа|йога|релакс|отключ|диагност|тишин/i],['car',/трансфер|переезд|выезд|автобус|дорог|джип/i],['trail',/./]];
+const pIcon=(d,i,n)=>{const s=d[1]+' '+d[2],P=PR.slice(0,-1),Q=P.filter(([k])=>k!=='home'&&k!=='plane');let k=i===0?(/выезд/i.test(d[1])?'car':'plane'):i===n-1&&/отъезд|возвращ|домой|выезд/i.test(s)?'home':null;k=k||(P.find(([,re])=>re.test(d[1]))||Q.find(([,re])=>re.test(s))||PR[PR.length-1])[0];return `<i class="pd-i" aria-hidden="true"><svg viewBox="0 0 24 24">${PI[k]}</svg></i>`};
 function progHTML(t){const D=window.PROG&&PROG[t.id];if(!D||!D.length)return'';
- return `<div class="md-prog" id="mdProgBox" hidden><p class="md-ph">Программа по дням</p>${D.map((d,i)=>`<details class="pd"${i===0?' open':''}><summary><b>${esc(d[0])}</b><span>${esc(d[1])}</span></summary><p>${esc(d[2]).replace(/\n/g,'<br>')}</p></details>`).join('')}</div>`}
+ return `<div class="md-prog" id="mdProgBox" hidden><p class="md-ph">Программа по дням</p>${D.map((d,i)=>`<details class="pd"${i===0?' open':''}><summary>${pIcon(d,i,D.length)}<b>${esc(d[0])}</b><span>${esc(d[1])}</span></summary><p>${esc(d[2]).replace(/\n/g,'<br>')}</p></details>`).join('')}</div>`}
 const mdClose=()=>{$('md').hidden=true;clearInterval(GT)};$('mdX').onclick=mdClose;$('md').onclick=e=>{if(e.target===$('md'))mdClose()};
 let GT;
 function galHTML(t){const L=[t.img,...(GAL[t.id]||[]).map(f=>'img/gal/'+f)];
@@ -199,7 +219,12 @@ function xmas(){if(!document.documentElement.classList.contains('xmas'))return;d
 
 /* booking: tapping the small form opens a full-screen sheet with big fields (no zoom, easy typing) */
 (function(){const form=$('form'),home=form.parentNode,next=form.nextSibling,sheet=$('bks');
- function open(e){if(sheet.contains(form))return;e&&e.preventDefault();$('bksIn').appendChild(form);sheet.hidden=false;setTimeout(()=>$('fName').focus(),250)}
+ /* выбранный тур показываем в окне — и он уходит вместе с заявкой */
+ function showTour(){const box=$('bksTour'),t=T.find(x=>x.id==$('fTour').value);if(!box)return;box.hidden=!t;
+  if(t)box.innerHTML=`<img src="img/th/t${t.id}.webp" alt=""><span><small>Вы выбрали</small><b>${short(t.name)}</b><em>${t.d} ${plural(t.d,'день','дня','дней')} · ${period(t)}</em></span><button type="button" aria-label="Убрать тур">×</button>`;
+  const x=box.querySelector('button');if(x)x.onclick=()=>{$('fTour').value='';showTour()}}
+ function open(e){if(sheet.contains(form))return;e&&e.preventDefault();$('bksIn').appendChild(form);showTour();sheet.hidden=false;setTimeout(()=>$('fName').focus(),250)}
+ window.openBooking=id=>{if(id!=null)$('fTour').value=id;if(sheet.contains(form)){showTour();return}open()};
  function close(){home.insertBefore(form,next);sheet.hidden=true}
  form.addEventListener('pointerdown',e=>{if(!sheet.contains(form))open(e)},true);form.addEventListener('focusin',e=>{if(!sheet.contains(form)){e.target.blur();open()}});
  $('bksX').onclick=close;sheet.addEventListener('click',e=>{if(e.target===sheet)close()});

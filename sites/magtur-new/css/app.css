@@ -507,7 +507,7 @@ html.muted .gt-strum,html.muted .gt-head{animation-play-state:paused}
 .md-prog[hidden]{display:none}
 .md-ph{margin:6px 0 2px;font:700 .62rem/1 "JetBrains Mono",monospace;letter-spacing:.16em;text-transform:uppercase;color:#9a856b}
 .pd{background:rgba(255,255,255,.6);border-radius:12px;padding:0 14px}
-.pd summary{display:grid;grid-template-columns:auto 1fr 14px;gap:10px;align-items:baseline;padding:13px 0;cursor:pointer;list-style:none}
+.pd summary{display:grid;grid-template-columns:34px auto 1fr 14px;gap:10px;align-items:center;padding:13px 0;cursor:pointer;list-style:none}
 .pd summary::-webkit-details-marker{display:none}
 .pd summary::after{content:"+";font:700 1.05rem/1 Onest;color:#8a5a2b;text-align:right}
 .pd[open] summary::after{content:"–"}
@@ -534,3 +534,17 @@ html.muted .gt-strum,html.muted .gt-head{animation-play-state:paused}
 .rvn:hover{background:rgba(14,9,5,.6)}
 .rvn.p{left:-60px}.rvn.n{right:-60px}
 @media(max-width:760px){.rvs.rvq{top:7%;width:70%;padding:14px 14px 10px;border-radius:18px}.rvq .rvw p{font-size:.88rem;-webkit-line-clamp:5;margin-bottom:8px}.rvq .rvw footer span{display:none}.rvq .rvw .st{margin:2px 0 6px}.rvq .rvw::before{font-size:3.2rem}.rvn{display:none}.rvd{margin-top:12px}}
+
+/* значок дня программы — строгая тонкая линия */
+.pd-i{display:grid;place-items:center;width:34px;height:34px;border-radius:10px;background:#efe3cf;color:#8a5a2b}
+.pd-i svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.pd[open] .pd-i{background:#2b241c;color:#f3e3c4}
+@media(max-width:760px){.pd summary{grid-template-columns:30px 1fr 14px;row-gap:2px}.pd-i{width:30px;height:30px;grid-row:1/3}.pd-i svg{width:18px;height:18px}.pd summary b{grid-column:2}.pd summary span{grid-column:2}.pd summary::after{grid-column:3;grid-row:1/3}}
+/* выбранный тур в окне заявки */
+.bks-tour{display:grid;grid-template-columns:52px 1fr 30px;gap:12px;align-items:center;margin:0 0 14px;padding:8px 8px 8px 8px;border-radius:14px;background:#fff;box-shadow:0 4px 14px -8px rgba(40,25,10,.3)}
+.bks-tour[hidden]{display:none}
+.bks-tour img{width:52px;height:52px;border-radius:10px;object-fit:cover}
+.bks-tour small{display:block;font:700 .58rem/1 "JetBrains Mono",monospace;letter-spacing:.14em;text-transform:uppercase;color:#9a856b;margin-bottom:4px}
+.bks-tour b{display:block;font:800 .95rem/1.2 Onest;color:#2b241c}
+.bks-tour em{display:block;font-style:normal;font-size:.76rem;color:#7a6550;margin-top:2px}
+.bks-tour button{width:30px;height:30px;border:0;border-radius:50%;background:rgba(43,36,28,.08);color:#2b241c;font-size:1.1rem;cursor:pointer}

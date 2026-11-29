@@ -81,6 +81,9 @@ async function open(b,opt){
         const x=document.getElementById('mdX').getBoundingClientRect();return {days:document.querySelectorAll('#mdProgBox .pd').length,open:!document.getElementById('mdProgBox').hidden,xv:x.top>=0&&x.bottom<=innerHeight&&x.right<=innerWidth}});
       ok(pr.days>0&&pr.open,'программа по дням открывается в карточке ('+(pr.days||0)+' дней)');
       ok(pr.xv===true,'крестик карточки виден и после прокрутки');
+      const hb=await p.evaluate(()=>{document.getElementById('mdBook').click();return {md:document.getElementById('md').hidden,bk:!document.getElementById('bks').hidden,tour:!document.getElementById('bksTour').hidden}});
+      ok(hb.md&&hb.bk&&hb.tour,'«Хочу этот тур» сразу открывает заявку с выбранным туром');
+      await tap(p,'#bksX');
       await tap(p,'#mdX');await p.waitForTimeout(200)}
     await p.evaluate(()=>closeAll&&closeAll()).catch(()=>{});
     // 6. Гид: клик по медальону открывает его карточку
