@@ -508,3 +508,17 @@ html.xmas .sign::before{content:"";position:absolute;left:-6px;right:-6px;top:-1
 @keyframes scsu{to{opacity:.75}}
 @media(max-width:760px){.ch{grid-template-columns:62px 1fr;gap:10px}.ch-pic svg{width:62px;height:62px;border-radius:13px}.ch-t h3{font-size:1.02rem}.ch-t p{font-size:.74rem}}
 @media(prefers-reduced-motion:reduce){.ch-pic svg *{animation:none!important}}
+
+/* Окно записи: живой плющ по верхнему краю */
+.bks-box{padding-top:112px}
+.bks-ivy{position:absolute;left:-5%;top:-38px;width:110%;height:150px;object-fit:cover;object-position:top;pointer-events:none;z-index:0;
+ -webkit-mask-image:linear-gradient(180deg,#000 62%,transparent);mask-image:linear-gradient(180deg,#000 62%,transparent);filter:drop-shadow(0 6px 6px rgba(40,25,10,.25));animation:ivy 6s ease-in-out infinite alternate;transform-origin:50% 0}
+@keyframes ivy{to{transform:rotate(.6deg) translateY(2px)}}
+.bks-box>*:not(.bks-ivy){position:relative;z-index:1}
+.bks-box .bks-x{position:absolute}
+/* Панель туров: еловая ветка в углу (своя у каждого вида отдыха) */
+.pfir{position:absolute;right:-34px;top:-18px;width:170px;pointer-events:none;z-index:0;transform:rotate(var(--fr,0deg));filter:drop-shadow(0 4px 5px rgba(40,25,10,.25))}
+.pfir.m{transform:scaleX(-1) rotate(var(--fr,0deg))}
+.panel .ch,.panel .tr{position:relative;z-index:1}
+.ch-x{z-index:2;background:#2b241c!important;color:#f8f2e8!important;box-shadow:0 2px 6px rgba(0,0,0,.25)}
+@media(max-width:760px){.pfir{width:130px;right:-30px;top:-14px}.bks-box{padding-top:92px}.bks-ivy{height:130px;top:-30px}}
