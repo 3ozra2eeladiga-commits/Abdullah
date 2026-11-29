@@ -215,3 +215,6 @@ $('form').onsubmit=e=>{e.preventDefault();const t=T.find(x=>x.id==$('fTour').val
  /* после входа в лес: подгрузить видео и показать первый пролёт через несколько секунд */
  const go=$('inGo');if(go)go.addEventListener('click',()=>{load();setTimeout(()=>{armed=true;if(atTop())play()},7000)});
 })();
+
+/* человек с лампой: фраза появляется, когда его видно */
+(function(){const m=$('lman');if(!m)return;const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){setTimeout(()=>m.classList.add('in'),700);io.disconnect()}}),{threshold:.6});io.observe(m)})();

@@ -441,3 +441,20 @@ html.xmas .sign::before{content:"";position:absolute;left:-6px;right:-6px;top:-1
   .in-go{margin-top:4px;padding:11px 24px;font-size:.9rem}
   .panel{max-height:78vh}
 }
+
+/* Человек с керосиновой лампой внизу — реклама студии VIZKOD (нарисован кодом, SVG) */
+.lman{position:absolute;left:8%;bottom:2.5%;width:clamp(110px,8.5vw,150px);aspect-ratio:140/220;z-index:4;pointer-events:auto;text-decoration:none;display:block;color:inherit}
+.lm-svg{position:relative;z-index:1;width:100%;height:100%;display:block;overflow:visible;filter:drop-shadow(0 5px 10px rgba(0,0,0,.55))}
+.lm-glow{position:absolute;z-index:0;left:86%;top:50%;width:300%;aspect-ratio:1;translate:-50% -50%;border-radius:50%;pointer-events:none;mix-blend-mode:screen;
+ background:radial-gradient(circle,rgba(255,226,150,.85) 0,rgba(255,186,90,.45) 14%,rgba(255,150,50,.16) 34%,transparent 60%);animation:lmg 1s ease-in-out infinite alternate}
+@keyframes lmg{0%{opacity:.6;scale:.88}55%{opacity:.95}100%{opacity:1;scale:1.12}}
+.lm-flame{transform-box:fill-box;transform-origin:50% 100%;animation:lmf .5s ease-in-out infinite alternate}
+@keyframes lmf{0%{transform:scale(.9,.95)}100%{transform:scale(1.06,1.14)}}
+.lm-say{position:absolute;left:104%;bottom:64%;z-index:2;width:max-content;max-width:210px;padding:9px 13px;border-radius:14px 14px 14px 4px;background:#f6efe3;color:#2b241c;
+ font:600 .8rem/1.3 Onest;box-shadow:0 8px 22px rgba(0,0,0,.4);opacity:0;translate:0 6px;transition:opacity .6s,translate .6s}
+.lm-say b{display:block;margin-top:3px;color:#8a5a2b;font-weight:800;letter-spacing:.02em}
+.lman.in .lm-say{opacity:1;translate:0 0}
+.lman:hover .lm-say,.lman:focus-visible .lm-say{background:#fff}
+.lman:focus-visible{outline:2px solid #ffd391;outline-offset:4px;border-radius:8px}
+@media(max-width:760px){.lman{left:13.5%;bottom:auto;top:39%;width:74px}.lm-say{bottom:auto;top:14%;max-width:170px;font-size:.74rem;padding:7px 10px}}
+@media(prefers-reduced-motion:reduce){.lm-glow,.lm-flame{animation:none}}

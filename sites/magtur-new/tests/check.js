@@ -59,7 +59,7 @@ async function open(b,opt){
     ok(w[0]<=w[1],`нет сдвига вбок (ширина ${w[0]} ≤ ${w[1]})`);
     // 2б. Тексты и кнопки целиком на экране (не обрезаны краем)
     const cut=await p.evaluate(()=>{const out=[];const W=innerWidth;
-      document.querySelectorAll('.uh,.uh>*,.amb,.ufoot a,.foot2,.credits summary,.side h2,.side p,.top2 a,.top2 b,.tg').forEach(e=>{
+      document.querySelectorAll('.uh,.uh>*,.amb,.lman,.ufoot a,.foot2,.credits summary,.side h2,.side p,.top2 a,.top2 b,.tg').forEach(e=>{
         const r=e.getBoundingClientRect();if(!r.width||getComputedStyle(e).visibility==='hidden')return;
         if(r.left<-1||r.right>W+1)out.push((e.className||e.tagName)+' ['+Math.round(r.left)+'…'+Math.round(r.right)+']')});return out});
     ok(cut.length===0,'тексты и кнопки не обрезаны краем экрана'+(cut.length?': '+cut.slice(0,5).join(', '):''));
