@@ -223,124 +223,106 @@ html,body{background:var(--cer)!important;color:var(--ink2)!important}
  .tr{grid-template-columns:1fr 20px}.tr span{grid-column:1;white-space:normal}.tr i{grid-row:1/3;grid-column:2}
  .g2{width:calc(50% - 20px)}}
 
-/* ===== ДЕРЕВО ===== */
-:root{--tw:74px;--tx:50%;--side:calc(50% - var(--tw) / 2 - 36px)}
-.gi img{animation:none!important;margin-top:0!important;transform:none!important}
-.gi:not(.deco):hover img{transform:none!important;filter:drop-shadow(0 22px 18px rgba(80,60,35,.32)) brightness(1.05)}
-.treepg{position:relative;overflow-x:clip;display:flow-root}
-.trunk{position:absolute;top:0;height:var(--th,100%);left:var(--tx);width:calc(var(--tw) / .94);transform:translateX(-50%);background:url(gear/trunk.webp) center top/100% auto repeat-y;z-index:3;pointer-events:none;filter:drop-shadow(10px 0 14px rgba(80,55,25,.22))}
-.yr{position:absolute;left:var(--tx);transform:translate(-50%,0);z-index:4;font:700 .72rem/1 "JetBrains Mono",monospace;letter-spacing:.1em;color:#f3e7d2;text-shadow:0 1px 0 rgba(0,0,0,.6),0 -1px 0 rgba(255,255,255,.15);opacity:.9;writing-mode:vertical-rl;transform:translate(-50%,0) rotate(180deg)}
-.top2{z-index:6}
-/* hero */
-.thero{position:relative;display:flow-root;height:640px}
-.hlimb{position:absolute;top:150px;width:calc(50% + var(--tw) / 2);height:200px;z-index:2}
-.hlimb img{width:100%!important;height:100%;max-height:none!important;margin:0!important;object-fit:cover;display:block;filter:drop-shadow(0 16px 12px rgba(80,60,35,.28))}
-.hlimb.L{left:0}.hlimb.R{right:0}.flip{transform:scaleX(-1)}
-.sign{position:absolute;left:50%;top:330px;transform:translateX(-50%);z-index:5;display:grid;justify-items:center;gap:14px;text-align:center;padding:40px 60px 34px;background:linear-gradient(160deg,#fbf7ef,#efe6d6);border-radius:24px;box-shadow:0 26px 34px -22px rgba(80,55,25,.5),0 6px 12px -6px rgba(80,55,25,.25),inset 0 1px 0 #fff,inset 0 -3px 8px rgba(120,96,64,.15)}
-.sign .rp{position:absolute;bottom:100%;height:var(--rl,90px);margin:0}.sign .rp.l{left:14%}.sign .rp.r{right:14%}
-.sign b{font:900 clamp(3rem,9vw,7.4rem)/.85 Onest;letter-spacing:-.05em;color:var(--ink2)}
+/* ===== ДЕРЕВО v2 ===== */
+:root{--tw:100%;--ov:-1.4525%}
+.gi img{animation:none!important;margin-top:0!important;transform:none!important;height:var(--S);width:auto;display:block}
+.gi:not(.deco):hover img{filter:drop-shadow(0 22px 18px rgba(80,60,35,.32)) brightness(1.06)}
+.page{position:relative;overflow-x:clip}
+.tree{position:relative;width:var(--tw);margin-left:calc((100% - var(--tw)) / 2)}
+.seg{position:relative;pointer-events:none}
+.seg+.seg{margin-top:var(--ov)}
+.seg>img.tsg{display:block;width:100%;height:auto;position:relative;z-index:2}
+.seg .gi,.seg .side,.seg .sign,.seg a,.seg button,.seg input{pointer-events:auto}
+.seg .gi{position:absolute;left:var(--x);top:var(--y,30%);z-index:1;transform:translateX(var(--ox,-50%))}
+.gi{--S:calc(var(--s) * var(--k,1))}
+.side{position:absolute;z-index:4;top:var(--t,18%);width:var(--sw,32%)}
+.side.L{left:var(--sl,4%)}.side.R{right:var(--sl,4%)}
+.top2{position:absolute;z-index:8}
+/* sign */
+.sign{position:absolute;left:50%;top:var(--st,40%);transform:translateX(-50%);z-index:5;display:grid;justify-items:center;gap:12px;text-align:center;padding:34px 54px 30px;background:linear-gradient(160deg,#fbf7ef,#efe6d6);border-radius:24px;box-shadow:0 26px 34px -22px rgba(80,55,25,.5),0 6px 12px -6px rgba(80,55,25,.25),inset 0 1px 0 #fff,inset 0 -3px 8px rgba(120,96,64,.15)}
+.sign .rp{position:absolute;bottom:100%;height:var(--rl,120px);margin:0}.sign .rp.l{left:16%}.sign .rp.r{right:16%}
+.sign b{font:900 clamp(3rem,8.5vw,7rem)/.85 Onest;letter-spacing:-.05em;color:var(--ink2)}
 .sign small{font:600 .72rem/1 "JetBrains Mono",monospace;letter-spacing:.2em;text-transform:uppercase;color:#9a856b}
-.sign p{margin:6px 0 4px;color:#5b4a36;font-size:1.05rem;line-height:1.45}
+.sign p{margin:4px 0 2px;color:#5b4a36;font-size:1.05rem;line-height:1.45}
 .sign .cta2{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
-/* columns around trunk */
-.cols{display:grid;grid-template-columns:var(--side) 1fr var(--side);position:relative;z-index:4}
-.cols>.l{grid-column:1}.cols>.r{grid-column:3}
-.intro{padding:70px 0 10px}.intro .r{padding:0 24px}
-/* limbs */
-.limb{position:relative;height:var(--lh,440px)}
-.limb .br{position:absolute;top:0;height:var(--bh,190px);width:calc(50% + var(--tw) / 2);object-fit:cover;z-index:2;filter:drop-shadow(0 16px 12px rgba(80,60,35,.28));pointer-events:none}
-.limb.L .br{left:0}.limb.R .br{right:0}
-.limb .gi{position:absolute;left:var(--x);top:var(--y,100px);z-index:1;transform:translateX(var(--ox,-50%))}
-.gi img{height:var(--S);width:auto;display:block}
-.limb+.limb{margin-top:-60px}
-.glist{position:relative;z-index:4;width:var(--side)}
-.glist.R{margin-left:auto}
-.glist .wrap{width:100%;padding:0 24px 30px}
-/* guides / book */
-.mini2{padding:40px 0}.mini2 .wrap{width:100%;padding:0 24px}
-.gd2{gap:18px 20px}
-/* age */
-.age{padding:40px 0 0}
-.age .l{text-align:right;padding:0 24px;align-self:center}
-.age .r{padding:0 24px;display:grid;justify-items:start;gap:10px}
-.age h2{margin:0 0 10px;font:900 clamp(2rem,4vw,3.4rem)/.95 Onest;letter-spacing:-.04em;color:var(--ink2)}
-.age p{margin:0;color:#5b4a36;font-size:1.05rem;line-height:1.5}
-.stats{display:flex;gap:22px;justify-content:flex-end;flex-wrap:wrap;margin-top:18px}
-.stats div{display:grid;gap:4px}.stats b{font:900 1.9rem/1 Onest;color:var(--ink2)}.stats small{font-size:.8rem;color:var(--mist)}
-.slice{width:min(300px,100%);filter:drop-shadow(0 22px 22px rgba(80,55,25,.35));transform:rotate(-6deg)}
-.slice-cap{font:600 .7rem/1.4 "JetBrains Mono",monospace;letter-spacing:.14em;text-transform:uppercase;color:#9a856b}
-.roots{position:relative;height:var(--rootH,300px);z-index:3;pointer-events:none}
-.roots img{position:absolute;bottom:0;left:var(--tx);width:calc(var(--tw) * 7.48);transform:translateX(-51.3%);display:block}
-.foot2{position:relative;z-index:4;text-align:center;padding:18px 20px 34px;color:var(--mist);font-size:.85rem}
-.foot2 a{color:var(--ink2)}
+/* side content */
+.side h2,.age h2{margin:0;font:900 clamp(1.5rem,3.4vw,3rem)/.95 Onest;letter-spacing:-.04em;text-transform:uppercase;color:var(--ink2)}
+.side p{margin:10px 0 0;color:#5b4a36;line-height:1.5}
+.gd3{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 14px;margin-top:6px}
+.gd3 div{display:grid;justify-items:center;text-align:center;gap:4px}
+.gd3 img{width:min(92px,100%);aspect-ratio:1;border-radius:50%;object-fit:cover;filter:grayscale(1);box-shadow:0 10px 20px -10px rgba(80,60,35,.5)}
+.gd3 b{font:800 .85rem/1.15 Onest}.gd3 small{font-size:.74rem;color:var(--mist);line-height:1.25}
+.form3{display:grid;gap:8px;margin-top:14px}
+.form3 input{min-width:0;font:500 1rem Onest;border:0;border-radius:99px;padding:14px 18px;background:rgba(255,255,255,.75);color:var(--ink2)}
+.stats{display:flex;gap:18px;flex-wrap:wrap;margin-top:14px}
+.stats div{display:grid;gap:3px}.stats b{font:900 1.8rem/1 Onest;color:var(--ink2)}.stats small{font-size:.78rem;color:var(--mist)}
+/* list panel */
+.panel{position:absolute;z-index:6;top:8%;width:var(--sw,38%);max-height:84%;overflow:auto;background:rgba(246,240,230,.97);border-radius:20px;padding:16px;box-shadow:0 30px 60px -30px rgba(80,55,25,.55);display:none;pointer-events:auto}
+.panel.on{display:block;animation:pin .35s ease}
+@keyframes pin{from{opacity:0;transform:translateY(8px)}}
+.panel.L{left:var(--sl,5%)}.panel.R{right:var(--sl,5%)}
+.panel .tr{width:100%;margin-top:8px}
+.gear-on .gi:not(.on){opacity:.45}
+/* roots */
+.rootsw{position:relative;margin-top:-4.525%;pointer-events:none;z-index:3}
+.rootsw img{display:block;position:relative;left:50%;width:109.25%;transform:translateX(-51.04%)}
+.slicew{display:grid;justify-items:start;gap:10px;margin-top:22px;pointer-events:none}
+.slicew img{width:clamp(110px,17vw,250px);filter:drop-shadow(0 22px 22px rgba(80,55,25,.35));transform:rotate(-6deg)}
+.slicew span{font:600 .68rem/1.4 "JetBrains Mono",monospace;letter-spacing:.14em;text-transform:uppercase;color:#9a856b}
+.yr{position:absolute;left:50%;transform:translateX(-50%);z-index:5;font:700 .7rem/1 "JetBrains Mono",monospace;letter-spacing:.14em;color:#f3e7d2;text-shadow:0 1px 1px rgba(0,0,0,.7)}
+.foot2{text-align:center;padding:10px 20px 34px;color:var(--mist);font-size:.85rem}.foot2 a{color:var(--ink2)}
 @media(max-width:760px){
- :root{--tw:30px;--tx:30px;--side:calc(100% - 62px)}
- .top2{left:62px}
- .yr{font-size:.56rem}
- .thero{height:auto;min-height:0;padding-bottom:30px}
- .limb .gi{left:var(--xm)}
- .intro{padding-top:20px}
- .hlimb.L{display:none}.hlimb.R{top:110px;height:70px;width:calc(100% - var(--tx) + var(--tw) / 2)}
- .sign{position:relative;left:auto;top:auto;transform:none;margin:240px 16px 0 62px;padding:26px 18px 22px}
- .sign b{font-size:3.4rem}.sign small{font-size:.54rem;letter-spacing:.12em}.sign p{font-size:.95rem}
- .cols{grid-template-columns:62px 1fr}.cols>.l,.cols>.r{grid-column:2}
- .intro .r,.age .l,.age .r,.mini2 .wrap,.glist .wrap{padding:0 16px 0 6px}
- .limb .br,.limb.L .br,.limb.R .br{left:calc(var(--tx) - var(--tw) / 2);right:auto;width:calc(100% - var(--tx) + var(--tw) / 2)}
- .limb{--lh:270px;--bh:72px}.limb+.limb{margin-top:-10px}
- .gi{--S:calc(var(--s) * .55)!important}
- .glist,.glist.R{width:auto;margin-left:62px}
- .age .l{text-align:left}.stats{justify-content:flex-start}
- .slice{width:200px}
- .roots img{width:calc(var(--tw) * 7.48)}
- .foot2{padding-left:62px;text-align:left}}
+ :root{--tw:130%;--ov:-1.888%}
+ .top2{left:16px;right:16px;top:14px}.nav2{gap:14px}.nav2 a{font-size:.85rem}
+ .gi{--k:.42}.seg .gi{left:var(--xm)}
+ .tg{font-size:.5rem;padding:5px 7px 5px 14px;background-position:-3px 0}
+ .sign{padding:20px 18px 18px;gap:8px;width:min(82vw,330px)}.sign b{font-size:2.7rem}.sign small{font-size:.48rem;letter-spacing:.12em}.sign p{font-size:.85rem}
+ .sign .btn2{padding:12px 16px;font-size:.85rem}
+ .side{--sw:27.5%;--sl:12.5%}.side .lbl{font-size:.5rem;letter-spacing:.14em}.side h2{font-size:1.15rem}.side p{font-size:.8rem}
+ .gd3{gap:10px 8px}.gd3 img{width:56px}.gd3 b{font-size:.66rem}.gd3 small{font-size:.58rem}
+ .form3 input{padding:10px 12px;font-size:.82rem}.form3 .btn2{padding:11px 12px;font-size:.82rem}
+ .stats{gap:10px}.stats b{font-size:1.1rem}.stats small{font-size:.62rem}
+ .panel{position:fixed;left:8px!important;right:8px!important;top:auto;bottom:8px;width:auto;max-height:62vh;border-radius:22px;z-index:30}
+ #age{--t:2%!important}#yrNow{display:none}.slicew{margin-top:10px}.slicew img{width:80px}.slicew span{font-size:.5rem}
+ .yr{font-size:.5rem}}
 </style>
 </head>
 <body>
 <div class="plate" aria-hidden="true"></div>
-<div class="treepg" id="tp">
-<div class="trunk" aria-hidden="true"></div>
-<span class="yr" style="top:120px">2026</span>
+<div class="page">
 <div class="top2"><span class="logo">МАГТУР</span><nav class="nav2"><a href="#tours">Туры</a><a href="#guides">Гиды</a><a href="#book">Заявка</a></nav></div>
-
-<section class="thero" id="hero">
-  <div class="hlimb L"><img class="branch flip" src="gear/br2.webp" alt=""></div>
-  <div class="hlimb R"><img class="branch" src="gear/br2.webp" alt=""></div>
-  <div class="sign"><i class="rp l"></i><i class="rp r"></i><b>МАГТУР</b><small>Авторские туры по Кавказу · с 2013</small>
-    <p>Горы, лошади, лыжи и тишина.<br>Выберите, как отдыхать.</p>
-    <div class="cta2"><a class="btn2" href="#tours">Выбрать тур ↓</a><a class="btn2 ghost" href="https://t.me/MAGTOURsales" target="_blank" rel="noopener">Telegram</a></div></div>
-</section>
-
-<section id="tours">
-  <div class="cols intro"><div class="r"><p class="lbl">Выберите, как отдыхать</p><h2 class="h2s">Нажмите на снаряжение</h2></div></div>
-  <div class="limb L" style="--s:220px"><img class="br" src="gear/br1.webp" alt="">
-    <button class="gi" type="button" data-c="r:kbr" style="--x:13%;--xm:30%;--s:235px"><img src="gear/jacket.webp" alt="Эльбрус"><span class="tg">Эльбрус<em></em></span></button>
-    <button class="gi" type="button" data-c="t:hike" style="--x:33%;--xm:72%;--s:215px"><img src="gear/boots.webp" alt="Пешком"><span class="tg">Пешком<em></em></span></button></div>
-  <div class="glist L"></div>
-  <div class="limb R"><img class="br flip" src="gear/br1.webp" alt="">
-    <button class="gi" type="button" data-c="t:ski" style="--x:66%;--xm:32%;--s:265px"><img src="gear/ski.webp" alt="Горные лыжи"><span class="tg">Горные лыжи<em></em></span></button>
-    <button class="gi" type="button" data-c="t:horse" style="--x:86%;--xm:74%;--s:235px"><img src="gear/bridle.webp" alt="Верхом"><span class="tg">Верхом<em></em></span></button></div>
-  <div class="glist R"></div>
-  <div class="limb L"><img class="br" src="gear/br2.webp" alt="">
-    <button class="gi" type="button" data-c="t:bus" style="--x:13%;--xm:30%;--s:215px"><img src="gear/camera.webp" alt="Экскурсии"><span class="tg">Экскурсии<em></em></span></button>
-    <button class="gi" type="button" data-c="t:rest" style="--x:33%;--xm:72%;--s:220px"><img src="gear/mug.webp" alt="Ретрит и отдых"><span class="tg">Ретрит и отдых<em></em></span></button></div>
-  <div class="glist L"></div>
-  <div class="limb R"><img class="br flip" src="gear/br2.webp" alt="">
-    <button class="gi" type="button" data-c="all:" style="--x:76%;--xm:58%;--s:240px"><img src="gear/pack.webp" alt="Все туры"><span class="tg">Все туры<em></em></span></button></div>
-  <div class="glist R"></div>
-</section>
-
-<section class="mini2" id="guides"><div class="cols"><div class="l"><div class="wrap"><p class="lbl">Вас поведут</p><div class="gd2" id="gd"></div></div></div></div></section>
-<section class="mini2" id="book"><div class="cols"><div class="r"><div class="wrap"><p class="lbl">Заявка</p><h2 class="h2s">Осталось выбрать даты</h2>
-  <form class="form2" id="form" style="margin-top:18px"><input id="fName" required placeholder="Имя"><input id="fPhone" required placeholder="Телефон или @telegram"><select id="fTour" hidden></select><button class="btn2" type="submit">Отправить</button></form></div></div></div></section>
-
-<section class="age" id="age"><div class="cols">
-  <div class="l"><p class="lbl">Корни</p><h2>Растём с 2013 года</h2><p>Здесь всё началось. Каждый год — новое кольцо: новые маршруты, гиды и люди, которые возвращаются.</p>
-    <div class="stats"><div><b id="yrs">13</b><small>лет</small></div><div><b>20 000+</b><small>туристов</small></div><div><b>19</b><small>маршрутов</small></div></div></div>
-  <div class="r"><img class="slice" src="gear/slice.webp" alt="Спил дерева с годовыми кольцами"><span class="slice-cap"><span id="rings">13</span> колец — <span id="yrs2">13</span> лет</span></div></div></section>
-<div class="roots" id="roots"><img src="gear/roots.webp" alt=""><span class="yr" style="bottom:calc(var(--rootH,300px) * .55);top:auto">2013</span></div>
+<div class="tree" id="tree">
+ <div class="seg" id="hero"><img class="tsg" src="gear/tree0.webp" alt="">
+  <div class="sign" style="--st:38%"><i class="rp l"></i><i class="rp r"></i><b>МАГТУР</b><small>Авторские туры по Кавказу · с 2013</small>
+   <p>Горы, лошади, лыжи и тишина.<br>Выберите, как отдыхать.</p>
+   <div class="cta2"><a class="btn2" href="#tours">Выбрать тур ↓</a><a class="btn2 ghost" href="https://t.me/MAGTOURsales" target="_blank" rel="noopener">Telegram</a></div></div>
+  <span class="yr" style="top:90%" id="yrNow">2026</span></div>
+ <div class="seg" id="tours"><img class="tsg" src="gear/tree1.webp" alt="">
+  <button class="gi" type="button" data-c="r:kbr" style="--x:68%;--xm:63%;--s:215px"><img src="gear/jacket.webp" alt="Эльбрус"><span class="tg">Эльбрус<em></em></span></button>
+  <button class="gi" type="button" data-c="t:hike" style="--x:86%;--xm:79%;--s:200px"><img src="gear/boots.webp" alt="Пешком"><span class="tg">Пешком<em></em></span></button>
+  <div class="side L" style="--t:30%"><p class="lbl">Выберите, как отдыхать</p><h2>Нажмите на снаряжение</h2></div>
+  <div class="panel L"></div></div>
+ <div class="seg"><img class="tsg" src="gear/tree2.webp" alt="">
+  <button class="gi" type="button" data-c="t:ski" style="--x:12%;--xm:25%;--s:250px"><img src="gear/ski.webp" alt="Горные лыжи"><span class="tg">Горные лыжи<em></em></span></button>
+  <button class="gi" type="button" data-c="t:horse" style="--x:30%;--xm:39%;--s:215px"><img src="gear/bridle.webp" alt="Верхом"><span class="tg">Верхом<em></em></span></button>
+  <div class="side R" id="guides" style="--t:14%"><p class="lbl">Вас поведут</p><div class="gd3" id="gd"></div></div>
+  <div class="panel R"></div></div>
+ <div class="seg"><img class="tsg" src="gear/tree3.webp" alt="">
+  <button class="gi" type="button" data-c="t:bus" style="--x:68%;--xm:66%;--s:200px"><img src="gear/camera.webp" alt="Экскурсии"><span class="tg">Экскурсии<em></em></span></button>
+  <button class="gi" type="button" data-c="t:rest" style="--x:85%;--xm:78%;--s:215px"><img src="gear/mug.webp" alt="Ретрит и отдых"><span class="tg">Ретрит и отдых<em></em></span></button>
+  <div class="side L" id="book" style="--t:16%"><p class="lbl">Заявка</p><h2>Осталось выбрать даты</h2>
+   <form class="form3" id="form"><input id="fName" required placeholder="Имя"><input id="fPhone" required placeholder="Телефон или @telegram"><select id="fTour" hidden></select><button class="btn2" type="submit">Отправить</button></form></div>
+  <div class="panel L"></div></div>
+ <div class="seg"><img class="tsg" src="gear/tree4.webp" alt="">
+  <button class="gi" type="button" data-c="all:" style="--x:22%;--xm:28%;--s:240px"><img src="gear/pack.webp" alt="Все туры"><span class="tg">Все туры<em></em></span></button>
+  <div class="side R" id="age" style="--t:20%"><p class="lbl">Корни</p><h2>Растём с 2013 года</h2><p>Каждый год — новое кольцо: новые маршруты, гиды и люди, которые возвращаются.</p>
+   <div class="stats"><div><b class="yrs">13</b><small>лет</small></div><div><b>20 000+</b><small>туристов</small></div><div><b>19</b><small>маршрутов</small></div></div>
+   <div class="slicew"><img src="gear/slice.webp" alt="Спил с годовыми кольцами"><span><b class="yrs">13</b> колец — <b class="yrs">13</b> лет</span></div></div>
+  <div class="panel R"></div></div>
+ <div class="rootsw"><img src="gear/roots3.webp" alt=""><span class="yr" style="top:22%">2013</span></div>
+</div>
 <footer class="foot2">МАГТУР · авторские туры по Кавказу · <a href="https://t.me/MAGTOURsales" target="_blank" rel="noopener">Telegram @MAGTOURsales</a></footer>
 </div>
-
 <div class="md" id="md" hidden><div class="md-box" role="dialog" aria-modal="true"><button class="md-x" type="button" id="mdX" aria-label="Закрыть">×</button><div id="mdIn"></div></div></div>
 <script>
 const ALL=[1,2,3,4,5,6,7,8,9,10,11,12],r=(a,b)=>{const o=[];for(let i=a;;i=i%12+1){o.push(i);if(i===b)break}return o};const U='https://akademiya-gornih-turov.ru/tour/';
@@ -375,48 +357,42 @@ const period=t=>!t.m||t.m.length>=12?'круглый год':MS[t.m[0]-1]+'–'+
 const cnt=k=>T.filter(t=>t.rg.includes(k)).length;
 const pick=c=>{const [k,v]=c.split(':');return k==='all'?T:T.filter(t=>k==='t'?t.type===v:t.rg.includes(v))};
 
-const Y=new Date().getFullYear()-2013;['yrs','yrs2','rings'].forEach(i=>$(i).textContent=Y);document.querySelector('.yr').textContent=new Date().getFullYear();
+const NOW=new Date().getFullYear();document.querySelectorAll('.yrs').forEach(e=>e.textContent=NOW-2013);$('yrNow').textContent=NOW;
 document.querySelectorAll('.gi').forEach(b=>{b.querySelector('em').textContent=pick(b.dataset.c).length});
 let openC='';
-document.querySelectorAll('.limb').forEach(limb=>limb.addEventListener('click',e=>{const b=e.target.closest('.gi');if(!b)return;
-  const gl=limb.nextElementSibling;document.querySelectorAll('.glist').forEach(g=>{if(g!==gl){g.classList.remove('on');g.innerHTML=''}});
-  const same=openC===b.dataset.c;document.querySelectorAll('.gi').forEach(x=>x.classList.toggle('on',x===b&&!same));$('tours').classList.toggle('pick',!same);
-  if(same){openC='';gl.classList.remove('on');gl.innerHTML='';return}
-  openC=b.dataset.c;const L=pick(openC),nm=b.querySelector('img').alt;
-  gl.innerHTML=`<div class="wrap"><div class="glh"><b>${nm} · ${L.length} ${plural(L.length,'тур','тура','туров')}</b><button type="button" class="glx">Свернуть ✕</button></div>${L.map(t=>`<button type="button" class="tr" data-id="${t.id}"><b>${short(t.name)}</b><span>${t.d} ${plural(t.d,'день','дня','дней')} · ${period(t)}</span><i>→</i></button>`).join('')}</div>`;
-  gl.classList.add('on');setTimeout(()=>gl.scrollIntoView({behavior:'smooth',block:'nearest'}),80)}));
-document.addEventListener('click',e=>{if(e.target.closest('.glx')){const on=document.querySelector('.gi.on');on&&on.click()}});
+function closeAll(){openC='';document.querySelectorAll('.panel').forEach(p=>{p.classList.remove('on');p.innerHTML=''});document.querySelectorAll('.gi').forEach(x=>x.classList.remove('on'));document.body.classList.remove('gear-on')}
+document.querySelectorAll('.seg .gi').forEach(b=>b.addEventListener('click',()=>{
+  if(openC===b.dataset.c){closeAll();return}closeAll();openC=b.dataset.c;b.classList.add('on');document.body.classList.add('gear-on');
+  const p=b.closest('.seg').querySelector('.panel'),L=pick(openC),nm=b.querySelector('img').alt;
+  p.innerHTML=`<div class="glh"><b>${nm} · ${L.length} ${plural(L.length,'тур','тура','туров')}</b><button type="button" class="glx">Свернуть ✕</button></div>${L.map(t=>`<button type="button" class="tr" data-id="${t.id}"><b>${short(t.name)}</b><span>${t.d} ${plural(t.d,'день','дня','дней')} · ${period(t)}</span><i>→</i></button>`).join('')}`;
+  p.classList.add('on')}));
+document.addEventListener('click',e=>{if(e.target.closest('.glx'))closeAll()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeAll()});
 const AL=new Map();
 async function alpha(img){if(AL.has(img.src))return AL.get(img.src);await img.decode().catch(()=>{});const w=600,h=Math.round(img.naturalHeight*w/img.naturalWidth),c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');x.drawImage(img,0,0,w,h);let d;try{d=x.getImageData(0,0,w,h).data}catch(e){return null}const o={w,h,d};AL.set(img.src,o);return o}
-function trunk(img,A,cx){const r=img.getBoundingClientRect(),nw=A.w,nh=A.h,sc=Math.max(r.width/nw,r.height/nh),ox=(r.width-nw*sc)/2,oy=(r.height-nh*sc)/2;
- let ix=Math.round((cx-r.left-ox)/sc);if(img.classList.contains('flip'))ix=nw-1-ix;if(ix<2||ix>nw-3)return null;
- let best=[0,0],run=0;for(let y=0;y<nh;y++){let a=0;for(let k=-2;k<=2;k++)a+=A.d[(y*nw+ix+k)*4+3];if(a>5*120){run++;if(run>best[0])best=[run,y]}else run=0}
- return best[0]<3?null:r.top+oy+(best[1]-best[0]/2)*sc}
 
-/* hang every item so its own rope goes behind the branch */
-async function hang(){for(const im of document.querySelectorAll('.branch,.br'))await alpha(im);
- for(const g of document.querySelectorAll('.limb .gi'))await alpha(g.querySelector('img'));
- for(const limb of document.querySelectorAll('.limb')){const br=limb.querySelector('.br'),A=AL.get(br.src),lr=limb.getBoundingClientRect();
-  for(const g of limb.querySelectorAll('.gi')){const im=g.querySelector('img'),B=AL.get(im.src);let ax=.5;
+/* y of the branch (longest opaque run) in column cx of a segment image */
+function branchY(img,A,cx){const r=img.getBoundingClientRect(),sc=r.width/A.w,ix=Math.round((cx-r.left)/sc);if(ix<2||ix>A.w-3)return null;
+ let best=[0,0],run=0;for(let y=0;y<A.h;y++){let a=0;for(let k=-2;k<=2;k++)a+=A.d[(y*A.w+ix+k)*4+3];if(a>5*120){run++;if(run>best[0])best=[run,y]}else run=0}
+ return best[0]<2?null:r.top+(best[1]-best[0]/2)*sc}
+async function hang(){for(const im of document.querySelectorAll('img.tsg'))await alpha(im);for(const g of document.querySelectorAll('.seg .gi img'))await alpha(g);
+ for(const seg of document.querySelectorAll('.seg')){const img=seg.querySelector('img.tsg'),A=AL.get(img.src),sr=seg.getBoundingClientRect();
+  for(const g of seg.querySelectorAll('.gi')){const im=g.querySelector('img'),B=AL.get(im.src);let ax=.5;
    if(B){let y0=-1;for(let y=0;y<B.h&&y0<0;y++)for(let x=0;x<B.w;x++)if(B.d[(y*B.w+x)*4+3]>140){y0=y;break}
     let sx=0,n=0;for(let y=y0;y<Math.min(B.h,y0+6);y++)for(let x=0;x<B.w;x++)if(B.d[(y*B.w+x)*4+3]>140){sx+=x;n++}if(n)ax=sx/n/B.w}
    const w=im.offsetWidth;g.style.setProperty('--ox',(-ax*w-(g.offsetWidth-w)/2)+'px');
-   const cx=lr.left+limb.offsetWidth*parseFloat(getComputedStyle(g).left)/limb.offsetWidth*100/100,y=A&&trunk(br,A,cx);
-   g.style.setProperty('--y',((y!=null?y-lr.top:limb.querySelector('.br').offsetHeight*.55)-2)+'px')}}
- const hr=document.querySelector('.hlimb.R:not([style*="none"]) img'),sg=document.querySelector('.sign');
- for(const rp of sg.querySelectorAll('.rp')){const r=rp.getBoundingClientRect(),cx=r.left+r.width/2;
-  const img=[...document.querySelectorAll('.hlimb img')].find(i=>{const b=i.getBoundingClientRect();return b.width&&cx>=b.left&&cx<=b.right});if(!img)continue;
-  const y=trunk(img,AL.get(img.src),cx);if(y==null)continue;rp.style.setProperty('--rl',Math.max(20,Math.round(r.bottom-y))+'px')}
- const rt=document.querySelector('#roots img');$('roots').style.height=rt.offsetHeight+'px';$('tp').style.setProperty('--th',($('roots').offsetTop+rt.offsetHeight*.12)+'px')}
+   const cx=sr.left+parseFloat(getComputedStyle(g).left),y=A&&branchY(img,A,cx);if(y!=null)g.style.setProperty('--y',(y-sr.top-1)+'px')}}
+ const hero=$('hero'),hi=hero.querySelector('img.tsg'),HA=AL.get(hi.src);
+ for(const rp of hero.querySelectorAll('.sign .rp')){const r=rp.getBoundingClientRect(),y=branchY(hi,HA,r.left+r.width/2);if(y!=null)rp.style.setProperty('--rl',Math.max(16,Math.round(r.bottom-y))+'px')}}
 addEventListener('load',hang);let rz;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(hang,150)});
+const G=[['g_greb_new','Александр Гребенюк','≈200 восхождений'],['g_umar_new','Умар Айдинов','основатель'],['g_ush_new2','Мария Ушакова','альпинистка'],['g_hub_new','Абдуррахман Хубиев','гид-инструктор']];
+$('gd').innerHTML=G.map(g=>`<div><img src="img/${g[0]}.jpg" alt="${g[1]}" loading="lazy"><b>${g[1]}</b><small>${g[2]}</small></div>`).join('');
 document.addEventListener('click',e=>{const r=e.target.closest('.tr');if(!r)return;const t=T.find(x=>x.id==r.dataset.id);
   $('mdIn').innerHTML=`<img src="${t.img}" alt=""><div class="md-b"><small class="lbl" style="margin:0">${TYPES[t.type]} · ${t.reg}</small><h3>${t.name}</h3>
   <div class="md-f"><div><small>Длительность</small>${t.d} дн. / ${t.n} ноч.</div><div><small>Сезон</small>${period(t)}</div><div><small>Возраст</small>от ${t.age} лет</div><div><small>Нагрузка</small>${DIFF[t.diff]||'—'}</div></div>
   <div class="md-a"><button class="btn solid" type="button" id="mdBook">Хочу этот тур</button><a class="btn" href="${t.url}" target="_blank" rel="noopener">Программа ↗</a></div></div>`;
   $('md').hidden=false;$('mdBook').onclick=()=>{$('fTour').value=t.id;$('md').hidden=true;$('book').scrollIntoView({behavior:'smooth'})}});
 $('mdX').onclick=()=>$('md').hidden=true;$('md').onclick=e=>{if(e.target===$('md'))$('md').hidden=true};
-const G=[['g_greb_new','Александр Гребенюк','≈200 восхождений'],['g_umar_new','Умар Айдинов','основатель МАГТУР'],['g_ush_new2','Мария Ушакова','альпинистка'],['g_hub_new','Абдуррахман Хубиев','был на вершине Эльбруса']];
-$('gd').innerHTML=G.map(g=>`<div class="g2"><img src="img/${g[0]}.jpg" alt="${g[1]}" loading="lazy"><b>${g[1]}</b><small>${g[2]}</small></div>`).join('');
 /* form */
 $('fTour').innerHTML='<option value="">Пока не знаю — помогите выбрать</option>'+T.map(t=>`<option value="${t.id}">${t.name}</option>`).join('');
 $('form').onsubmit=e=>{e.preventDefault();const t=T.find(x=>x.id==$('fTour').value);
