@@ -224,7 +224,7 @@ html,body{background:var(--cer)!important;color:var(--ink2)!important}
  .g2{width:calc(50% - 20px)}}
 
 /* ===== ДЕРЕВО v2 ===== */
-:root{--tw:100%;--ov:-1.4525%}
+:root{--tw:150%;--ov:-1.4525%}
 .gi img{animation:none!important;margin-top:0!important;transform:none!important;height:var(--S);width:auto;display:block}
 .gi:not(.deco):hover img{filter:drop-shadow(0 22px 18px rgba(80,60,35,.32)) brightness(1.06)}
 .page{position:relative;overflow-x:clip}
@@ -235,8 +235,8 @@ html,body{background:var(--cer)!important;color:var(--ink2)!important}
 .seg .gi,.seg .side,.seg .sign,.seg a,.seg button,.seg input{pointer-events:auto}
 .seg .gi{position:absolute;left:var(--x);top:var(--y,30%);z-index:1;transform:translateX(var(--ox,-50%))}
 .gi{--S:calc(var(--s) * var(--k,1))}
-.side{position:absolute;z-index:4;top:var(--t,18%);width:var(--sw,32%)}
-.side.L{left:var(--sl,4%)}.side.R{right:var(--sl,4%)}
+.side{position:absolute;z-index:4;top:var(--t,18%);width:var(--sw,23%)}
+.side.L{left:var(--sl,19%)}.side.R{right:var(--sl,19%)}
 .top2{position:absolute;z-index:8}
 /* sign */
 .sign{position:absolute;left:50%;top:var(--st,40%);transform:translateX(-50%);z-index:5;display:grid;justify-items:center;gap:12px;text-align:center;padding:34px 54px 30px;background:linear-gradient(160deg,#fbf7ef,#efe6d6);border-radius:24px;box-shadow:0 26px 34px -22px rgba(80,55,25,.5),0 6px 12px -6px rgba(80,55,25,.25),inset 0 1px 0 #fff,inset 0 -3px 8px rgba(120,96,64,.15)}
@@ -257,10 +257,10 @@ html,body{background:var(--cer)!important;color:var(--ink2)!important}
 .stats{display:flex;gap:18px;flex-wrap:wrap;margin-top:14px}
 .stats div{display:grid;gap:3px}.stats b{font:900 1.8rem/1 Onest;color:var(--ink2)}.stats small{font-size:.78rem;color:var(--mist)}
 /* list panel */
-.panel{position:absolute;z-index:6;top:8%;width:var(--sw,38%);max-height:84%;overflow:auto;background:rgba(246,240,230,.97);border-radius:20px;padding:16px;box-shadow:0 30px 60px -30px rgba(80,55,25,.55);display:none;pointer-events:auto}
+.panel{position:absolute;z-index:6;top:8%;width:var(--sw,25%);max-height:84%;overflow:auto;background:rgba(246,240,230,.97);border-radius:20px;padding:16px;box-shadow:0 30px 60px -30px rgba(80,55,25,.55);display:none;pointer-events:auto}
 .panel.on{display:block;animation:pin .35s ease}
 @keyframes pin{from{opacity:0;transform:translateY(8px)}}
-.panel.L{left:var(--sl,5%)}.panel.R{right:var(--sl,5%)}
+.panel.L{left:var(--sl,18%)}.panel.R{right:var(--sl,18%)}
 .panel .tr{width:100%;margin-top:8px}
 .gear-on .gi:not(.on){opacity:.45}
 /* roots */
@@ -282,7 +282,7 @@ html,body{background:var(--cer)!important;color:var(--ink2)!important}
  .gd3{gap:10px 8px}.gd3 img{width:56px}.gd3 b{font-size:.66rem}.gd3 small{font-size:.58rem}
  .form3 input{padding:10px 12px;font-size:.82rem}.form3 .btn2{padding:11px 12px;font-size:.82rem}
  .stats{gap:10px}.stats b{font-size:1.1rem}.stats small{font-size:.62rem}
- .panel{position:fixed;left:8px!important;right:8px!important;top:auto;bottom:8px;width:auto;max-height:62vh;border-radius:22px;z-index:30}
+ .panel{--sl:8px;position:fixed;left:8px!important;right:8px!important;top:auto;bottom:8px;width:auto;max-height:62vh;border-radius:22px;z-index:30}
  #age{--t:2%!important}#yrNow{display:none}.slicew{margin-top:10px}.slicew img{width:80px}.slicew span{font-size:.5rem}
  .yr{font-size:.5rem}}
 </style>
@@ -298,23 +298,23 @@ html,body{background:var(--cer)!important;color:var(--ink2)!important}
    <div class="cta2"><a class="btn2" href="#tours">Выбрать тур ↓</a><a class="btn2 ghost" href="https://t.me/MAGTOURsales" target="_blank" rel="noopener">Telegram</a></div></div>
   <span class="yr" style="top:90%" id="yrNow">2026</span></div>
  <div class="seg" id="tours"><img class="tsg" src="gear/tree1.webp" alt="">
-  <button class="gi" type="button" data-c="r:kbr" style="--x:68%;--xm:63%;--s:215px"><img src="gear/jacket.webp" alt="Эльбрус"><span class="tg">Эльбрус<em></em></span></button>
-  <button class="gi" type="button" data-c="t:hike" style="--x:86%;--xm:79%;--s:200px"><img src="gear/boots.webp" alt="Пешком"><span class="tg">Пешком<em></em></span></button>
+  <button class="gi" type="button" data-c="r:kbr" style="--x:62%;--xm:63%;--s:215px"><img src="gear/jacket.webp" alt="Эльбрус"><span class="tg">Эльбрус<em></em></span></button>
+  <button class="gi" type="button" data-c="t:hike" style="--x:75%;--xm:79%;--s:200px"><img src="gear/boots.webp" alt="Пешком"><span class="tg">Пешком<em></em></span></button>
   <div class="side L" style="--t:30%"><p class="lbl">Выберите, как отдыхать</p><h2>Нажмите на снаряжение</h2></div>
   <div class="panel L"></div></div>
  <div class="seg"><img class="tsg" src="gear/tree2.webp" alt="">
-  <button class="gi" type="button" data-c="t:ski" style="--x:12%;--xm:25%;--s:250px"><img src="gear/ski.webp" alt="Горные лыжи"><span class="tg">Горные лыжи<em></em></span></button>
-  <button class="gi" type="button" data-c="t:horse" style="--x:30%;--xm:39%;--s:215px"><img src="gear/bridle.webp" alt="Верхом"><span class="tg">Верхом<em></em></span></button>
+  <button class="gi" type="button" data-c="t:ski" style="--x:25%;--xm:25%;--s:250px"><img src="gear/ski.webp" alt="Горные лыжи"><span class="tg">Горные лыжи<em></em></span></button>
+  <button class="gi" type="button" data-c="t:horse" style="--x:38%;--xm:39%;--s:215px"><img src="gear/bridle.webp" alt="Верхом"><span class="tg">Верхом<em></em></span></button>
   <div class="side R" id="guides" style="--t:14%"><p class="lbl">Вас поведут</p><div class="gd3" id="gd"></div></div>
   <div class="panel R"></div></div>
  <div class="seg"><img class="tsg" src="gear/tree3.webp" alt="">
-  <button class="gi" type="button" data-c="t:bus" style="--x:68%;--xm:66%;--s:200px"><img src="gear/camera.webp" alt="Экскурсии"><span class="tg">Экскурсии<em></em></span></button>
-  <button class="gi" type="button" data-c="t:rest" style="--x:85%;--xm:78%;--s:215px"><img src="gear/mug.webp" alt="Ретрит и отдых"><span class="tg">Ретрит и отдых<em></em></span></button>
+  <button class="gi" type="button" data-c="t:bus" style="--x:63%;--xm:66%;--s:200px"><img src="gear/camera.webp" alt="Экскурсии"><span class="tg">Экскурсии<em></em></span></button>
+  <button class="gi" type="button" data-c="t:rest" style="--x:76%;--xm:78%;--s:215px"><img src="gear/mug.webp" alt="Ретрит и отдых"><span class="tg">Ретрит и отдых<em></em></span></button>
   <div class="side L" id="book" style="--t:16%"><p class="lbl">Заявка</p><h2>Осталось выбрать даты</h2>
    <form class="form3" id="form"><input id="fName" required placeholder="Имя"><input id="fPhone" required placeholder="Телефон или @telegram"><select id="fTour" hidden></select><button class="btn2" type="submit">Отправить</button></form></div>
   <div class="panel L"></div></div>
  <div class="seg"><img class="tsg" src="gear/tree4.webp" alt="">
-  <button class="gi" type="button" data-c="all:" style="--x:22%;--xm:28%;--s:240px"><img src="gear/pack.webp" alt="Все туры"><span class="tg">Все туры<em></em></span></button>
+  <button class="gi" type="button" data-c="all:" style="--x:30%;--xm:28%;--s:240px"><img src="gear/pack.webp" alt="Все туры"><span class="tg">Все туры<em></em></span></button>
   <div class="side R" id="age" style="--t:20%"><p class="lbl">Корни</p><h2>Растём с 2013 года</h2><p>Каждый год — новое кольцо: новые маршруты, гиды и люди, которые возвращаются.</p>
    <div class="stats"><div><b class="yrs">13</b><small>лет</small></div><div><b>20 000+</b><small>туристов</small></div><div><b>19</b><small>маршрутов</small></div></div>
    <div class="slicew"><img src="gear/slice.webp" alt="Спил с годовыми кольцами"><span><b class="yrs">13</b> колец — <b class="yrs">13</b> лет</span></div></div>
