@@ -304,7 +304,8 @@ html,body{background:var(--cer)!important;color:var(--ink2)!important}
 .rg[hidden]{display:none}
 .rg-box{position:relative;width:min(980px,100%);max-height:94vh;overflow:auto;display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:34px;align-items:center;padding:34px;border-radius:28px;background:rgba(246,240,230,.55);border:1px solid rgba(255,255,255,.6);box-shadow:0 40px 80px -40px rgba(60,40,20,.6)}
 .rg-x{position:absolute;top:12px;right:12px;width:40px;height:40px;border-radius:50%;border:0;background:rgba(43,36,28,.8);color:#fff;font-size:1.3rem;cursor:pointer;z-index:3}
-.rg-disc{position:relative;width:100%;aspect-ratio:1}
+.rg-disc{position:relative;width:100%;aspect-ratio:1;cursor:pointer}
+.mt{cursor:pointer}
 .rg-disc img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 30px 30px rgba(70,45,20,.45)) brightness(.82) saturate(.9);transition:filter 6s ease}
 .rg.on .rg-disc img{filter:drop-shadow(0 30px 30px rgba(70,45,20,.45)) brightness(1) saturate(1.05)}
 .rg-disc svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
@@ -459,7 +460,7 @@ html.locked,html.locked body{overflow:hidden}
 <div class="rg" id="rg" hidden><div class="rg-box" role="dialog" aria-modal="true"><button class="rg-x" type="button" id="rgX" aria-label="Закрыть">×</button>
  <div class="mt" aria-hidden="true"><img src="gear/tree0.webp" alt=""><img src="gear/tree1.webp" alt=""><img src="gear/tree2.webp" alt=""><img src="gear/tree3.webp" alt=""><img src="gear/treeB.webp" alt=""></div>
  <div class="rg-disc"><img src="gear/slice.webp" alt=""><svg viewBox="0 0 100 100" aria-hidden="true"><defs><filter id="glw" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation=".9" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs><g id="rings"></g></svg></div>
- <div class="rg-t"><div class="rg-yr"><small>Каждое кольцо — год</small><span id="rgYr">2013</span></div><h2>Растём с 2013 года</h2>
+ <div class="rg-t"><div class="rg-yr"><small>Каждое кольцо — год · нажмите на спил, чтобы ещё раз</small><span id="rgYr">2013</span></div><h2>Растём с 2013 года</h2>
  <p>Начинали с одного маршрута и небольшой команды. Каждый год — новое кольцо: новые маршруты, гиды и люди, которые возвращаются к нам снова.</p>
  <div class="stats"><div><b class="yrs">13</b><small>лет</small></div><div><b>20 000+</b><small>туристов</small></div><div><b>19</b><small>маршрутов</small></div></div></div></div></div>
 <div class="md" id="md" hidden><div class="md-box" role="dialog" aria-modal="true"><button class="md-x" type="button" id="mdX" aria-label="Закрыть">×</button><div id="mdIn"></div></div></div>
@@ -576,7 +577,7 @@ document.querySelectorAll('.side').forEach(el=>{el.classList.add('rv');sideIO.ob
   setTimeout(()=>{yt=setInterval(()=>{y++;$('rgYr').textContent=y;if(y>=NOW)clearInterval(yt)},420)},300)};
  const close=()=>{$('rg').hidden=true;$('rg').classList.remove('on');clearInterval(yt)};
  $('sliceBtn').addEventListener('click',e=>{e.stopPropagation();open()});$('rootBtn').addEventListener('click',e=>{e.stopPropagation();open()});$('sliceBtn').addEventListener('keydown',e=>{if(e.key==='Enter')open()});
- $('rgX').onclick=close;$('rg').addEventListener('click',e=>{if(e.target===$('rg'))close()});document.addEventListener('keydown',e=>{if(e.key==='Escape')close()})})();
+ $('rgX').onclick=close;document.querySelectorAll('.rg-disc,.mt').forEach(el=>el.addEventListener('click',e=>{e.stopPropagation();open()}));$('rg').addEventListener('click',e=>{if(e.target===$('rg'))close()});document.addEventListener('keydown',e=>{if(e.key==='Escape')close()})})();
 
 /* ===== intro + sound ===== */
 (function(){const intro=$('intro0'),go=$('inGo'),P=$('inP'),bird=$('bird'),br=$('inBr'),stage=$('inStage');let animDone=false,landed=false;
