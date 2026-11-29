@@ -18,6 +18,7 @@ const SCREENS=[
   // настоящий движок Safari (как в iPhone). Если WebKit не установлен — см. README
   ['Safari iPhone 13',{...devices['iPhone 13'],engine:'webkit'}],
   ['Safari iPhone SE',{...devices['iPhone SE'],engine:'webkit'}],
+  ['Safari iPhone 13 горизонтально',{...devices['iPhone 13 landscape'],engine:'webkit'}],
 ];
 
 // нажать на элемент так же, как палец: прокрутить к нему и кликнуть (вещи качаются, поэтому без ожидания «покоя»)
@@ -47,6 +48,8 @@ async function open(b,opt){
     let ready=true;
     try{await p.waitForFunction(()=>!document.getElementById('inGo').disabled,{timeout:40000})}catch(e){ready=false}
     ok(ready,'заставка загрузилась, кнопка «Войти» активна');
+    const gb=await p.evaluate(()=>{const r=document.getElementById('inGo').getBoundingClientRect();return r.top>=0&&r.bottom<=innerHeight});
+    ok(gb,'кнопка «Войти» целиком на экране');
     if(ready){await p.click('#inGo');await p.waitForTimeout(1500)}
     // 2. Нет горизонтальной прокрутки
     const H=await p.evaluate(()=>document.documentElement.scrollHeight);

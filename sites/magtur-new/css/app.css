@@ -375,6 +375,7 @@ html.xmas .sign::before{content:"";position:absolute;left:-6px;right:-6px;top:-1
   .stats b{font-size:1.1rem}
   .stats small{font-size:.62rem}
   .panel{--sl:8px;position:fixed;left:8px!important;right:8px!important;top:auto!important;bottom:8px;width:auto;max-height:62vh;border-radius:22px;z-index:30}
+  .panel{background:rgba(246,240,230,.94)}
   #age{--t:12.6%!important;--sw:21%!important}
   #book{--sw:25%!important}
   #age p{font-size:.72rem}
@@ -431,3 +432,12 @@ html.xmas .sign::before{content:"";position:absolute;left:-6px;right:-6px;top:-1
 .sky{position:absolute;left:6%;top:200px;width:min(40%,560px);aspect-ratio:16/9;z-index:1;pointer-events:none;mix-blend-mode:darken;opacity:0;transition:opacity 1.2s}
 .sky.on{opacity:1}
 @media(max-width:760px){.sky{left:-10%;width:120%;top:190px}}
+
+/* телефон, повёрнутый горизонтально (низкий экран): заставка компактнее, кнопка «Войти» целиком видна */
+@media (max-height:500px) and (orientation:landscape){
+  .in-br{top:12%;width:min(620px,78vw)}
+  .in-t{top:42%;gap:8px}
+  .in-t b{font-size:2.4rem}
+  .in-go{margin-top:4px;padding:11px 24px;font-size:.9rem}
+  .panel{max-height:78vh}
+}
