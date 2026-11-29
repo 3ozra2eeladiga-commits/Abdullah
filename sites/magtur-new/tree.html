@@ -634,7 +634,14 @@ document.querySelectorAll('.side').forEach(el=>{el.classList.add('rv');sideIO.ob
   ready.hawk.then(()=>{setTimeout(hawk,6000);hawkLoop()})}
  addEventListener('scroll',mix,{passive:true});
  snd.onclick=()=>{if(!master)return;on=!on;snd.classList.toggle('off',!on);master.gain.setTargetAtTime(on?1:0,ctx.currentTime,.3)};
- document.addEventListener('visibilitychange',()=>{if(!ctx)return;document.hidden?ctx.suspend():(on&&ctx.resume())});
+ /* pause when leaving the page, resume on return (iOS needs a touch to resume) */
+ function wake(){if(!ctx||!on||!master||document.hidden)return;if(ctx.state!=='running')ctx.resume().catch(()=>{})}
+ const WAKE_EV=['touchstart','pointerdown','click','keydown','scroll','wheel'];
+ WAKE_EV.forEach(ev=>addEventListener(ev,wake,{passive:true,capture:true}));
+ document.addEventListener('visibilitychange',()=>{if(!ctx)return;if(document.hidden){ctx.suspend().catch(()=>{})}else{wake();setTimeout(wake,300)}});
+ addEventListener('pagehide',()=>{if(ctx)ctx.suspend().catch(()=>{})});
+ addEventListener('pageshow',()=>{wake()});addEventListener('focus',wake);
+ if(ctx)ctx.onstatechange=()=>{if(ctx.state==='interrupted'||ctx.state==='suspended'){if(!document.hidden)setTimeout(wake,500)}};
  go.onclick=()=>{if(go.disabled)return;startAudio();intro.classList.add('out');document.documentElement.classList.remove('locked');setTimeout(()=>intro.remove(),1200);
   setTimeout(()=>pingSeq([...SEGS[1].querySelectorAll('.gi')]),1500)};
 })();
