@@ -600,3 +600,6 @@ html.muted .gt-strum,html.muted .gt-head{animation-play-state:paused}
   .panel .ch{background:linear-gradient(180deg,rgba(243,236,225,.9) calc(100% - 8px),rgba(243,236,225,0))}
   .ch-cap2 h3{font-size:1.15rem}
 }
+
+/* «Горные лыжи»: видео-петля с белкой; края мягко растворяются в панели */
+.ch-still video{display:block;width:100%;height:auto;aspect-ratio:1000/686;background:#f2e4d2;border-radius:14px;-webkit-mask-image:radial-gradient(ellipse 60% 62% at 50% 52%,#000 62%,transparent 100%);mask-image:radial-gradient(ellipse 60% 62% at 50% 52%,#000 62%,transparent 100%)}
