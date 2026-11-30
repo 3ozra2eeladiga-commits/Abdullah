@@ -581,7 +581,7 @@ html.booking,html.booking body{overflow:hidden}
   <div class="nav-r">
     <span class="tel">+7 918 799-38-88</span>
     <button class="snd" id="snd" aria-pressed="false" aria-label="Звук леса" title="Звук леса"><span class="wave"><i></i><i></i><i></i><i></i><i></i></span><span id="sndText">Звук выключен</span></button>
-    <a class="btn solid small" data-book="" href="https://clubles.ru/booking/" target="_blank" rel="noopener">Забронировать<span class="dot"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2 8h12M9 3l5 5-5 5"/></svg></span></a>
+    <button type="button" class="btn solid small" data-book="">Забронировать<span class="dot"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2 8h12M9 3l5 5-5 5"/></svg></span></button>
   </div>
 </header>
 
@@ -661,7 +661,7 @@ html.booking,html.booking body{overflow:hidden}
           <div class="cmp-chips"><span>халаты</span><span>полотенца</span><span>тапочки</span><span>косметика</span><span>чай из горных трав</span><span>мёд и орехи</span><span>прохладная вода</span></div></div>
         <div class="bz-buy">
           <div class="price">23 000 ₽<small>за 3 часа · до 6 человек · ежедневно 10:00–00:00</small></div>
-          <a class="btn solid" data-ask="Фиджитал-баня" data-img="ban-steam" data-line="23 000 ₽ за 3 часа · до 6 человек · ежедневно 10:00–00:00" href="https://clubles.ru/banya/" target="_blank" rel="noopener">Забронировать баню<span class="dot"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2 8h12M9 3l5 5-5 5"/></svg></span></a>
+          <button type="button" class="btn solid" data-ask="Фиджитал-баня" data-img="ban-steam" data-line="23 000 ₽ за 3 часа · до 6 человек · ежедневно 10:00–00:00">Забронировать баню<span class="dot"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2 8h12M9 3l5 5-5 5"/></svg></span></button>
         </div>
       </div>
     </div>
@@ -697,7 +697,7 @@ html.booking,html.booking body{overflow:hidden}
       <div class="bz-foot">
         <div class="bz-inc"><b>В каждом куполе</b>
           <div class="cmp-chips"><span>тепло зимой, прохладно летом</span><span>проектор и экран</span><span>Wi-Fi</span><span>холодильник</span><span>кофемашина и чайник</span><span>своя мангальная зона</span><span>можно свою еду и напитки</span><span>можно своего ведущего и диджея</span><span>повар-шашлычник по запросу</span></div></div>
-        <div class="bz-buy"><a class="btn solid" id="sfBook" href="https://clubles.ru/sfera/" target="_blank" rel="noopener">Забронировать купол<span class="dot"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2 8h12M9 3l5 5-5 5"/></svg></span></a></div>
+        <div class="bz-buy"><button type="button" class="btn solid" id="sfBook">Забронировать купол<span class="dot"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2 8h12M9 3l5 5-5 5"/></svg></span></button></div>
       </div>
     </div>
   </div>
@@ -746,7 +746,7 @@ html.booking,html.booking body{overflow:hidden}
         </div>
         <div class="cmp-cta">
           <p>Права категории B. Забираете в клубе или у аэропорта.</p>
-          <a class="btn solid" data-book="664296" data-book-name="Автодом" href="https://clubles.ru/arenda-mashiny/" target="_blank" rel="noopener">Узнать цену на мои даты<span class="dot"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2 8h12M9 3l5 5-5 5"/></svg></span></a>
+          <button type="button" class="btn solid" data-book="664296" data-book-name="Автодом">Узнать цену на мои даты<span class="dot"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2 8h12M9 3l5 5-5 5"/></svg></span></button>
         </div>
       </div>
     </div>
@@ -806,7 +806,7 @@ html.booking,html.booking body{overflow:hidden}
   <div class="wrap rv">
     <div class="eyebrow">Свободные даты</div>
     <h2>Ваш дом в лесу <em>уже ждёт</em></h2>
-    <a class="btn solid" data-book="" href="https://clubles.ru/booking/" target="_blank" rel="noopener">Проверить даты и забронировать<span class="dot"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2 8h12M9 3l5 5-5 5"/></svg></span></a>
+    <button type="button" class="btn solid" data-book="">Проверить даты и забронировать<span class="dot"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2 8h12M9 3l5 5-5 5"/></svg></span></button>
     <div class="contacts">
       <span>Телефон <b>+7 918 799-38-88</b></span>
       <span>Почта <b>lesclub26@yandex.ru</b></span>
@@ -883,7 +883,7 @@ slats.innerHTML=HOMES.map((h,i)=>`<article class="slat${i===0?' on':''}" tabinde
  <span class="num">${String(i+1).padStart(2,'0')}</span>
  <div class="tag"><span>${h.n}</span></div>
  <div class="info"><h3>${h.n}</h3><p>${h.d}</p><div class="meta">${h.m.map(x=>`<span>${x}</span>`).join('')}</div>
- <div class="row"><div class="price"><span data-pr="${i}">от ${fmt(h.p)} ₽</span><small>за сутки</small></div><a class="btn solid small" data-book="${h.b}" data-book-name="${h.n}" href="https://clubles.ru/${h.url}/" target="_blank" rel="noopener">Забронировать${arrow}</a></div></div></article>`).join('');
+ <div class="row"><div class="price"><span data-pr="${i}">от ${fmt(h.p)} ₽</span><small>за сутки</small></div><button type="button" class="btn solid small" data-book="${h.b}" data-book-name="${h.n}">Забронировать${arrow}</button></div></div></article>`).join('');
 const all=[...slats.children];
 const activate=el=>{all.forEach(s=>s.classList.toggle('on',s===el))};
 all.forEach(s=>{s.addEventListener('mouseenter',()=>matchMedia('(hover:hover)').matches&&activate(s));s.addEventListener('focus',()=>activate(s));s.addEventListener('click',()=>activate(s))});
@@ -1280,13 +1280,15 @@ const snapMap=room=>{const out={},t=new Date(+SNAP.t.slice(0,4),+SNAP.t.slice(5,
   function draw(out,ex,n){
       sum.innerHTML=`${span()} · ${n} ${nw(n)}<small>${S.g} ${gw(S.g)} · ${out.length?(ex?'свободно':'свободно домов: '+out.length):(ex?'на эти даты занято':'свободных домов нет')}</small>`;
       list.innerHTML=out.length?out.map((o,i)=>`<div class="bp-card${o.id==S.room?' pick':''}" style="animation-delay:${i*50}ms"><img src="img/${o.h.img}.webp" alt="${o.h.n}"><div><h5>${o.h.n}</h5><p>${o.h.m.slice(0,3).join(' · ')}</p>
-        <div class="bp-row"><div class="price">${fmt(o.price)} ₽<small>за ${n} ${nw(n)}${o.pre?` · предоплата ${o.pct}% — ${fmt(o.pre)} ₽`:''}</small></div>${preview?`<a class="btn solid small" href="${direct(o.id,true)}" target="_blank" rel="noopener">Оформить${arrow}</a>`:`<button class="btn solid small" data-go="${o.id}">Оформить${arrow}</button>`}</div></div></div>`).join('')
+        <div class="bp-row"><div class="price">${fmt(o.price)} ₽<small>за ${n} ${nw(n)}${o.pre?` · предоплата ${o.pct}% — ${fmt(o.pre)} ₽`:''}</small></div><button type="button" class="btn solid small" data-go="${o.id}" data-sum="${o.price}" data-pre="${o.pre}">Оформить${arrow}</button></div></div></div>`).join('')
         :`<div class="bp-hint"><b>На эти даты всё занято</b>Попробуйте соседние даты${S.g>2?' или меньше гостей':''}.</div>`;
       if(matchMedia('(max-width:820px)').matches)sum.scrollIntoView({behavior:'smooth',block:'start'})}
-  list.addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(b)frame(b.dataset.go,true)});
+  list.addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(!b)return;
+    if(preview){const h=HOUSE[b.dataset.go],n=nights();card(h.n,h.img,`${span()} · ${n} ${nw(n)} · ${S.g} ${gw(S.g)}`,`${fmt(+b.dataset.sum)} ₽`,`Предоплата ${fmt(+b.dataset.pre)} ₽. На сайте на этом шаге открывается форма гостя и оплата — в этом окне предпросмотра оплата отключена. Забронировать можно по телефону или в Telegram:`);backBtn.hidden=false;return}
+    frame(b.dataset.go,true)});
   // ——— шаг 2: модуль Bnovo ———
-  const CT='<span class="ct">+7 918 799-38-88</span><a class="ct" href="https://t.me/club_les_kmv" target="_blank" rel="noopener">Telegram @club_les_kmv</a>';
   const preview=!!window.claude||/claude|anthropic/i.test(location.hostname);
+  const CT='<span class="ct">+7 918 799-38-88</span>'+(preview?'<span class="ct">Telegram @club_les_kmv</span>':'<a class="ct" href="https://t.me/club_les_kmv" target="_blank" rel="noopener">Telegram @club_les_kmv</a>');
   const direct=(room,dated)=>`https://reservationsteps.ru/rooms/index/${UID}?lang=ru${dated&&S.in&&S.out?`&dfrom=${dm(S.in)}&dto=${dm(S.out)}&adults=${S.g}`:''}${room?`&onlyrooms=${room}`:''}`;
   function card(name,img,line,head,text){body.hidden=true;pick.hidden=false;pick.classList.add('solo');backBtn.hidden=true;step.textContent='Бронирование';title.textContent=name;
     sum.innerHTML=`${name}${line?`<small>${line}</small>`:''}`;list.innerHTML=`<div class="bp-hint">${img?`<img src="img/${img}.webp" alt="">`:''}<b>${head}</b>${text}${CT}</div>`}
@@ -1305,7 +1307,7 @@ const snapMap=room=>{const out={},t=new Date(+SNAP.t.slice(0,4),+SNAP.t.slice(5,
       const fr=nb.querySelector('iframe');clearTimeout(t);const done=()=>{wait.hidden=true;nb.style.visibility=''};if(fr){fr.addEventListener('load',done,{once:true});t=setTimeout(done,6000)}else done()
     }).catch(()=>{frameKey=null;const hh=HOUSE[room];card(hh?hh.n:'Бронирование',hh?hh.img:'',hasD?span()+' · '+S.g+' '+gw(S.g):'','Остался один шаг',`Данные гостя и оплата — на защищённой странице системы бронирования клуба.<a class="btn solid" style="margin-top:16px" href="${direct(room,hasD)}" target="_blank" rel="noopener">Перейти к оформлению${arrow}</a>`)})}
   function step1(){pick.classList.remove('solo');body.hidden=true;pick.hidden=false;backBtn.hidden=true;step.textContent='Шаг 1 из 2 · даты и дом';title.textContent=HOUSE[S.room]?(HOUSE[S.room].x?HOUSE[S.room].n:'Дом «'+HOUSE[S.room].n+'»'):'Бронирование'}
-  backBtn.addEventListener('click',step1);
+  backBtn.addEventListener('click',()=>{step1();if(S.out)rooms();else hint()});
   function show(room,name,href){back=document.activeElement;S.href=href;box.hidden=false;document.documentElement.classList.add('booking');requestAnimationFrame(()=>box.classList.add('on'));$('bookX').focus();
     if(room&&!HOUSE[room]){S.prices=null;frame(room,false,name);return} // неизвестная категория — сразу модуль Bnovo
     if(S.room!==room){S.room=room;S.in=S.out=null;S.m=0}
@@ -1315,7 +1317,7 @@ const snapMap=room=>{const out={},t=new Date(+SNAP.t.slice(0,4),+SNAP.t.slice(5,
       getJ(`min_prices?uid=${UID}&dfrom=${dm(iso(a))}&dto=${dm(iso(z))}&currency=RUB&room_type_id=${room}`).then(j=>{const mp=j.min_prices;cache[my]=mp&&!Array.isArray(mp)?mp:{};if(S.room===my&&!pick.hidden){S.prices=cache[my];cal();hint()}})
         .catch(()=>{if(!SNAP.d[my||HOMES[0].b]){if(S.room===my&&!box.hidden)fail();return}cache[my]=snapMap(my);if(S.room===my&&!pick.hidden){S.prices=cache[my];cal();hint()}})}}
   function close(){box.classList.remove('on');document.documentElement.classList.remove('booking');setTimeout(()=>{box.hidden=true},350);back&&back.focus&&back.focus()}
-  document.addEventListener('click',e=>{const a=e.target.closest('[data-book],[data-ask]');if(!a)return;e.preventDefault();e.stopPropagation();a.dataset.ask?ask(a):show(a.dataset.book,a.dataset.bookName,a.href)},true);
+  document.addEventListener('click',e=>{const a=e.target.closest('[data-book],[data-ask]');if(!a)return;e.preventDefault();e.stopPropagation();a.dataset.ask?ask(a):show(a.dataset.book,a.dataset.bookName)},true);
   $('bookX').addEventListener('click',close);box.addEventListener('click',e=>{if(e.target===box)close()});
   addEventListener('keydown',e=>{if(e.key==='Escape'&&!box.hidden)close()});
   let rt;addEventListener('resize',()=>{clearTimeout(rt);rt=setTimeout(()=>{if(!box.hidden&&!pick.hidden&&S.prices)cal()},200)});
