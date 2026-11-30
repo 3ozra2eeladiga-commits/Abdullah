@@ -640,7 +640,7 @@ html.muted .gt-strum,html.muted .gt-head{animation-play-state:paused}
 .panel.bigp .tr.tr2.big{margin-top:10px}
 .panel.bigp .tr.tr2.big .tr-i{aspect-ratio:16/7}
 @media(max-width:760px){
-  .panel.bigp .ch-still{width:min(48%,190px)}
+  .panel.bigp .ch-still{width:min(70%,270px)}
   .panel.bigp .ch-cap2 p,.panel.bigp .ch p{margin-top:4px;font-size:.82rem;line-height:1.35}
   .panel.bigp .tr.tr2.big .tr-i{aspect-ratio:16/6.4}
   .panel.bigp .tr.tr2.big .tr-t{padding:9px 40px 10px 12px}
