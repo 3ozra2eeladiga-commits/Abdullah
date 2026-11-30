@@ -582,7 +582,7 @@ html.muted .gt-strum,html.muted .gt-head{animation-play-state:paused}
 /* «Горные лыжи»: натюрморт на цвете панели (multiply убирает белый фон — краёв не видно) + пар над кружкой */
 .ch-still{position:relative;margin:0 auto;width:min(100%,420px)}
 @media(max-width:760px){.ch-still{width:min(86%,320px)}}
-.ch-still img{display:block;width:100%;height:auto;mix-blend-mode:multiply}
+.ch-still img{display:block;width:100%;height:auto}
 .ch-still .ch-x{right:-4px;top:0}
 .steam{position:absolute;left:61.2%;top:36%;width:5.5%;overflow:visible;pointer-events:none}
 .steam path{fill:none;stroke:rgba(150,138,120,.55);stroke-width:2.6;stroke-linecap:round;filter:blur(.8px);opacity:0;animation:stm 3.6s ease-in-out infinite}
@@ -591,3 +591,12 @@ html.muted .gt-strum,html.muted .gt-head{animation-play-state:paused}
 .ch-cap2 small{display:block;font:700 .6rem/1 "JetBrains Mono",monospace;letter-spacing:.16em;text-transform:uppercase;color:#9a856b;margin-top:4px}
 .ch-cap2 h3{margin:4px 0 0;font:900 1.3rem/1 Onest;letter-spacing:-.02em;color:#2b241c}
 @media(prefers-reduced-motion:reduce){.steam path{animation:none;opacity:.5}}
+/* панель «Горные лыжи» компактнее (список выше), фон панелей на телефоне чуть прозрачнее */
+.ch-still{width:min(100%,340px)}
+@media(max-width:760px){
+  .ch-still{width:min(62%,250px)}
+  .ch-still .ch-x{right:-22%}
+  .panel{background:rgba(246,240,230,.78)!important;-webkit-backdrop-filter:blur(10px) saturate(1.1);backdrop-filter:blur(10px) saturate(1.1)}
+  .panel .ch{background:linear-gradient(180deg,rgba(243,236,225,.9) calc(100% - 8px),rgba(243,236,225,0))}
+  .ch-cap2 h3{font-size:1.15rem}
+}
