@@ -69,7 +69,7 @@ document.querySelectorAll('.gdb,.gm').forEach(b=>b.addEventListener('click',()=>
   guideHero(p,i);
   p.classList.add('on')}));
 document.addEventListener('click',e=>{const r=e.target.closest('.tr');if(!r)return;const t=T.find(x=>x.id==r.dataset.id);
-  $('mdIn').innerHTML=`${galHTML(t)}<div class="md-b"><small class="lbl" style="margin:0">${TYPES[t.type]} · ${t.reg}</small><h3>${t.name}</h3>
+  $('mdIn').innerHTML=`${galHTML(t)}<div class="md-b">${{18:'acc_18',19:'acc_19'}[t.id]?`<img class="md-acc a${t.id}" src="gear/${{18:'acc_18',19:'acc_19'}[t.id]}.webp" alt="" aria-hidden="true">`:''}<small class="lbl" style="margin:0">${TYPES[t.type]} · ${t.reg}</small><h3>${t.name}</h3>
   <div class="md-f"><div><small>Длительность</small>${t.d} дн. / ${t.n} ноч.</div><div><small>Сезон</small>${period(t)}</div><div><small>Возраст</small>от ${t.age} лет</div><div><small>Нагрузка</small>${DIFF[t.diff]||'—'}</div></div>
   <div class="md-a"><button class="btn solid" type="button" id="mdBook">Хочу этот тур</button>${(window.PROG&&PROG[t.id]&&PROG[t.id].length)?'<button class="btn" type="button" id="mdProg">Программа по дням</button>':''}</div>${progHTML(t)}</div>`;
   $('md').hidden=false;if(!(history.state&&history.state.md))history.pushState({md:1},'');$('mdIn').scrollTop=0;startGal();const pb=$('mdProg');if(pb)pb.onclick=()=>{const bx=$('mdProgBox'),open=bx.hidden;bx.hidden=!open;pb.textContent=open?'Скрыть программу':'Программа по дням';if(open)setTimeout(()=>bx.scrollIntoView({behavior:'smooth',block:'start'}),60)};$('mdBook').onclick=()=>{mdHide();if(history.state&&history.state.md)history.replaceState(null,'');window.openBooking&&openBooking(t.id)}});
