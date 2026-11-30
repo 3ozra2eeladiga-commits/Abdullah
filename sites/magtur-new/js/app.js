@@ -16,7 +16,7 @@ document.querySelectorAll('.seg .gi').forEach(b=>b.addEventListener('click',()=>
   const p=b.closest('.seg').querySelector('.panel'),L=pick(openC),nm=b.querySelector('img').alt;side(p,b);
   const k=openC,CX=CATX[k]||CATX['all:'];
   const FI=['t:hike','r:kbr','t:horse','t:ski','t:bus','t:rest','all:'].indexOf(k),fv=(FI<0?0:FI)%3+1,fm=FI%2?' m':'';
-  p.innerHTML=`<div class="ch">${k==='t:ski'?`<div class="ch-still"><video autoplay muted loop playsinline preload="auto" poster="gear/ski_loop.webp" aria-label="Белка на скамейке с лыжами и кофе"><source src="gear/ski_loop.mp4" type="video/mp4"><source src="gear/ski_loop.webm" type="video/webm"></video><button type="button" class="glx ch-x" aria-label="Свернуть">✕</button></div><div class="ch-cap2"><small>${L.length} ${plural(L.length,'тур','тура','туров')}</small><h3>${nm}</h3></div>`:`<div class="ch-ban"><img src="img/cat/${CX[0]}.webp" alt=""><div class="ch-cap"><small>${L.length} ${plural(L.length,'тур','тура','туров')}</small><h3>${nm}</h3></div><button type="button" class="glx ch-x" aria-label="Свернуть">✕</button></div>`}<p class="ch-p">${CX[1]}</p></div>${L.map((t,ti)=>`<button type="button" class="tr tr2${L.length<=3?' big':''}" data-id="${t.id}"${L.length<=3&&L.length>1?` data-n="${ti+1} из ${L.length}"`:''} style="--k:${Math.min(ti,8)}"><img class="tr-i" src="${L.length<=3?t.img:`img/th/t${t.id}.webp`}" alt="" loading="lazy"><span class="tr-t"><b>${short(t.name)}</b><small>${t.reg} · ${t.d} ${plural(t.d,'день','дня','дней')} · ${period(t)}</small></span><i>→</i></button>`).join('')}<div class="tr-end" style="--k:${Math.min(L.length,8)}"><div class="tr-end-h"><img src="img/g_umar_new.jpg" alt=""><div><b>Не нашли подходящий?</b><small>Умар Айдинов, основатель, подберёт тур под ваши даты, компанию и силы</small></div></div><button type="button" class="btn solid" data-act="book">Подобрать тур</button>${k!=='all:'?`<button type="button" class="tr-end-a" data-act="all">Смотреть все ${T.length} ${plural(T.length,'тур','тура','туров')} →</button>`:''}</div>`;
+  p.innerHTML=`<div class="ch">${k==='t:ski'?`<div class="ch-still"><video autoplay muted loop playsinline preload="auto" poster="gear/ski_loop.webp" aria-label="Белка на скамейке с лыжами и кофе"><source src="gear/ski_loop.mp4" type="video/mp4"><source src="gear/ski_loop.webm" type="video/webm"></video><button type="button" class="glx ch-x" aria-label="Свернуть">✕</button></div><div class="ch-cap2"><small>${L.length} ${plural(L.length,'тур','тура','туров')}</small><h3>${nm}</h3></div>`:`<div class="ch-ban"><img src="img/cat/${CX[0]}.webp" alt=""><div class="ch-cap"><small>${L.length} ${plural(L.length,'тур','тура','туров')}</small><h3>${nm}</h3></div><button type="button" class="glx ch-x" aria-label="Свернуть">✕</button></div>`}<p class="ch-p">${CX[1]}</p></div>${L.map((t,ti)=>`<button type="button" class="tr tr2${L.length<=3?' big':''}" data-id="${t.id}"${L.length<=3&&L.length>1?` data-n="${ti+1} из ${L.length}"`:''} style="--k:${Math.min(ti,8)}"><img class="tr-i" src="${L.length<=3?t.img:`img/th/t${t.id}.webp`}" alt="" loading="lazy"><span class="tr-t"><b>${short(t.name)}</b><small>${t.reg} · ${t.d} ${plural(t.d,'день','дня','дней')} · ${period(t)}</small></span><i>→</i></button>`).join('')}<div class="tr-end" style="--k:${Math.min(L.length,8)}"><div class="tr-end-h"><img src="icon.png" alt=""><div><b>Не нашли подходящий?</b><small>МАГТУР соберёт тур под вас — под ваши даты, место, компанию и силы</small></div></div><button type="button" class="btn solid" data-act="book" data-k="${k}">Подобрать тур</button>${k!=='all:'?`<button type="button" class="tr-end-a" data-act="all">Смотреть все ${T.length} ${plural(T.length,'тур','тура','туров')} →</button>`:''}</div>`;
   p.classList.toggle('bigp',L.length<=3);p.classList.add('on')}));
 document.addEventListener('click',e=>{if(e.target.closest('.glx')){closeAll();return}if(!openC)return;if(e.target.closest('.panel,.gi,.gdb,.gm,.md'))return;closeAll()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeAll()});
@@ -297,5 +297,35 @@ $('form').onsubmit=e=>{e.preventDefault();try{localStorage.setItem('mt_me',JSON.
 
 /* кнопки в конце списка туров: подобрать тур / все туры */
 document.addEventListener('click',e=>{const b=e.target.closest('.tr-end [data-act]');if(!b)return;
-  if(b.dataset.act==='book'){closeAll();window.openBooking&&openBooking()}
+  if(b.dataset.act==='book'){const k=b.dataset.k;closeAll();window.openPick&&openPick(k)}
   else{closeAll();const g=document.querySelector('.gi[data-c="all:"]');if(g){g.scrollIntoView({block:'center',behavior:'smooth'});setTimeout(()=>g.click(),450)}}});
+
+/* Подбор тура («Не нашли подходящий?»): короткая анкета — что, куда, откуда, когда, сколько человек.
+   Что и места подставляются из раздела, где нажали. Всё уходит одним понятным сообщением в Telegram МАГТУР. */
+(function(){const sh=$('pks'),f=$('pform');if(!sh||!f)return;
+ const WHAT=[['t:hike','Пешком'],['t:ski','Горные лыжи'],['t:horse','Верхом'],['t:bus','Экскурсии'],['t:rest','Отдых'],['r:kbr','Эльбрус']];
+ const WHERE={'t:ski':['Домбай','Архыз','Эльбрус'],'t:hike':['Эльбрус','Домбай','Архыз','Дагестан','Дигория','Кавминводы'],
+  't:horse':['Архыз','Домбай','Приэльбрусье'],'t:bus':['Дагестан','Карачаево-Черкесия','Осетия и Чечня','Кавминводы'],
+  't:rest':['Кавминводы','Горный аул','Приэльбрусье'],'r:kbr':['Приэльбрусье','Чегем'],'all:':['Домбай','Архыз','Эльбрус','Дагестан','Осетия','Кавминводы']};
+ const PPL=['1','2','3–4','5+'];
+ const chips=(box,list,multi)=>{box.innerHTML=list.map(v=>`<button type="button" class="pc" data-v="${v}">${v}</button>`).join('');box.dataset.multi=multi?1:''};
+ const val=box=>[...box.querySelectorAll('.pc.on')].map(b=>b.dataset.v);
+ f.addEventListener('click',e=>{const b=e.target.closest('.pc');if(!b)return;const box=b.parentNode;
+  if(!box.dataset.multi)box.querySelectorAll('.pc.on').forEach(x=>x!==b&&x.classList.remove('on'));b.classList.toggle('on');
+  if(box.id==='pWhat'){const v=WHAT.find(w=>w[1]===b.dataset.v);places(b.classList.contains('on')&&v?v[0]:'all:')}});
+ function places(k){const keep=val($('pWhere'));chips($('pWhere'),[...(WHERE[k]||WHERE['all:']),'Посоветуйте'],true);
+  $('pWhere').querySelectorAll('.pc').forEach(b=>keep.includes(b.dataset.v)&&b.classList.add('on'))}
+ window.openPick=k=>{k=k||'all:';chips($('pWhat'),WHAT.map(w=>w[1]),false);chips($('pPpl'),PPL,false);
+  const w=WHAT.find(x=>x[0]===k);if(w)$('pWhat').querySelector(`[data-v="${w[1]}"]`).classList.add('on');places(k);
+  try{const s=JSON.parse(localStorage.getItem('mt_me')||'{}');if(s.n&&!$('pName').value)$('pName').value=s.n;if(s.p&&!$('pPhone').value)$('pPhone').value=s.p}catch(e){}
+  sh.hidden=false;sh.querySelector('.bks-box').scrollTop=0};
+ const close=()=>{sh.hidden=true};$('pksX').onclick=close;sh.addEventListener('click',e=>{if(e.target===sh)close()});
+ f.onsubmit=e=>{e.preventDefault();const n=$('pName').value.trim(),ph=$('pPhone').value.trim();
+  try{localStorage.setItem('mt_me',JSON.stringify({n,p:ph}))}catch(er){}
+  const what=val($('pWhat'))[0],where=val($('pWhere')).concat($('pWhere2').value.trim()?[$('pWhere2').value.trim()]:[]),from=$('pFrom').value.trim(),when=$('pWhen').value.trim(),ppl=val($('pPpl'))[0];
+  const L=['Здравствуйте! Подберите мне, пожалуйста, тур.',
+   'Что хочу: '+(what||'пока не решил(а)'),'Куда: '+(where.length?where.join(', '):'посоветуйте'),
+   'Откуда еду: '+(from||'—'),'Когда: '+(when||'даты гибкие'),'Сколько человек: '+(ppl||'—'),
+   'Имя: '+n,'Контакт: '+ph];
+  window.open('https://t.me/MAGTOURsales?text='+encodeURIComponent(L.join('\n')),'_blank');setTimeout(close,300)};
+})();

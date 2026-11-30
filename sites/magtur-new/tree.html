@@ -8,7 +8,7 @@
 <link rel="artifact-thumbnail" href="thumb.jpg">
 <link rel="icon" href="favicon.png" type="image/png"><link rel="apple-touch-icon" href="icon.png">
 <link rel="stylesheet" href="fonts/fonts.css?v=202611302138">
-<link rel="stylesheet" href="css/app.css?v=11302250">
+<link rel="stylesheet" href="css/app.css?v=12010120">
 </head>
 <body>
 <div class="plate" aria-hidden="true"></div>
@@ -188,9 +188,17 @@
  <p>Начинали с одного маршрута и небольшой команды. Каждый год — новое кольцо: новые маршруты, гиды и люди, которые возвращаются к нам снова.</p>
  <div class="stats"><div><b class="yrs">13</b><small>лет</small></div><div><b>20 000+</b><small>туристов</small></div><div><b>19</b><small>маршрутов</small></div></div></div></div></div>
 <div class="bks" id="bks" hidden><div class="bks-box" role="dialog" aria-modal="true"><img class="bks-ivy" src="gear/ivy1.webp" alt="" aria-hidden="true"><button class="bks-x" type="button" id="bksX" aria-label="Закрыть">×</button><p class="lbl">Заявка</p><h2>Осталось выбрать даты</h2><p class="bks-s">Оставьте имя и телефон — мы напишем в Telegram и всё подберём.</p><div class="bks-tour" id="bksTour" hidden></div><div id="bksIn"></div></div></div>
+<div class="bks pks" id="pks" hidden><div class="bks-box" role="dialog" aria-modal="true" aria-label="Подбор тура"><img class="bks-ivy" src="gear/ivy1.webp" alt="" aria-hidden="true"><button class="bks-x" type="button" id="pksX" aria-label="Закрыть">×</button><p class="lbl">Подбор тура</p><h2>МАГТУР соберёт тур для вас</h2><p class="bks-s">Отметьте, что хочется, — остальное подберём и напишем вам в Telegram.</p>
+<form id="pform" class="pform"><p class="pl">Что хотите</p><div class="pcs" id="pWhat"></div>
+<p class="pl">Куда <small>можно несколько</small></p><div class="pcs" id="pWhere"></div><input id="pWhere2" placeholder="Или напишите своё место" enterkeyhint="next">
+<p class="pl">Откуда едете</p><input id="pFrom" placeholder="Город, например Москва" autocomplete="address-level2" enterkeyhint="next">
+<p class="pl">Когда</p><input id="pWhen" placeholder="Даты или месяц, например 3–10 января" enterkeyhint="next">
+<p class="pl">Сколько человек</p><div class="pcs" id="pPpl"></div>
+<p class="pl">Как с вами связаться</p><input id="pName" required placeholder="Имя" autocomplete="name" autocapitalize="words" enterkeyhint="next"><input id="pPhone" type="tel" inputmode="tel" required placeholder="Телефон" autocomplete="tel" enterkeyhint="send">
+<button class="btn2" type="submit">Отправить заявку</button></form></div></div>
 <div class="md" id="md" hidden><div class="md-box" role="dialog" aria-modal="true"><button class="md-x" type="button" id="mdX" aria-label="Закрыть">×</button><div id="mdIn"></div></div></div>
 <script src="js/data.js?v=11302236"></script>
 <script src="js/programs.js?v=202611302138"></script>
-<script src="js/app.js?v=11302250"></script>
+<script src="js/app.js?v=12010120"></script>
 </body>
 </html>
