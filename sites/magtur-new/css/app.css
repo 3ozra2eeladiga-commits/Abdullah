@@ -562,3 +562,8 @@ html.muted .gt-strum,html.muted .gt-head{animation-play-state:paused}
 @media (max-height:500px) and (orientation:landscape){.panel{max-height:calc(var(--vh,1vh)*78)}}
 /* шапка раздела в панели туров стоит на месте, листается только список туров */
 .panel .ch{position:sticky;top:-16px;z-index:3;margin:-16px -16px 6px;padding:16px 16px 10px;background:linear-gradient(180deg,#f3ece1 calc(100% - 8px),rgba(243,236,225,0));box-shadow:0 1px 0 rgba(43,36,28,.06)}
+
+/* панели: листаются только вверх-вниз, без качания вбок; прокрутка не перескакивает на страницу */
+.panel{overflow-x:hidden!important;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;-webkit-overflow-scrolling:touch}
+.panel .pfir{right:-22px;top:-12px}
+.panel .glh,.panel .gcard,.panel .gnum,.panel .gtxt{position:relative;z-index:1}
