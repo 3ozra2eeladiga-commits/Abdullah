@@ -460,7 +460,8 @@ main{position:relative;z-index:1;transition:opacity 1.4s var(--ease),filter 1.4s
 .bp-hint{margin:auto;text-align:center;color:var(--soft);font-size:15px;padding:24px;max-width:36ch}
 .bp-hint img{width:min(280px,74%);aspect-ratio:4/3;object-fit:cover;border-radius:18px;margin:0 auto 16px}
 .bp-hint b{display:block;font:400 20px/1.2 var(--f-display);color:var(--ink);margin-bottom:6px}
-.bp-hint .ct{display:block;margin-top:12px;color:var(--ink);font-weight:500;user-select:all}
+.bp-hint .ct{display:block;margin-top:12px;color:var(--ink);font-weight:600;font-size:17px;user-select:all}
+.bp-hint a.ct{color:var(--pine);text-decoration:underline;text-underline-offset:4px;user-select:auto}
 .book-pick.solo{grid-template-columns:1fr}.book-pick.solo .bp-l{display:none}
 .bp-load{margin:auto;width:30px;height:30px;border-radius:50%;border:3px solid rgba(35,92,64,.18);border-top-color:var(--pine);animation:spin .9s linear infinite}
 @keyframes pop{from{opacity:0;transform:translateY(10px)}}
@@ -660,7 +661,7 @@ html.booking,html.booking body{overflow:hidden}
           <div class="cmp-chips"><span>халаты</span><span>полотенца</span><span>тапочки</span><span>косметика</span><span>чай из горных трав</span><span>мёд и орехи</span><span>прохладная вода</span></div></div>
         <div class="bz-buy">
           <div class="price">23 000 ₽<small>за 3 часа · до 6 человек · ежедневно 10:00–00:00</small></div>
-          <a class="btn solid" href="https://clubles.ru/banya/" target="_blank" rel="noopener">Забронировать баню<span class="dot"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2 8h12M9 3l5 5-5 5"/></svg></span></a>
+          <a class="btn solid" data-ask="Фиджитал-баня" data-img="ban-steam" data-line="23 000 ₽ за 3 часа · до 6 человек · ежедневно 10:00–00:00" href="https://clubles.ru/banya/" target="_blank" rel="noopener">Забронировать баню<span class="dot"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2 8h12M9 3l5 5-5 5"/></svg></span></a>
         </div>
       </div>
     </div>
@@ -1177,7 +1178,7 @@ XM.wreath();XM.hero();
       .replace(/<text[^>]*>[^<]*<\/text>/g,'')+'';
     const tx=(SC[i]().match(/<text[^>]*>[^<]*<\/text>/g)||[]).join('');root.firstChild.insertAdjacentHTML('beforeend',tx);
     tabs.forEach((b,k)=>{b.setAttribute('aria-pressed',k===i);b.classList.remove('auto')});
-    {const sb=document.getElementById('sfBook');if(i===4){sb.dataset.book='567066';sb.dataset.bookName='Купол с бильярдом'}else{delete sb.dataset.book;delete sb.dataset.bookName}}
+    {const sb=document.getElementById('sfBook');if(i===4){sb.dataset.book='567066';sb.dataset.bookName='Купол с бильярдом';delete sb.dataset.ask}else{delete sb.dataset.book;delete sb.dataset.bookName;sb.dataset.ask=d[1];sb.dataset.img='sf-'+d[0];sb.dataset.line=d[5][0]+' · до '+d[3][0]+' гостей · '+d[4][0]+' м'}}
     if(first)fill(d);else{const nx=img===A?B:A;let done=false;const sw=()=>{if(done)return;done=true;nx.classList.add('on');img.classList.remove('on');img=nx};
       nx.onload=sw;nx.src='img/sf-'+d[0]+'.webp';nx.alt=d[1];if(nx.complete&&nx.naturalWidth)sw();
       txt.classList.add('swap');setTimeout(()=>{fill(d);txt.classList.remove('swap')},220)}
@@ -1256,7 +1257,7 @@ XM.wreath();XM.hero();
   const empty=()=>S.prices&&!Object.values(S.prices).some(x=>x&&x.p>0);
   function hint(){const h=HOUSE[S.room];pick.classList.toggle('solo',!!empty());
     if(empty()){sum.innerHTML=`${h?h.n:'Бронирование'}<small>Свободные даты пока не открыты</small>`;
-      list.innerHTML=`<div class="bp-hint">${h?`<img src="img/${h.img}.webp" alt="">`:''}<b>Даты уточняются</b>Онлайн-бронь на ближайшие месяцы пока закрыта. Напишите или позвоните — подберём даты и назовём цену.<span class="ct">+7 918 799-38-88</span><span class="ct">Telegram @club_les_kmv</span></div>`;return}
+      list.innerHTML=`<div class="bp-hint">${h?`<img src="img/${h.img}.webp" alt="">`:''}<b>Даты уточняются</b>Онлайн-бронь на ближайшие месяцы пока закрыта. Напишите или позвоните — подберём даты и назовём цену.${CT}</div>`;return}
     sum.innerHTML=S.in?`Заезд ${D(S.in).getDate()} ${MG[D(S.in).getMonth()]}<small>Теперь выберите дату выезда</small>`:`Выберите дату заезда<small>${h?(h.x?h.n:'Дом «'+h.n+'»')+' · цены и свободные дни — в календаре':'Свободные дома покажем сразу после выбора дат'}</small>`;
     list.innerHTML=`<div class="bp-hint">${h?`<img src="img/${h.img}.webp" alt=""><b>${h.n}</b>${h.d}`:'<b>Девять домов у реки</b>Выберите даты — покажем, какие свободны, и итоговую цену.'}</div>`}
   function rooms(){const my=++req,n=nights();sum.innerHTML=`${span()} · ${n} ${nw(n)}<small>${S.g} ${gw(S.g)} · ищем свободные дома…</small>`;list.innerHTML='<div class="bp-load"></div>';
@@ -1272,10 +1273,17 @@ XM.wreath();XM.hero();
         <div class="bp-row"><div class="price">${fmt(o.price)} ₽<small>за ${n} ${nw(n)}${o.pre?` · предоплата ${o.pct}% — ${fmt(o.pre)} ₽`:''}</small></div><button class="btn solid small" data-go="${o.id}">Оформить${arrow}</button></div></div></div>`).join('')
         :`<div class="bp-hint"><b>На эти даты всё занято</b>Попробуйте соседние даты${S.g>2?' или меньше гостей':''}.</div>`;
       if(matchMedia('(max-width:820px)').matches)sum.scrollIntoView({behavior:'smooth',block:'start'})
-    }).catch(()=>{if(my===req)frame(S.room,true)})}
+    }).catch(()=>{if(my===req)fail()})}
   list.addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(b)frame(b.dataset.go,true)});
   // ——— шаг 2: модуль Bnovo ———
-  function fail(){wait.classList.add('err');wait.hidden=false;wait.innerHTML=`<span>Модуль бронирования не загрузился. Откройте бронирование на сайте клуба:</span><a class="btn solid" href="${S.href||'https://clubles.ru/booking/'}" target="_blank" rel="noopener">Перейти к бронированию${arrow}</a>`}
+  const CT='<span class="ct">+7 918 799-38-88</span><a class="ct" href="https://t.me/club_les_kmv" target="_blank" rel="noopener">Telegram @club_les_kmv</a>';
+  const preview=!!window.claude||/claude|anthropic/i.test(location.hostname);
+  function card(name,img,line,head,text){body.hidden=true;pick.hidden=false;pick.classList.add('solo');backBtn.hidden=true;step.textContent='Бронирование';title.textContent=name;
+    sum.innerHTML=`${name}${line?`<small>${line}</small>`:''}`;list.innerHTML=`<div class="bp-hint">${img?`<img src="img/${img}.webp" alt="">`:''}<b>${head}</b>${text}${CT}</div>`}
+  function fail(){const h=HOUSE[S.room];card(h?h.n:'Бронирование',h?h.img:'',h&&!h.x?'от '+fmt(h.p)+' ₽ за сутки':'','Онлайн-бронь сейчас не открылась',
+    preview?'Это окно предпросмотра — в нём бронь отключена. На самом сайте календарь и оплата работают. А пока можно забронировать по телефону или в Telegram:':'Не получилось связаться с системой бронирования. Попробуйте ещё раз чуть позже или забронируйте по телефону и в Telegram:')}
+  function ask(a){back=document.activeElement;box.hidden=false;document.documentElement.classList.add('booking');requestAnimationFrame(()=>box.classList.add('on'));$('bookX').focus();
+    card(a.dataset.ask,a.dataset.img,a.dataset.line,'Забронируем за пару минут','Позвоните или напишите — подберём время и подтвердим бронь.')}
   function frame(room,dated,name){pick.hidden=true;body.hidden=false;const h=HOUSE[room],hasD=dated&&S.in&&S.out;
     backBtn.hidden=!(h||room==='')||!S.prices;step.textContent=S.prices&&(h||room==='')?'Шаг 2 из 2 · данные гостя и оплата':'Онлайн-бронирование';
     title.textContent=(h?h.n:name||'Загородный клуб «Лес»')+(hasD?' · '+span():'');
@@ -1286,7 +1294,7 @@ XM.wreath();XM.hero();
       if(!inst){inst=new window.BookingIframe(Object.assign({html_id:'bnovoBox',uid:UID,lang:'ru',width:'auto',height:'auto',IsMobile:'0',scroll_to_rooms:'0',scrolling_container_selector:'#bookBody'},cfg));inst.init()}else inst.reinit(cfg);
       const fr=nb.querySelector('iframe');clearTimeout(t);const done=()=>{wait.hidden=true;nb.style.visibility=''};if(fr){fr.addEventListener('load',done,{once:true});t=setTimeout(done,6000)}else done()
     }).catch(()=>{frameKey=null;fail()})}
-  function step1(){body.hidden=true;pick.hidden=false;backBtn.hidden=true;step.textContent='Шаг 1 из 2 · даты и дом';title.textContent=HOUSE[S.room]?(HOUSE[S.room].x?HOUSE[S.room].n:'Дом «'+HOUSE[S.room].n+'»'):'Бронирование'}
+  function step1(){pick.classList.remove('solo');body.hidden=true;pick.hidden=false;backBtn.hidden=true;step.textContent='Шаг 1 из 2 · даты и дом';title.textContent=HOUSE[S.room]?(HOUSE[S.room].x?HOUSE[S.room].n:'Дом «'+HOUSE[S.room].n+'»'):'Бронирование'}
   backBtn.addEventListener('click',step1);
   function show(room,name,href){back=document.activeElement;S.href=href;box.hidden=false;document.documentElement.classList.add('booking');requestAnimationFrame(()=>box.classList.add('on'));$('bookX').focus();
     if(room&&!HOUSE[room]){S.prices=null;frame(room,false,name);return} // неизвестная категория — сразу модуль Bnovo
@@ -1295,9 +1303,9 @@ XM.wreath();XM.hero();
     if(!cache[room]){const my=room;months.innerHTML='<div class="bp-load" style="grid-column:1/-1;margin:60px auto"></div>';
       const a=new Date(),z=new Date(Date.now()+DAYS*864e5);
       getJ(`min_prices?uid=${UID}&dfrom=${dm(iso(a))}&dto=${dm(iso(z))}&currency=RUB&room_type_id=${room}`).then(j=>{const mp=j.min_prices;cache[my]=mp&&!Array.isArray(mp)?mp:{};if(S.room===my&&!pick.hidden){S.prices=cache[my];cal();hint()}})
-        .catch(()=>{if(S.room===my&&!box.hidden)frame(my,false)})}}
+        .catch(()=>{if(S.room===my&&!box.hidden)fail()})}}
   function close(){box.classList.remove('on');document.documentElement.classList.remove('booking');setTimeout(()=>{box.hidden=true},350);back&&back.focus&&back.focus()}
-  document.addEventListener('click',e=>{const a=e.target.closest('[data-book]');if(!a)return;e.preventDefault();e.stopPropagation();show(a.dataset.book,a.dataset.bookName,a.href)},true);
+  document.addEventListener('click',e=>{const a=e.target.closest('[data-book],[data-ask]');if(!a)return;e.preventDefault();e.stopPropagation();a.dataset.ask?ask(a):show(a.dataset.book,a.dataset.bookName,a.href)},true);
   $('bookX').addEventListener('click',close);box.addEventListener('click',e=>{if(e.target===box)close()});
   addEventListener('keydown',e=>{if(e.key==='Escape'&&!box.hidden)close()});
   let rt;addEventListener('resize',()=>{clearTimeout(rt);rt=setTimeout(()=>{if(!box.hidden&&!pick.hidden&&S.prices)cal()},200)});
