@@ -710,8 +710,8 @@ html.muted .gt-strum,html.muted .gt-head{animation-play-state:paused}
 .panel.on .tr.tr2 i{animation:trarrow 1s ease-in-out 2;animation-delay:calc(.6s + var(--k,0)*.32s)}
 @keyframes trarrow{0%,100%{translate:0 0}50%{translate:6px 0}}
 /* «Хочу этот тур» светится через время */
-#mdBook{position:relative;overflow:hidden;animation:bkglow 2.6s ease-in-out 2.2s infinite}
-#mdBook::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(105deg,transparent 30%,rgba(255,236,190,.55) 50%,transparent 70%);transform:translateX(-130%);animation:bkshine 2.6s ease-in-out 2.2s infinite}
+#mdBook,#bks:not([hidden]) #form button[type=submit]{position:relative;overflow:hidden;animation:bkglow 2.6s ease-in-out 2.2s infinite}
+#mdBook::after,#bks:not([hidden]) #form button[type=submit]::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(105deg,transparent 30%,rgba(255,236,190,.55) 50%,transparent 70%);transform:translateX(-130%);animation:bkshine 2.6s ease-in-out 2.2s infinite}
 @keyframes bkglow{0%,55%,100%{box-shadow:0 0 0 0 rgba(240,180,80,0)}20%{box-shadow:0 0 0 4px rgba(240,180,80,.45),0 0 24px 6px rgba(255,190,90,.5)}}
 @keyframes bkshine{0%{transform:translateX(-130%)}30%,100%{transform:translateX(130%)}}
-@media (prefers-reduced-motion:reduce){#mdBook,#mdBook::after,.panel.on .tr.tr2,.panel.on .tr.tr2::after,.panel.on .tr.tr2 i{animation:none!important}}
+@media (prefers-reduced-motion:reduce){#mdBook,#mdBook::after,#form button[type=submit],#form button[type=submit]::after,.panel.on .tr.tr2,.panel.on .tr.tr2::after,.panel.on .tr.tr2 i{animation:none!important}}
