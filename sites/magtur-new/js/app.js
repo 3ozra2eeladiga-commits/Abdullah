@@ -69,9 +69,9 @@ document.querySelectorAll('.gdb,.gm').forEach(b=>b.addEventListener('click',()=>
   guideHero(p,i);
   p.classList.add('on')}));
 document.addEventListener('click',e=>{const r=e.target.closest('.tr');if(!r)return;const t=T.find(x=>x.id==r.dataset.id);
-  const P=window.PROG&&PROG[t.id],AC={18:'acc_18',19:'acc_19'}[t.id];
+  const P=window.PROG&&PROG[t.id],AC=ACC[t.id];
   $('mdIn').innerHTML=`<div class="md-top">${galHTML(t)}<div class="md-hero"><small>${TYPES[t.type]} · ${t.reg}</small><h3>${t.name}</h3></div></div>
-  <div class="md-b">${AC?`<img class="md-acc a${t.id}" src="gear/${AC}.webp" alt="" aria-hidden="true">`:''}
+  <div class="md-b${AC?' md-snow':''}">${AC?AC.map(([n,s,y,w,r],i)=>`<img class="md-acc" src="gear/sk_${n}.webp" alt="" aria-hidden="true" style="${s}:${-Math.round(w*.4)}px;top:${y}%;width:${w}px;--ar:${r}deg;--d:${.3+i*.18}s">`).join(''):''}
   <div class="md-f2">${[[MI.cal,t.d+' '+plural(t.d,'день','дня','дней'),t.n+' '+plural(t.n,'ночь','ночи','ночей')],[MI.sea,period(t),'сезон'],[MI.age,'от '+t.age+' лет','возраст'],[MI.mt,DIFF[t.diff]||'для всех','нагрузка']].map(f=>`<div><i>${f[0]}</i><b>${f[1]}</b><small>${f[2]}</small></div>`).join('')}</div>
   ${progHTML(t)}</div>
   <div class="md-bar"><div><b>${t.d} ${plural(t.d,'день','дня','дней')}</b><small>${period(t)}</small></div><button class="btn solid" type="button" id="mdBook">Хочу этот тур</button></div>`;
@@ -98,6 +98,8 @@ const PR=[['home',/отъезд|возвращ|домой|выезд в моск
  ['tower',/экскурс|музей|город|крепост|башн|аул|храм|мечет|кр[её]пост|махачкал|владикавказ|дербент|грозн|ессентук|железновод|пятигорск|кисловодск|нальчик|черкесск|лермонтов/i],['food',/ужин|обед|кухн|хычин|застол|дегустац/i],
  ['rest',/отдых|свободн|сауна|спа|йога|релакс|отключ|диагност|тишин/i],['car',/трансфер|переезд|выезд|автобус|дорог|джип/i],['trail',/./]];
 const pIcon=(d,i,n)=>{const s=d[1]+' '+d[2],P=PR.slice(0,-1),Q=P.filter(([k])=>k!=='home'&&k!=='plane');let k=i===0?(/выезд/i.test(d[1])?'car':'plane'):i===n-1&&/отъезд|возвращ|домой|выезд/i.test(s)?'home':null;k=k||(P.find(([,re])=>re.test(d[1]))||Q.find(([,re])=>re.test(s))||PR[PR.length-1])[0];return `<i class="pd-i" aria-hidden="true"><svg viewBox="0 0 24 24">${PI[k]}</svg></i>`};
+/* лыжные вещи в карточке тура (снег, вид сверху): [файл, сторона, верх %, ширина, поворот] — у каждого тура свой набор */
+const ACC={18:[['glove','right',0,140,-18],['carab','right',44,110,12],['cone','right',76,105,-14],['therm','left',93,120,-24]],19:[['gog','right',0,160,14],['cone','right',44,105,-20],['carab','right',74,100,18],['helm','left',91,120,-12]]};
 const MI={cal:'<svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>',sea:'<svg viewBox="0 0 24 24"><path d="M12 2.5v19M4 7l16 10M20 7L4 17M9.5 3.8L12 6l2.5-2.2M9.5 20.2L12 18l2.5 2.2"/></svg>',age:'<svg viewBox="0 0 24 24"><circle cx="12" cy="7.5" r="3.5"/><path d="M5 20.5c.8-4 3.6-6 7-6s6.2 2 7 6"/></svg>',mt:'<svg viewBox="0 0 24 24"><path d="M2.5 20l6.5-11 4 6 2.5-3.5L21.5 20z"/><path d="M7.5 11.5l1.5 1 1.5-1"/></svg>'};
 function progHTML(t){const D=window.PROG&&PROG[t.id];if(!D||!D.length)return'';
  return `<section class="md-prog" id="mdProgBox"><h4>Программа <span>${t.d} ${plural(t.d,'день','дня','дней')}</span></h4><div class="tl">${D.map((d,i)=>`<details class="pd"><summary>${pIcon(d,i,D.length)}<em>${esc(d[0])}</em><b>${esc(d[1])}</b></summary><p>${esc(d[2]).replace(/\n/g,'<br>')}</p></details>`).join('')}</div></section>`}

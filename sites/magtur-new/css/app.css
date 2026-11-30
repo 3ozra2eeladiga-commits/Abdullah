@@ -684,10 +684,12 @@ html.muted .gt-strum,html.muted .gt-head{animation-play-state:paused}
 .md-bar b{display:block;font:800 1rem/1.1 Onest;color:#2b241c}
 .md-bar small{font:600 .62rem/1.2 "JetBrains Mono",monospace;letter-spacing:.12em;text-transform:uppercase;color:#9a856b}
 .md-bar .btn{margin:0;padding:14px 26px;border-radius:99px;flex:0 0 auto}
-/* горнолыжная вещь — за текстом, крупно и мягко */
-.md-acc{position:absolute;z-index:0;pointer-events:none;opacity:.2;filter:saturate(.7)}
-.md-acc.a18{right:-40px;top:70px;width:300px;transform:rotate(-12deg)}
-.md-acc.a19{right:-60px;top:110px;width:340px;transform:rotate(14deg)}
+/* лыжные вещи — разбросаны по краям карточки, как фото сверху на снегу; текст поверх */
+.md-b.md-snow{background:radial-gradient(circle at 12% 18%,rgba(255,255,255,.9) 0 1.5px,transparent 2px) 0 0/46px 52px,radial-gradient(circle at 70% 60%,rgba(255,255,255,.8) 0 1px,transparent 1.6px) 0 0/31px 37px,linear-gradient(#f4ede2,#f1ece6)}
+.md-box img.md-acc{aspect-ratio:auto;height:auto;object-fit:contain}
+.md-acc{position:absolute;z-index:0;pointer-events:none;transform:rotate(var(--ar));filter:drop-shadow(0 10px 12px rgba(40,25,10,.22));opacity:0;animation:accin .8s cubic-bezier(.2,.9,.3,1.15) var(--d,.3s) forwards}
+@keyframes accin{from{opacity:0;transform:translateY(-10px) rotate(calc(var(--ar) - 8deg)) scale(.92)}to{opacity:1;transform:rotate(var(--ar))}}
+.md-b.md-snow .md-f2>div,.md-b.md-snow .pd summary b,.md-b.md-snow .md-prog h4{text-shadow:0 0 8px #f4ede2,0 0 3px #f4ede2}
 @media(max-width:760px){
   .md-hero{padding:0 18px 30px}.md-hero h3{font-size:1.45rem}
   .md-top .mtrack img{aspect-ratio:4/3.4}
@@ -697,5 +699,5 @@ html.muted .gt-strum,html.muted .gt-head{animation-play-state:paused}
   .md-f2>div{padding:0 8px}
   .md-bar{padding:12px 16px calc(12px + env(safe-area-inset-bottom,0px))}
   .md-bar .btn{padding:13px 20px}
-  .md-acc.a18{width:220px;right:-50px;top:110px}.md-acc.a19{width:250px;right:-70px;top:150px}
+  .md-acc{scale:.72}
 }
