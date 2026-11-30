@@ -718,3 +718,14 @@ html.muted .gt-strum,html.muted .gt-head{animation-play-state:paused}
 /* на телефоне кнопка музыки прячется, пока открыто окно (не закрывает текст) */
 .snd{transition:opacity .3s,transform .3s}
 @media(max-width:760px){body:has(.panel.on) .snd,body:has(#md:not([hidden])) .snd,body:has(#bks:not([hidden])) .snd{opacity:0;transform:scale(.6);pointer-events:none}}
+/* конец списка туров: карточка «Не нашли подходящий?» — есть что листать дальше */
+.tr-end{margin-top:14px;padding:16px;border-radius:16px;background:#2b241c;color:#f3e3c4;display:grid;gap:12px;animation:trhop .7s cubic-bezier(.3,1.6,.5,1) both;animation-delay:calc(.35s + var(--k,0)*.32s)}
+.tr-end-h{display:grid;grid-template-columns:52px 1fr;gap:12px;align-items:center}
+.tr-end-h img{width:52px;height:52px;border-radius:50%;object-fit:cover;border:2px solid #c9a46b}
+.tr-end b{display:block;font:900 1.05rem/1.15 Onest;color:#fff}
+.tr-end small{display:block;margin-top:3px;font:400 .82rem/1.35 Onest;color:#d9c6a6}
+.tr-end .btn{margin:0;width:100%;background:#f3e3c4!important;color:#2b241c!important;border-radius:99px;padding:13px}
+.tr-end-a{border:0;background:none;color:#f1d9b0;font:700 .85rem/1 Onest;padding:6px;cursor:pointer;text-decoration:underline;text-underline-offset:4px}
+/* кнопка музыки сильно прозрачнее; в открытом окне на телефоне — почти прозрачная, текст под ней читается */
+.snd{background:rgba(246,240,230,.32)!important;box-shadow:0 4px 12px -6px rgba(60,40,20,.35)!important;opacity:.8}
+@media(max-width:760px){body:has(.panel.on) .snd,body:has(#md:not([hidden])) .snd,body:has(#bks:not([hidden])) .snd{opacity:.22;transform:none;pointer-events:auto}}
