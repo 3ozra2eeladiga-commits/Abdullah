@@ -158,7 +158,7 @@ document.querySelectorAll('.side').forEach(el=>{el.classList.add('rv');sideIO.ob
  const scrollP=()=>{const max=document.documentElement.scrollHeight-innerHeight;return max>0?scrollY/max:0};
  function level(){const p=scrollP();return {wind:.03+.36*(1-ss(.08,.5,p)),forest:.05+.38*ss(.22,.7,p),river:.006+.025*ss(.55,.97,p),music:.38}}
  let musicIn=false;function mix(){if(!ctx||!master)return;const v=level(),t=ctx.currentTime;['wind','forest','river'].forEach(k=>{if(G[k])G[k].gain.setTargetAtTime(v[k],t,.9)});if(G.music&&musicIn)G.music.gain.setTargetAtTime(v.music,t,.8)}
- function hawk(){if(!BUF.hawk||!master)return;const src=ctx.createBufferSource();src.buffer=BUF.hawk;const f=ctx.createBiquadFilter();f.type='lowpass';f.frequency.value=2000;const g=ctx.createGain();g.gain.value=.07*(1-.6*scrollP());
+ function hawk(){if(!BUF.hawk||!master)return;const src=ctx.createBufferSource();src.buffer=BUF.hawk;const f=ctx.createBiquadFilter();f.type='lowpass';f.frequency.value=4500;const g=ctx.createGain();g.gain.value=.15*(1-.5*scrollP());
   let n=g;if(ctx.createStereoPanner){const pn=ctx.createStereoPanner();pn.pan.value=(Math.random()*1.4-.7);g.connect(pn);n=pn}src.connect(f);f.connect(g);n.connect(master);src.start()}
  function birds(dir=1){if(!BUF.birds||!master)return;const s=ctx.createBufferSource();s.buffer=BUF.birds;const g=ctx.createGain();g.gain.value=.16*(1-.5*scrollP());let n=g;
   if(ctx.createStereoPanner){const pn=ctx.createStereoPanner();pn.pan.setValueAtTime(.6*dir,ctx.currentTime);pn.pan.linearRampToValueAtTime(-.6*dir,ctx.currentTime+3.4);g.connect(pn);n=pn}s.connect(g);n.connect(master);s.start()}
