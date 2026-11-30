@@ -631,3 +631,17 @@ html.muted .gt-strum,html.muted .gt-head{animation-play-state:paused}
 /* шапка панели плотная: прокрученные карточки не просвечивают сквозь неё */
 .panel .ch{background:#f3ece1!important;box-shadow:0 8px 10px -6px rgba(243,236,225,.9)!important}
 .panel .tr.tr2.big{background:#fffaf2!important}
+
+/* разделы с большими обложками: окно больше и чуть прозрачнее */
+.panel.bigp{width:min(36%,460px)!important;max-height:88%!important;background:rgba(246,240,230,.62)!important}
+@media(max-width:760px){.panel.bigp{width:auto!important;max-height:calc(var(--vh,1vh)*84)!important;background:rgba(246,240,230,.62)!important}}
+/* несколько больших туров: номер «1 из 2» на фото и край следующего тура виден снизу */
+.tr.tr2.big[data-n]::before{content:attr(data-n);position:absolute;z-index:2;left:10px;top:10px;padding:5px 10px;border-radius:99px;background:rgba(30,24,18,.62);color:#fff;font:700 .7rem/1 "JetBrains Mono",monospace;letter-spacing:.06em;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+.panel.bigp .tr.tr2.big{margin-top:10px}
+.panel.bigp .tr.tr2.big .tr-i{aspect-ratio:16/7}
+@media(max-width:760px){
+  .panel.bigp .ch-still{width:min(48%,190px)}
+  .panel.bigp .ch-cap2 p,.panel.bigp .ch p{margin-top:4px;font-size:.82rem;line-height:1.35}
+  .panel.bigp .tr.tr2.big .tr-i{aspect-ratio:16/6.4}
+  .panel.bigp .tr.tr2.big .tr-t{padding:9px 40px 10px 12px}
+}
