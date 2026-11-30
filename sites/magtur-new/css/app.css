@@ -615,3 +615,19 @@ html.muted .gt-strum,html.muted .gt-head{animation-play-state:paused}
 .gnum b.glow{color:#b8792a;text-shadow:0 0 18px rgba(232,170,70,.55);animation:gglow 2.6s ease-in-out infinite alternate}
 @keyframes gglow{to{text-shadow:0 0 6px rgba(232,170,70,.25)}}
 @media(prefers-reduced-motion:reduce){.gcard.hero .gph,.gcard.hero .gph img,.gcard.hero .gph::after,.gnum b.glow{animation:none}}
+/* при открытии панели туры по очереди один раз вспыхивают тёплым светом */
+.panel.on .tr.tr2{animation:trglow 1.1s ease-out both;animation-delay:calc(.35s + var(--k,0)*.32s)}
+@keyframes trglow{0%{box-shadow:0 0 0 0 rgba(232,170,70,0);background:rgba(255,255,255,.55)}35%{box-shadow:0 0 0 3px rgba(232,170,70,.55),0 0 26px 4px rgba(255,190,90,.45);background:#fff6e4}100%{box-shadow:0 0 0 0 rgba(232,170,70,0);background:rgba(255,255,255,.55)}}
+@media(prefers-reduced-motion:reduce){.panel.on .tr.tr2{animation:none}}
+
+/* в разделах с 1–3 турами — большие карточки-обложки: широкое фото тура, ниже название и сроки */
+.tr.tr2.big{display:block;padding:0;overflow:hidden;border-radius:16px;margin-top:12px;background:#fff}
+.tr.tr2.big .tr-i{width:100%;height:auto;aspect-ratio:16/8;border-radius:0;transition:transform .6s}
+.tr.tr2.big:hover .tr-i{transform:scale(1.04)}
+.tr.tr2.big .tr-t{padding:11px 44px 13px 14px;position:relative}
+.tr.tr2.big .tr-t b{font-size:1rem}
+.tr.tr2.big i{position:absolute;right:14px;bottom:16px}
+.tr.tr2.big{position:relative}
+/* шапка панели плотная: прокрученные карточки не просвечивают сквозь неё */
+.panel .ch{background:#f3ece1!important;box-shadow:0 8px 10px -6px rgba(243,236,225,.9)!important}
+.panel .tr.tr2.big{background:#fffaf2!important}
