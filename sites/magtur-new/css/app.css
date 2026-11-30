@@ -143,9 +143,9 @@ body{position:relative;width:100%}
 .mdots i.on{width:22px;border-radius:4px;background:#fff}
 .mcnt{position:absolute;left:14px;top:14px;background:rgba(0,0,0,.45);color:#fff;font:600 .7rem/1 "JetBrains Mono",monospace;letter-spacing:.1em;padding:7px 10px;border-radius:99px}
 @media (max-width:760px){
-  .md{padding:0!important;place-items:end stretch!important}
-  .md-box{max-height:94vh!important;border-radius:22px 22px 0 0!important}
-  .mtrack img{aspect-ratio:4/5}
+  .md{padding:14px!important;place-items:center!important}
+  .md-box{border-radius:22px!important;box-shadow:0 24px 60px -20px rgba(20,12,4,.6)}
+  .mtrack img{aspect-ratio:16/11}
   .mnav{display:none}
 }
 .gm{position:absolute;left:var(--x);top:var(--y,30%);z-index:1;transform:translateX(-50%);display:grid;justify-items:center;background:none;border:0;padding:0;cursor:pointer;font:inherit;color:inherit;pointer-events:auto;--rx:50%}
@@ -550,12 +550,12 @@ html.muted .gt-strum,html.muted .gt-head{animation-play-state:paused}
 .bks-tour button{width:30px;height:30px;border:0;border-radius:50%;background:rgba(43,36,28,.08);color:#2b241c;font-size:1.1rem;cursor:pointer}
 
 /* окна по видимой высоте экрана: верх с крестиком никогда не уходит за край (Яндекс, Chrome на телефоне) */
-.md-box{max-height:calc(var(--vh,1vh)*90)!important}
-#mdIn{max-height:calc(var(--vh,1vh)*90)}
+.md-box{max-height:calc(var(--vh,1vh)*86)!important}
+#mdIn{max-height:calc(var(--vh,1vh)*86)}
 .rg-box{max-height:calc(var(--vh,1vh)*94)}
 @media(max-width:760px){
-  .md-box{max-height:calc(var(--vh,1vh)*92 - env(safe-area-inset-top))!important}
-  #mdIn{max-height:calc(var(--vh,1vh)*92 - env(safe-area-inset-top))}
+  .md-box{max-height:calc(var(--vh,1vh)*80)!important}
+  #mdIn{max-height:calc(var(--vh,1vh)*80)}
   .rg-box{max-height:calc(var(--vh,1vh)*94)}
   .panel{max-height:calc(var(--vh,1vh)*62)}
 }
