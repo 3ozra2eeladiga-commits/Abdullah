@@ -574,3 +574,7 @@ html.muted .gt-strum,html.muted .gt-head{animation-play-state:paused}
 .panel .pfir.g{left:50%;right:auto;top:-6px;width:190px;transform:translateX(-50%) rotate(var(--fr,0deg))}
 .panel .pfir.g.m{transform:translateX(-50%) scaleX(-1) rotate(var(--fr,0deg))}
 @media(max-width:760px){.panel .pfir.g{width:150px;left:46%}}
+/* крестики закрытия: рисуем двумя линиями ровно по центру круга (символ ✕/× в шрифтах смещён) */
+.ch-x,.md-x,.bks-x,.rg-x{font-size:0!important;line-height:0!important;padding:0!important;display:block}
+.ch-x::before,.ch-x::after,.md-x::before,.md-x::after,.bks-x::before,.bks-x::after,.rg-x::before,.rg-x::after{content:"";position:absolute;left:50%;top:50%;width:42%;height:2px;border-radius:2px;background:currentColor;transform:translate(-50%,-50%) rotate(45deg)}
+.ch-x::after,.md-x::after,.bks-x::after,.rg-x::after{transform:translate(-50%,-50%) rotate(-45deg)}
