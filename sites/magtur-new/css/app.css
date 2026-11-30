@@ -567,3 +567,6 @@ html.muted .gt-strum,html.muted .gt-head{animation-play-state:paused}
 .panel{overflow-x:hidden!important;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;-webkit-overflow-scrolling:touch}
 .panel .pfir{right:-22px;top:-12px}
 .panel .glh,.panel .gcard,.panel .gnum,.panel .gtxt{position:relative;z-index:1}
+
+/* фото в карточке тура: касание листает дальше */
+.mtrack{cursor:pointer}

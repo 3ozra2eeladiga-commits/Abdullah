@@ -101,11 +101,15 @@ function galHTML(t){const L=[t.img,...(GAL[t.id]||[]).map(f=>'img/gal/'+f)];
  <button class="mnav p" type="button" aria-label="Назад">‹</button><button class="mnav n" type="button" aria-label="Вперёд">›</button>
  <div class="mdots">${L.map((u,i)=>`<i class="${i?'':'on'}"></i>`).join('')}</div><span class="mcnt">${L.length} фото</span></div>`}
 function startGal(){const tr=$('mtrack');if(!tr)return;const dots=[...document.querySelectorAll('.mdots i')],n=dots.length;let i=0,hold=0;
- const go=k=>{i=(k+n)%n;tr.scrollTo({left:i*tr.clientWidth,behavior:'smooth'})};
- tr.addEventListener('scroll',()=>{const k=Math.round(tr.scrollLeft/tr.clientWidth);if(k!==i)i=k;dots.forEach((d,j)=>d.classList.toggle('on',j===k))},{passive:true});
+ let gt=0;const go=k=>{i=(k+n)%n;gt=Date.now();tr.scrollTo({left:i*tr.clientWidth,behavior:'smooth'})};
+ tr.addEventListener('scroll',()=>{const k=Math.round(tr.scrollLeft/tr.clientWidth);if(k!==i&&Date.now()-gt>800)i=k;dots.forEach((d,j)=>d.classList.toggle('on',j===(Date.now()-gt>800?k:i)))},{passive:true});
  ['pointerdown','touchstart','wheel'].forEach(ev=>tr.addEventListener(ev,()=>{hold=Date.now()},{passive:true}));
  document.querySelector('.mnav.p').onclick=()=>{hold=Date.now();go(i-1)};document.querySelector('.mnav.n').onclick=()=>{hold=Date.now();go(i+1)};
  dots.forEach((d,j)=>d.onclick=()=>{hold=Date.now();go(j)});
+ /* короткое касание фото (не свайп): правая часть — следующее фото, левая четверть — предыдущее */
+ let px=0,py=0,pt=0;tr.addEventListener('pointerdown',e=>{px=e.clientX;py=e.clientY;pt=Date.now()},{passive:true});
+ tr.addEventListener('pointerup',e=>{if(Math.abs(e.clientX-px)>8||Math.abs(e.clientY-py)>8||Date.now()-pt>450)return;
+  const r=tr.getBoundingClientRect();hold=Date.now();go(e.clientX-r.left<r.width*.25?i-1:i+1)});
  clearInterval(GT);GT=setInterval(()=>{if($('md').hidden){clearInterval(GT);return}if(Date.now()-hold>6000)go(i+1)},3800)}
 
 /* 1. sequential glow of gear */
