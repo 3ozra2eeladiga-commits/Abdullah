@@ -230,7 +230,7 @@ function xmas(){if(!document.documentElement.classList.contains('xmas'))return;d
  function showTour(){const box=$('bksTour'),t=T.find(x=>x.id==$('fTour').value);if(!box)return;box.hidden=!t;
   if(t)box.innerHTML=`<img src="img/th/t${t.id}.webp" alt=""><span><small>Вы выбрали</small><b>${short(t.name)}</b><em>${t.d} ${plural(t.d,'день','дня','дней')} · ${period(t)}</em></span><button type="button" aria-label="Убрать тур">×</button>`;
   const x=box.querySelector('button');if(x)x.onclick=()=>{$('fTour').value='';showTour()}}
- function open(e){if(sheet.contains(form))return;e&&e.preventDefault();$('bksIn').appendChild(form);showTour();sheet.hidden=false;setTimeout(()=>$('fName').focus(),250)}
+ function open(e){if(sheet.contains(form))return;e&&e.preventDefault();$('bksIn').appendChild(form);showTour();sheet.hidden=false;setTimeout(()=>{if(!$('fName').value)$('fName').focus()},250)}
  window.openBooking=id=>{if(id!=null)$('fTour').value=id;if(sheet.contains(form)){showTour();return}open()};
  function close(){home.insertBefore(form,next);sheet.hidden=true}
  form.addEventListener('pointerdown',e=>{if(!sheet.contains(form))open(e)},true);form.addEventListener('focusin',e=>{if(!sheet.contains(form)){e.target.blur();open()}});
@@ -239,7 +239,9 @@ function xmas(){if(!document.documentElement.classList.contains('xmas'))return;d
  form.addEventListener('submit',()=>setTimeout(close,300))})();
 /* form */
 $('fTour').innerHTML='<option value="">Пока не знаю — помогите выбрать</option>'+T.map(t=>`<option value="${t.id}">${t.name}</option>`).join('');
-$('form').onsubmit=e=>{e.preventDefault();const t=T.find(x=>x.id==$('fTour').value);
+/* запоминаем имя и телефон на этом телефоне: в следующий раз поля уже заполнены (только у самого человека, никуда не отправляется) */
+(function(){try{const s=JSON.parse(localStorage.getItem('mt_me')||'{}');if(s.n&&!$('fName').value)$('fName').value=s.n;if(s.p&&!$('fPhone').value)$('fPhone').value=s.p}catch(e){}})();
+$('form').onsubmit=e=>{e.preventDefault();try{localStorage.setItem('mt_me',JSON.stringify({n:$('fName').value.trim(),p:$('fPhone').value.trim()}))}catch(er){}const t=T.find(x=>x.id==$('fTour').value);
   const text=`Здравствуйте! Хочу в тур${t?' «'+short(t.name)+'»':''}.\nИмя: ${$('fName').value}\nКонтакт: ${$('fPhone').value}`;
   window.open('https://t.me/MAGTOURsales?text='+encodeURIComponent(text),'_blank')};
 
