@@ -1,3 +1,5 @@
+/* --vh = 1% ВИДИМОЙ высоты экрана (без панелей браузера) — для окон на телефоне */
+(function(){const f=()=>document.documentElement.style.setProperty('--vh',(window.visualViewport?visualViewport.height:innerHeight)/100+'px');f();addEventListener('resize',f);window.visualViewport&&visualViewport.addEventListener('resize',f)})();
 /* МАГТУР — логика страницы. Каждый раздел начинается с комментария-заголовка.
    Порядок: счётчики → вещи и списки → гиды → свечение/тексты → кольца → заставка и звук → пара-подсказки → новогоднее → отзывы → заявка → форма. */
 const NOW=new Date().getFullYear();document.querySelectorAll('.yrs').forEach(e=>e.textContent=NOW-2013);
@@ -62,7 +64,7 @@ document.addEventListener('click',e=>{const r=e.target.closest('.tr');if(!r)retu
   $('mdIn').innerHTML=`${galHTML(t)}<div class="md-b"><small class="lbl" style="margin:0">${TYPES[t.type]} · ${t.reg}</small><h3>${t.name}</h3>
   <div class="md-f"><div><small>Длительность</small>${t.d} дн. / ${t.n} ноч.</div><div><small>Сезон</small>${period(t)}</div><div><small>Возраст</small>от ${t.age} лет</div><div><small>Нагрузка</small>${DIFF[t.diff]||'—'}</div></div>
   <div class="md-a"><button class="btn solid" type="button" id="mdBook">Хочу этот тур</button>${(window.PROG&&PROG[t.id]&&PROG[t.id].length)?'<button class="btn" type="button" id="mdProg">Программа по дням</button>':''}</div>${progHTML(t)}</div>`;
-  $('md').hidden=false;$('mdIn').scrollTop=0;startGal();const pb=$('mdProg');if(pb)pb.onclick=()=>{const bx=$('mdProgBox'),open=bx.hidden;bx.hidden=!open;pb.textContent=open?'Скрыть программу':'Программа по дням';if(open)setTimeout(()=>bx.scrollIntoView({behavior:'smooth',block:'start'}),60)};$('mdBook').onclick=()=>{mdClose();window.openBooking&&openBooking(t.id)}});
+  $('md').hidden=false;if(!(history.state&&history.state.md))history.pushState({md:1},'');$('mdIn').scrollTop=0;startGal();const pb=$('mdProg');if(pb)pb.onclick=()=>{const bx=$('mdProgBox'),open=bx.hidden;bx.hidden=!open;pb.textContent=open?'Скрыть программу':'Программа по дням';if(open)setTimeout(()=>bx.scrollIntoView({behavior:'smooth',block:'start'}),60)};$('mdBook').onclick=()=>{mdHide();if(history.state&&history.state.md)history.replaceState(null,'');window.openBooking&&openBooking(t.id)}});
 /* программа тура по дням — прямо в карточке, без перехода на другой сайт */
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 /* значок дня: по словам в заголовке и тексте дня (самолёт, дорога, водопад, озеро, лошадь, горы, канатка, лыжи, экскурсия, еда, отдых, тропа) */
@@ -87,7 +89,12 @@ const PR=[['home',/отъезд|возвращ|домой|выезд в моск
 const pIcon=(d,i,n)=>{const s=d[1]+' '+d[2],P=PR.slice(0,-1),Q=P.filter(([k])=>k!=='home'&&k!=='plane');let k=i===0?(/выезд/i.test(d[1])?'car':'plane'):i===n-1&&/отъезд|возвращ|домой|выезд/i.test(s)?'home':null;k=k||(P.find(([,re])=>re.test(d[1]))||Q.find(([,re])=>re.test(s))||PR[PR.length-1])[0];return `<i class="pd-i" aria-hidden="true"><svg viewBox="0 0 24 24">${PI[k]}</svg></i>`};
 function progHTML(t){const D=window.PROG&&PROG[t.id];if(!D||!D.length)return'';
  return `<div class="md-prog" id="mdProgBox" hidden><p class="md-ph">Программа по дням</p>${D.map((d,i)=>`<details class="pd"${i===0?' open':''}><summary>${pIcon(d,i,D.length)}<b>${esc(d[0])}</b><span>${esc(d[1])}</span></summary><p>${esc(d[2]).replace(/\n/g,'<br>')}</p></details>`).join('')}</div>`}
-const mdClose=()=>{$('md').hidden=true;clearInterval(GT)};$('mdX').onclick=mdClose;$('md').onclick=e=>{if(e.target===$('md'))mdClose()};
+/* закрыть карточку: крестик, тап мимо, Esc и кнопка «Назад» браузера/свайп назад */
+const mdHide=()=>{$('md').hidden=true;clearInterval(GT)};
+const mdClose=()=>{if(history.state&&history.state.md)history.back();else mdHide()};
+addEventListener('popstate',()=>{if(!$('md').hidden)mdHide()});
+$('mdX').onclick=mdClose;$('md').onclick=e=>{if(e.target===$('md'))mdClose()};
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('md').hidden)mdClose()});
 let GT;
 function galHTML(t){const L=[t.img,...(GAL[t.id]||[]).map(f=>'img/gal/'+f)];
  return `<div class="mg"><div class="mtrack" id="mtrack">${L.map((u,i)=>`<img src="${u}" alt="" ${i>1?'loading="lazy"':''}>`).join('')}</div>

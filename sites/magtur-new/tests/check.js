@@ -77,6 +77,11 @@ async function open(b,opt){
     if(pn){await tap(p,'.panel.on .tr');await p.waitForTimeout(500);
       const md=await p.evaluate(()=>!document.getElementById('md').hidden&&document.querySelectorAll('#mdIn img').length);
       ok(md>0,'карточка тура открылась, фото: '+md);
+      const xr=await p.evaluate(()=>{const r=document.getElementById('mdX').getBoundingClientRect();return r.top>=0&&r.bottom<=innerHeight});
+      ok(xr,'крестик карточки сразу виден на экране');
+      await p.goBack();await p.waitForTimeout(400);
+      ok(await p.evaluate(()=>document.getElementById('md').hidden&&location.pathname.endsWith('tree.html')),'кнопка «Назад» закрывает карточку и остаётся на сайте');
+      await tap(p,'.panel.on .tr');await p.waitForTimeout(500);
       const pr=await p.evaluate(()=>{const b=document.getElementById('mdProg');if(!b)return 'нет кнопки';b.click();const s=document.getElementById('mdIn');s.scrollTop=s.scrollHeight;
         const x=document.getElementById('mdX').getBoundingClientRect();return {days:document.querySelectorAll('#mdProgBox .pd').length,open:!document.getElementById('mdProgBox').hidden,xv:x.top>=0&&x.bottom<=innerHeight&&x.right<=innerWidth}});
       ok(pr.days>0&&pr.open,'программа по дням открывается в карточке ('+(pr.days||0)+' дней)');

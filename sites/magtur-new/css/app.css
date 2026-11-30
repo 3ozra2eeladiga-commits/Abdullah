@@ -548,3 +548,15 @@ html.muted .gt-strum,html.muted .gt-head{animation-play-state:paused}
 .bks-tour b{display:block;font:800 .95rem/1.2 Onest;color:#2b241c}
 .bks-tour em{display:block;font-style:normal;font-size:.76rem;color:#7a6550;margin-top:2px}
 .bks-tour button{width:30px;height:30px;border:0;border-radius:50%;background:rgba(43,36,28,.08);color:#2b241c;font-size:1.1rem;cursor:pointer}
+
+/* окна по видимой высоте экрана: верх с крестиком никогда не уходит за край (Яндекс, Chrome на телефоне) */
+.md-box{max-height:calc(var(--vh,1vh)*90)!important}
+#mdIn{max-height:calc(var(--vh,1vh)*90)}
+.rg-box{max-height:calc(var(--vh,1vh)*94)}
+@media(max-width:760px){
+  .md-box{max-height:calc(var(--vh,1vh)*92 - env(safe-area-inset-top))!important}
+  #mdIn{max-height:calc(var(--vh,1vh)*92 - env(safe-area-inset-top))}
+  .rg-box{max-height:calc(var(--vh,1vh)*94)}
+  .panel{max-height:calc(var(--vh,1vh)*62)}
+}
+@media (max-height:500px) and (orientation:landscape){.panel{max-height:calc(var(--vh,1vh)*78)}}
