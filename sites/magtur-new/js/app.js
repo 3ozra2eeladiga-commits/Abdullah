@@ -69,10 +69,13 @@ document.querySelectorAll('.gdb,.gm').forEach(b=>b.addEventListener('click',()=>
   guideHero(p,i);
   p.classList.add('on')}));
 document.addEventListener('click',e=>{const r=e.target.closest('.tr');if(!r)return;const t=T.find(x=>x.id==r.dataset.id);
-  $('mdIn').innerHTML=`${galHTML(t)}<div class="md-b">${{18:'acc_18',19:'acc_19'}[t.id]?`<img class="md-acc a${t.id}" src="gear/${{18:'acc_18',19:'acc_19'}[t.id]}.webp" alt="" aria-hidden="true">`:''}<small class="lbl" style="margin:0">${TYPES[t.type]} · ${t.reg}</small><h3>${t.name}</h3>
-  <div class="md-f"><div><small>Длительность</small>${t.d} дн. / ${t.n} ноч.</div><div><small>Сезон</small>${period(t)}</div><div><small>Возраст</small>от ${t.age} лет</div><div><small>Нагрузка</small>${DIFF[t.diff]||'—'}</div></div>
-  <div class="md-a"><button class="btn solid" type="button" id="mdBook">Хочу этот тур</button>${(window.PROG&&PROG[t.id]&&PROG[t.id].length)?'<button class="btn" type="button" id="mdProg">Программа по дням</button>':''}</div>${progHTML(t)}</div>`;
-  $('md').hidden=false;if(!(history.state&&history.state.md))history.pushState({md:1},'');$('mdIn').scrollTop=0;startGal();const pb=$('mdProg');if(pb)pb.onclick=()=>{const bx=$('mdProgBox'),open=bx.hidden;bx.hidden=!open;pb.textContent=open?'Скрыть программу':'Программа по дням';if(open)setTimeout(()=>bx.scrollIntoView({behavior:'smooth',block:'start'}),60)};$('mdBook').onclick=()=>{mdHide();if(history.state&&history.state.md)history.replaceState(null,'');window.openBooking&&openBooking(t.id)}});
+  const P=window.PROG&&PROG[t.id],AC={18:'acc_18',19:'acc_19'}[t.id];
+  $('mdIn').innerHTML=`<div class="md-top">${galHTML(t)}<div class="md-hero"><small>${TYPES[t.type]} · ${t.reg}</small><h3>${t.name}</h3></div></div>
+  <div class="md-b">${AC?`<img class="md-acc a${t.id}" src="gear/${AC}.webp" alt="" aria-hidden="true">`:''}
+  <div class="md-f2">${[[MI.cal,t.d+' '+plural(t.d,'день','дня','дней'),t.n+' '+plural(t.n,'ночь','ночи','ночей')],[MI.sea,period(t),'сезон'],[MI.age,'от '+t.age+' лет','возраст'],[MI.mt,DIFF[t.diff]||'для всех','нагрузка']].map(f=>`<div><i>${f[0]}</i><b>${f[1]}</b><small>${f[2]}</small></div>`).join('')}</div>
+  ${progHTML(t)}</div>
+  <div class="md-bar"><div><b>${t.d} ${plural(t.d,'день','дня','дней')}</b><small>${period(t)}</small></div><button class="btn solid" type="button" id="mdBook">Хочу этот тур</button></div>`;
+  $('md').hidden=false;if(!(history.state&&history.state.md))history.pushState({md:1},'');$('mdIn').scrollTop=0;startGal();$('mdBook').onclick=()=>{mdHide();if(history.state&&history.state.md)history.replaceState(null,'');window.openBooking&&openBooking(t.id)}});
 /* программа тура по дням — прямо в карточке, без перехода на другой сайт */
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 /* значок дня: по словам в заголовке и тексте дня (самолёт, дорога, водопад, озеро, лошадь, горы, канатка, лыжи, экскурсия, еда, отдых, тропа) */
@@ -95,8 +98,9 @@ const PR=[['home',/отъезд|возвращ|домой|выезд в моск
  ['tower',/экскурс|музей|город|крепост|башн|аул|храм|мечет|кр[её]пост|махачкал|владикавказ|дербент|грозн|ессентук|железновод|пятигорск|кисловодск|нальчик|черкесск|лермонтов/i],['food',/ужин|обед|кухн|хычин|застол|дегустац/i],
  ['rest',/отдых|свободн|сауна|спа|йога|релакс|отключ|диагност|тишин/i],['car',/трансфер|переезд|выезд|автобус|дорог|джип/i],['trail',/./]];
 const pIcon=(d,i,n)=>{const s=d[1]+' '+d[2],P=PR.slice(0,-1),Q=P.filter(([k])=>k!=='home'&&k!=='plane');let k=i===0?(/выезд/i.test(d[1])?'car':'plane'):i===n-1&&/отъезд|возвращ|домой|выезд/i.test(s)?'home':null;k=k||(P.find(([,re])=>re.test(d[1]))||Q.find(([,re])=>re.test(s))||PR[PR.length-1])[0];return `<i class="pd-i" aria-hidden="true"><svg viewBox="0 0 24 24">${PI[k]}</svg></i>`};
+const MI={cal:'<svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>',sea:'<svg viewBox="0 0 24 24"><path d="M12 2.5v19M4 7l16 10M20 7L4 17M9.5 3.8L12 6l2.5-2.2M9.5 20.2L12 18l2.5 2.2"/></svg>',age:'<svg viewBox="0 0 24 24"><circle cx="12" cy="7.5" r="3.5"/><path d="M5 20.5c.8-4 3.6-6 7-6s6.2 2 7 6"/></svg>',mt:'<svg viewBox="0 0 24 24"><path d="M2.5 20l6.5-11 4 6 2.5-3.5L21.5 20z"/><path d="M7.5 11.5l1.5 1 1.5-1"/></svg>'};
 function progHTML(t){const D=window.PROG&&PROG[t.id];if(!D||!D.length)return'';
- return `<div class="md-prog" id="mdProgBox" hidden><p class="md-ph">Программа по дням</p>${D.map((d,i)=>`<details class="pd"${i===0?' open':''}><summary>${pIcon(d,i,D.length)}<b>${esc(d[0])}</b><span>${esc(d[1])}</span></summary><p>${esc(d[2]).replace(/\n/g,'<br>')}</p></details>`).join('')}</div>`}
+ return `<section class="md-prog" id="mdProgBox"><h4>Программа <span>${t.d} ${plural(t.d,'день','дня','дней')}</span></h4><div class="tl">${D.map((d,i)=>`<details class="pd"><summary>${pIcon(d,i,D.length)}<em>${esc(d[0])}</em><b>${esc(d[1])}</b></summary><p>${esc(d[2]).replace(/\n/g,'<br>')}</p></details>`).join('')}</div></section>`}
 /* закрыть карточку: крестик, тап мимо, Esc и кнопка «Назад» браузера/свайп назад */
 const mdHide=()=>{$('md').hidden=true;clearInterval(GT)};
 const mdClose=()=>{if(history.state&&history.state.md)history.back();else mdHide()};

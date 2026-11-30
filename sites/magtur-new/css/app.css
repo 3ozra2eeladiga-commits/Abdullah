@@ -645,12 +645,57 @@ html.muted .gt-strum,html.muted .gt-head{animation-play-state:paused}
   .panel.bigp .tr.tr2.big .tr-i{aspect-ratio:16/6.4}
   .panel.bigp .tr.tr2.big .tr-t{padding:9px 40px 10px 12px}
 }
-/* горнолыжная вещь в карточке тура (у каждого тура своя): сидит справа у заголовка, верхом заходит на фото */
-.md-b{position:relative}
-.md-acc{position:absolute;z-index:3;pointer-events:none;filter:drop-shadow(0 8px 10px rgba(40,25,10,.3));transform-origin:50% 0;animation:accin .9s cubic-bezier(.2,.9,.3,1.2) both .25s}
-.md-acc~.lbl,.md-acc~h3{padding-right:150px}
-.md-acc.a18{right:14px;top:-44px;width:140px;--ar:-5deg;animation:accin .9s cubic-bezier(.2,.9,.3,1.2) both .25s,accsw 5s ease-in-out infinite 1.2s}
-.md-acc.a19{right:12px;top:-30px;width:150px;--ar:9deg}
-@keyframes accin{from{opacity:0;transform:translateY(-14px) rotate(calc(var(--ar) - 6deg))}to{opacity:1;transform:rotate(var(--ar))}}
-@keyframes accsw{0%,100%{transform:rotate(var(--ar))}50%{transform:rotate(calc(var(--ar) + 3deg))}}
-@media(max-width:760px){.md-acc~.lbl,.md-acc~h3{padding-right:96px}.md-acc.a18{width:100px;top:-34px;right:6px}.md-acc.a19{width:108px;top:-22px;right:6px}}
+/* ===== карточка тура v2: название на фото, факты строкой, программа-дорожка сразу видна, кнопка всегда внизу ===== */
+#md .md-box{background:#f4ede2}
+.md-top{position:relative}
+.md-top .mtrack img{aspect-ratio:16/10}
+.md-top::after{content:"";position:absolute;left:0;right:0;bottom:0;height:62%;background:linear-gradient(to top,rgba(18,12,6,.82),rgba(18,12,6,.35) 55%,transparent);pointer-events:none}
+.md-hero{position:absolute;left:0;right:0;bottom:0;z-index:2;padding:0 26px 34px;color:#fff;pointer-events:none}
+.md-hero small{display:block;font:700 .62rem/1 "JetBrains Mono",monospace;letter-spacing:.18em;text-transform:uppercase;color:#f1d9b0;margin-bottom:10px}
+.md-hero h3{margin:0;font:900 clamp(1.5rem,3.4vw,2.3rem)/1.02 Onest;letter-spacing:-.03em;text-wrap:balance;text-shadow:0 2px 18px rgba(0,0,0,.35)}
+.md-top .mdots{z-index:3;bottom:12px}
+.md-top .mcnt{z-index:3}
+.md-top .mnav{z-index:3;top:40%}
+.md-b{position:relative;padding:20px 26px 8px;gap:22px;overflow:hidden}
+.md-b>*:not(.md-acc){position:relative;z-index:1}
+.md-f2{display:grid;grid-template-columns:repeat(4,1fr);border-bottom:1px solid #e3d6c1;padding-bottom:18px}
+.md-f2>div{display:grid;grid-template-columns:auto 1fr;column-gap:10px;align-items:center;padding:0 12px;border-left:1px solid #e3d6c1}
+.md-f2>div:first-child{border-left:0;padding-left:0}
+.md-f2 i{grid-row:1/3;width:34px;height:34px;border-radius:50%;background:#2b241c;color:#f3e3c4;display:grid;place-items:center}
+.md-f2 svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.md-f2 b{font:800 .95rem/1.15 Onest;color:#2b241c}
+.md-f2 small{font:600 .58rem/1.2 "JetBrains Mono",monospace;letter-spacing:.12em;text-transform:uppercase;color:#9a856b}
+.md-prog{display:block;margin:0}
+.md-prog h4{margin:0 0 14px;font:900 1.35rem/1 Onest;letter-spacing:-.02em;color:#2b241c;display:flex;align-items:baseline;gap:10px}
+.md-prog h4 span{font:700 .62rem/1 "JetBrains Mono",monospace;letter-spacing:.14em;text-transform:uppercase;color:#8a5a2b;background:#ecdcc3;padding:6px 9px;border-radius:99px}
+.tl{position:relative}
+.tl::before{content:"";position:absolute;left:17px;top:18px;bottom:24px;border-left:2px dashed #d3bf9f}
+.md-prog .pd{background:none;border-radius:0;padding:0;position:relative}
+.md-prog .pd summary{display:grid;grid-template-columns:36px 1fr 16px;column-gap:14px;row-gap:3px;align-items:center;padding:8px 0;cursor:pointer;list-style:none}
+.md-prog .pd summary::after{grid-column:3;grid-row:1/3;content:"+";font:700 1.1rem/1 Onest;color:#8a5a2b}
+.md-prog .pd[open] summary::after{content:"–"}
+.md-prog .pd-i{grid-row:1/3;width:36px;height:36px;border-radius:50%;background:#f4ede2;border:2px solid #d3bf9f;color:#8a5a2b;position:relative;z-index:1}
+.md-prog .pd[open] .pd-i{background:#2b241c;border-color:#2b241c;color:#f3e3c4}
+.md-prog .pd summary em{grid-column:2;font:700 .6rem/1 "JetBrains Mono",monospace;font-style:normal;letter-spacing:.16em;text-transform:uppercase;color:#9a856b}
+.md-prog .pd summary b{grid-column:2;font:800 1rem/1.2 Onest;color:#2b241c;white-space:normal}
+.md-prog .pd summary b::first-letter{text-transform:uppercase}
+.md-prog .pd p{margin:2px 0 12px 50px;padding:12px 14px;background:rgba(255,252,246,.85);border-radius:12px;font:400 .92rem/1.55 Onest;color:#3a2a1c}
+.md-bar{position:sticky;bottom:0;z-index:5;display:flex;align-items:center;justify-content:space-between;gap:14px;padding:14px 26px calc(14px + env(safe-area-inset-bottom,0px));background:rgba(244,237,226,.94);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border-top:1px solid #e3d6c1}
+.md-bar b{display:block;font:800 1rem/1.1 Onest;color:#2b241c}
+.md-bar small{font:600 .62rem/1.2 "JetBrains Mono",monospace;letter-spacing:.12em;text-transform:uppercase;color:#9a856b}
+.md-bar .btn{margin:0;padding:14px 26px;border-radius:99px;flex:0 0 auto}
+/* горнолыжная вещь — за текстом, крупно и мягко */
+.md-acc{position:absolute;z-index:0;pointer-events:none;opacity:.2;filter:saturate(.7)}
+.md-acc.a18{right:-40px;top:70px;width:300px;transform:rotate(-12deg)}
+.md-acc.a19{right:-60px;top:110px;width:340px;transform:rotate(14deg)}
+@media(max-width:760px){
+  .md-hero{padding:0 18px 30px}.md-hero h3{font-size:1.45rem}
+  .md-top .mtrack img{aspect-ratio:4/3.4}
+  .md-b{padding:16px 16px 6px;gap:18px}
+  .md-f2{grid-template-columns:1fr 1fr;row-gap:14px}
+  .md-f2>div:nth-child(3){border-left:0;padding-left:0}
+  .md-f2>div{padding:0 8px}
+  .md-bar{padding:12px 16px calc(12px + env(safe-area-inset-bottom,0px))}
+  .md-bar .btn{padding:13px 20px}
+  .md-acc.a18{width:220px;right:-50px;top:110px}.md-acc.a19{width:250px;right:-70px;top:150px}
+}

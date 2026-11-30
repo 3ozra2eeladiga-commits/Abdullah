@@ -82,9 +82,10 @@ async function open(b,opt){
       await p.goBack();await p.waitForTimeout(400);
       ok(await p.evaluate(()=>document.getElementById('md').hidden&&location.pathname.endsWith('tree.html')),'кнопка «Назад» закрывает карточку и остаётся на сайте');
       await tap(p,'.panel.on .tr');await p.waitForTimeout(500);
-      const pr=await p.evaluate(()=>{const b=document.getElementById('mdProg');if(!b)return 'нет кнопки';b.click();const s=document.getElementById('mdIn');s.scrollTop=s.scrollHeight;
-        const x=document.getElementById('mdX').getBoundingClientRect();return {days:document.querySelectorAll('#mdProgBox .pd').length,open:!document.getElementById('mdProgBox').hidden,xv:x.top>=0&&x.bottom<=innerHeight&&x.right<=innerWidth}});
-      ok(pr.days>0&&pr.open,'программа по дням открывается в карточке ('+(pr.days||0)+' дней)');
+      const pr=await p.evaluate(()=>{const bx=document.getElementById('mdProgBox');if(!bx)return {};const d=bx.querySelector('.pd');d.open=true;const s=document.getElementById('mdIn');s.scrollTop=s.scrollHeight;
+        const x=document.getElementById('mdX').getBoundingClientRect(),bb=document.getElementById('mdBook').getBoundingClientRect();return {days:bx.querySelectorAll('.pd').length,open:d.open,xv:x.top>=0&&x.bottom<=innerHeight&&x.right<=innerWidth,bv:bb.top>=0&&bb.bottom<=innerHeight}});
+      ok(pr.bv===true,'кнопка «Хочу этот тур» видна и внизу программы');
+      ok(pr.days>0&&pr.open,'программа по дням сразу в карточке ('+(pr.days||0)+' дней)');
       ok(pr.xv===true,'крестик карточки виден и после прокрутки');
       const hb=await p.evaluate(()=>{document.getElementById('mdBook').click();return {md:document.getElementById('md').hidden,bk:!document.getElementById('bks').hidden,tour:!document.getElementById('bksTour').hidden}});
       ok(hb.md&&hb.bk&&hb.tour,'«Хочу этот тур» сразу открывает заявку с выбранным туром');
