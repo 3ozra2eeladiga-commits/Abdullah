@@ -58,7 +58,7 @@ const G=[['g_greb_new','Александр Гребенюк','Эксперт п�
 if($('gd'))$('gd').innerHTML=G.map((g,i)=>`<button type="button" class="gdb" data-g="${i}"><img src="img/${g[0]}.jpg" alt="${g[1]}" loading="lazy"><b>${g[1]}</b><small>${g[2]}</small></button>`).join('');
 document.querySelectorAll('.gdb,.gm').forEach(b=>b.addEventListener('click',()=>{const i=+b.dataset.g,g=G[i],p=b.closest('.seg').querySelector('.panel');side(p,b);
   const was=b.classList.contains('on');closeAll();if(was)return;b.classList.add('on');openC='g'+i;
-  p.innerHTML=`<img class="pfir${i%2?' m':''}" src="gear/fir${i%3+1}.webp" alt="" aria-hidden="true" style="--fr:${[-6,8,-10,5][i%4]}deg"><div class="glh"><b>Гид</b><button type="button" class="glx">Свернуть ✕</button></div><div class="gcard"><img src="img/${g[0]}.jpg" alt=""><div><h3>${g[1]}</h3><small>${g[2]}</small></div></div><div class="gnum"><b>${g[3]}</b><span>${g[4]}</span></div><p class="gtxt">${g[5]}</p>`;
+  p.innerHTML=`<img class="pfir g${i%2?' m':''}" src="gear/fir${i%3+1}.webp" alt="" aria-hidden="true" style="--fr:${[-4,5,-6,3][i%4]}deg"><div class="glh"><b>Гид</b><button type="button" class="glx">Свернуть ✕</button></div><div class="gcard"><img src="img/${g[0]}.jpg" alt=""><div><h3>${g[1]}</h3><small>${g[2]}</small></div></div><div class="gnum"><b>${g[3]}</b><span>${g[4]}</span></div><p class="gtxt">${g[5]}</p>`;
   p.classList.add('on')}));
 document.addEventListener('click',e=>{const r=e.target.closest('.tr');if(!r)return;const t=T.find(x=>x.id==r.dataset.id);
   $('mdIn').innerHTML=`${galHTML(t)}<div class="md-b"><small class="lbl" style="margin:0">${TYPES[t.type]} · ${t.reg}</small><h3>${t.name}</h3>

@@ -570,3 +570,7 @@ html.muted .gt-strum,html.muted .gt-head{animation-play-state:paused}
 
 /* фото в карточке тура: касание листает дальше */
 .mtrack{cursor:pointer}
+/* ветка в карточке гида: между «Гид» и «Свернуть», крупнее и целиком видна */
+.panel .pfir.g{left:50%;right:auto;top:-6px;width:190px;transform:translateX(-50%) rotate(var(--fr,0deg))}
+.panel .pfir.g.m{transform:translateX(-50%) scaleX(-1) rotate(var(--fr,0deg))}
+@media(max-width:760px){.panel .pfir.g{width:150px;left:46%}}
