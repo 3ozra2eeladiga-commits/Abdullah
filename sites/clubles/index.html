@@ -406,17 +406,56 @@ main{position:relative;z-index:1;transition:opacity 1.4s var(--ease),filter 1.4s
 }
 .off .dd *,.off .bulb *,.off .swag,.off .bauble{animation-play-state:paused!important}
 
-/* ——— Окно бронирования (модуль Bnovo) ——— */
+/* ——— Окно бронирования: шаг 1 (даты и дом) — наш, шаг 2 (данные и оплата) — модуль Bnovo ——— */
 [hidden]{display:none!important}
-.book{position:fixed;inset:0;z-index:200;display:flex;align-items:center;justify-content:center;padding:max(10px,env(safe-area-inset-top,0px)) max(10px,env(safe-area-inset-right,0px)) max(10px,env(safe-area-inset-bottom,0px)) max(10px,env(safe-area-inset-left,0px));background:rgba(8,20,14,.72);opacity:0;transition:opacity .35s var(--ease)}
+.book{position:fixed;inset:0;z-index:200;display:flex;align-items:center;justify-content:center;padding:max(10px,env(safe-area-inset-top,0px)) max(10px,env(safe-area-inset-right,0px)) max(10px,env(safe-area-inset-bottom,0px)) max(10px,env(safe-area-inset-left,0px));background:rgba(8,20,14,.74);opacity:0;transition:opacity .35s var(--ease)}
 .book.on{opacity:1}
-.book-card{width:min(1120px,100%);height:min(900px,100%);display:flex;flex-direction:column;border-radius:26px;overflow:hidden;background:#fff;box-shadow:0 30px 90px rgba(0,0,0,.55);transform:translateY(18px) scale(.98);transition:transform .45s var(--ease)}
+.book-card{width:min(1120px,100%);height:min(860px,100%);display:flex;flex-direction:column;border-radius:28px;overflow:hidden;background:linear-gradient(160deg,#1c4e36,#11281c 70%);border:1px solid rgba(255,255,255,.16);box-shadow:0 30px 90px rgba(0,0,0,.55);transform:translateY(18px) scale(.98);transition:transform .45s var(--ease)}
 .book.on .book-card{transform:none}
-.book-head{flex:none;display:flex;align-items:center;justify-content:space-between;gap:14px;padding:14px 16px 14px 22px;background:var(--moss);color:var(--fog)}
-.book-head small{display:block;font:500 11px/1 var(--f-body);letter-spacing:.2em;text-transform:uppercase;color:var(--brass-hi);margin-bottom:6px}
-.book-head b{font:400 clamp(16px,2vw,21px)/1.15 var(--f-display);letter-spacing:-.01em}
+.book-head{flex:none;display:flex;align-items:center;gap:12px;padding:14px 16px 14px 22px;border-bottom:1px solid var(--line)}
+.bh-t{flex:1;min-width:0}
+.book-head small{display:block;font:500 11px/1 var(--f-body);letter-spacing:.18em;text-transform:uppercase;color:var(--brass-hi);margin-bottom:6px}
+.book-head b{display:block;font:400 clamp(16px,2vw,22px)/1.15 var(--f-display);letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .book-x{flex:none;width:42px;height:42px;border-radius:50%;border:1px solid var(--line);font-size:16px;color:var(--fog);transition:background .3s,border-color .3s}
 .book-x:hover{background:rgba(238,240,232,.12);border-color:var(--brass)}
+.book-pick{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);overflow:hidden}
+.bp-l{padding:18px clamp(14px,2.4vw,26px);overflow:auto;border-right:1px solid var(--line)}
+.bp-r{display:flex;flex-direction:column;min-height:0}
+.bp-cal-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
+.bp-cal-head span{font:400 17px/1 var(--f-display)}
+.bp-nav{width:38px;height:38px;border-radius:50%;border:1px solid var(--line);font-size:18px;line-height:1;color:var(--fog);transition:border-color .3s,background .3s}
+.bp-nav:hover:not(:disabled){border-color:var(--brass);background:rgba(238,240,232,.08)}.bp-nav:disabled{opacity:.3;cursor:default}
+.bp-months{display:grid;grid-template-columns:1fr 1fr;gap:clamp(14px,2vw,26px)}
+.bp-m h4{margin:0 0 8px;font:500 13px/1 var(--f-body);letter-spacing:.14em;text-transform:uppercase;color:var(--brass-hi)}
+.bp-g{display:grid;grid-template-columns:repeat(7,1fr);gap:3px}
+.bp-g span{font-size:11px;color:var(--mist);text-align:center;padding-bottom:4px}
+.bp-d{aspect-ratio:1/1.08;border-radius:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font:500 15px/1 var(--f-body);color:var(--fog);font-variant-numeric:tabular-nums;transition:background .2s,color .2s}
+.bp-d small{font:400 10.5px/1 var(--f-body);color:var(--brass-hi)}
+.bp-d:hover:not(.past):not(.shut){background:rgba(238,240,232,.1)}
+.bp-d.past{opacity:.22;cursor:default}
+.bp-d.shut{opacity:.4}.bp-d.shut b{text-decoration:line-through;font-weight:500}
+.bp-d b{font-weight:500}
+.bp-d.mid{background:rgba(220,195,154,.2);border-radius:4px}
+.bp-d.in,.bp-d.out{background:var(--brass);color:var(--night);opacity:1}.bp-d.in small,.bp-d.out small{color:#4a3d24}
+.bp-d.can{opacity:1}
+.bp-legend{font-size:12.5px;color:var(--mist);margin:12px 0 0}
+.bp-guests{display:flex;align-items:center;gap:12px;margin-top:16px;padding-top:16px;border-top:1px solid var(--line)}
+.bp-guests span{flex:1;font-size:15px}.bp-guests b{font:400 20px/1 var(--f-display);min-width:1.4ch;text-align:center}
+.bp-sum{flex:none;padding:16px clamp(14px,2.4vw,24px) 12px;font:400 clamp(16px,1.7vw,20px)/1.25 var(--f-display)}
+.bp-sum small{display:block;font:400 13.5px/1.4 var(--f-body);color:var(--mist);margin-top:6px}
+.bp-list{flex:1;overflow:auto;-webkit-overflow-scrolling:touch;padding:0 clamp(14px,2.4vw,24px) 20px;display:flex;flex-direction:column;gap:10px}
+.bp-card{display:grid;grid-template-columns:132px 1fr;gap:14px;align-items:center;padding:10px;border-radius:20px;background:rgba(13,32,22,.55);border:1px solid var(--line);animation:pop .45s var(--ease) both}
+.bp-card.pick{border-color:var(--brass);background:rgba(220,195,154,.1)}
+.bp-card img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:14px}
+.bp-card h5{margin:0;font:400 18px/1.15 var(--f-display)}
+.bp-card p{margin:4px 0 8px;font-size:13px;color:var(--mist);line-height:1.4}
+.bp-row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.bp-row .price{font-size:19px;white-space:nowrap}.bp-row .price small{white-space:normal}
+.bp-hint{margin:auto;text-align:center;color:var(--mist);font-size:15px;padding:24px;max-width:34ch}
+.bp-hint img{width:min(260px,70%);aspect-ratio:4/3;object-fit:cover;border-radius:18px;margin:0 auto 16px}
+.bp-hint b{display:block;font:400 20px/1.2 var(--f-display);color:var(--fog);margin-bottom:6px}
+.bp-load{margin:auto;width:30px;height:30px;border-radius:50%;border:3px solid rgba(220,195,154,.25);border-top-color:var(--brass-hi);animation:spin .9s linear infinite}
+@keyframes pop{from{opacity:0;transform:translateY(10px)}}
 .book-body{flex:1;overflow:auto;-webkit-overflow-scrolling:touch;position:relative;background:#fff;color:#1b241e}
 .book-wait{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;font-size:15px;color:#4a554c;text-align:center;padding:24px}
 .book-wait i{width:30px;height:30px;border-radius:50%;border:3px solid rgba(23,66,45,.18);border-top-color:var(--pine);animation:spin .9s linear infinite}
@@ -424,7 +463,15 @@ main{position:relative;z-index:1;transition:opacity 1.4s var(--ease),filter 1.4s
 .book-wait .btn{margin-top:6px}
 #bnovoBox{position:relative;min-height:100%}
 html.booking,html.booking body{overflow:hidden}
-@media(max-width:600px){.book{padding:0}.book-card{border-radius:0;height:100%}}
+@media(max-width:820px){
+  .book{padding:0}.book-card{border-radius:0;height:100%;border:0}
+  .book-pick{display:block;overflow:auto;-webkit-overflow-scrolling:touch}
+  .bp-l{border-right:0;border-bottom:1px solid var(--line);overflow:visible}
+  .bp-months{grid-template-columns:1fr;gap:20px}
+  .bp-d{aspect-ratio:1/.92;font-size:16px}.bp-d small{font-size:11px}
+  .bp-r{min-height:240px}.bp-list{overflow:visible}
+  .bp-card{grid-template-columns:104px 1fr}
+}
 
 /* ——— Новогоднее ——— */
 #heroLights{position:absolute;left:0;top:0;width:100%;z-index:1;pointer-events:none;overflow:visible}
@@ -488,9 +535,25 @@ html.booking,html.booking body{overflow:hidden}
 
 <div class="book" id="book" hidden role="dialog" aria-modal="true" aria-labelledby="bookTitle">
   <div class="book-card">
-    <div class="book-head"><div><small>Онлайн-бронирование</small><b id="bookTitle">Загородный клуб «Лес»</b></div><button class="book-x" id="bookX" aria-label="Закрыть">✕</button></div>
-    <div class="book-body" id="bookBody">
-      <div class="book-wait" id="bookWait"><i></i><span>Открываем свободные даты…</span></div>
+    <div class="book-head">
+      <button class="book-x book-back" id="bookBack" aria-label="Назад к датам" hidden>←</button>
+      <div class="bh-t"><small id="bookStep">Шаг 1 из 2 · даты и дом</small><b id="bookTitle">Бронирование</b></div>
+      <button class="book-x" id="bookX" aria-label="Закрыть">✕</button>
+    </div>
+    <div class="book-pick" id="bookPick">
+      <div class="bp-l">
+        <div class="bp-cal-head"><button class="bp-nav" id="calPrev" aria-label="Предыдущий месяц">‹</button><span>Когда приедете?</span><button class="bp-nav" id="calNext" aria-label="Следующий месяц">›</button></div>
+        <div class="bp-months" id="calMonths"></div>
+        <p class="bp-legend">Под числом — цена за ночь, тыс. ₽. Зачёркнутые дни заняты.</p>
+        <div class="bp-guests"><span>Гостей</span><button class="bp-nav" id="gMinus" aria-label="Меньше гостей">−</button><b id="gNum">2</b><button class="bp-nav" id="gPlus" aria-label="Больше гостей">+</button></div>
+      </div>
+      <div class="bp-r">
+        <div class="bp-sum" id="bpSum" aria-live="polite"></div>
+        <div class="bp-list" id="bpList"></div>
+      </div>
+    </div>
+    <div class="book-body" id="bookBody" hidden>
+      <div class="book-wait" id="bookWait"><i></i><span>Открываем оформление…</span></div>
       <div id="bnovoBox"></div>
     </div>
   </div>
@@ -1143,29 +1206,86 @@ XM.wreath();XM.hero();
     .then(()=>{if(!Object.keys(m).length)return;apply(m);try{sessionStorage.setItem(KEY,JSON.stringify({t:Date.now(),m}))}catch(e){}});
 })();
 
-/* ——— Бронирование: модуль Bnovo открывается прямо на сайте; брони попадают в систему клуба ——— */
+/* ——— Бронирование: даты, гости и выбор дома — в нашем стиле (данные из Bnovo); оформление и оплата — модуль Bnovo ——— */
 (()=>{
-  const UID='1b50253e-0794-47c7-b275-32fbced06b8f',LIB='https://widget.reservationsteps.ru/iframe/library/dist/booking_iframe.js';
-  const box=document.getElementById('book'),body=document.getElementById('bookBody'),wait=document.getElementById('bookWait'),title=document.getElementById('bookTitle');
-  let lib=null,last=null,back=null,t=0,inst=null;
+  const UID='1b50253e-0794-47c7-b275-32fbced06b8f',ACC=46082,API='https://public-api.reservationsteps.ru/v1/api/',LIB='https://widget.reservationsteps.ru/iframe/library/dist/booking_iframe.js',DAYS=180;
+  const $=id=>document.getElementById(id),box=$('book'),pick=$('bookPick'),body=$('bookBody'),wait=$('bookWait'),title=$('bookTitle'),step=$('bookStep'),backBtn=$('bookBack'),sum=$('bpSum'),list=$('bpList'),months=$('calMonths');
+  const HOUSE={};HOMES.forEach(h=>HOUSE[h.b]=h);
+  const MN=['Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'],MG=['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря'];
+  const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+  const dm=s=>s.slice(8)+'-'+s.slice(5,7)+'-'+s.slice(0,4),D=s=>new Date(+s.slice(0,4),+s.slice(5,7)-1,+s.slice(8));
+  const add=(s,n)=>{const d=D(s);d.setDate(d.getDate()+n);return iso(d)},nights=()=>Math.round((D(S.out)-D(S.in))/864e5);
+  const nw=n=>n%10===1&&n%100!==11?'ночь':n%10>=2&&n%10<=4&&(n%100<10||n%100>=20)?'ночи':'ночей',gw=n=>n===1?'гость':n<5?'гостя':'гостей';
+  const span=()=>{const a=D(S.in),b=D(S.out);return a.getMonth()===b.getMonth()?`${a.getDate()}–${b.getDate()} ${MG[b.getMonth()]}`:`${a.getDate()} ${MG[a.getMonth()]} – ${b.getDate()} ${MG[b.getMonth()]}`};
+  const today=iso(new Date()),S={room:'',in:null,out:null,g:2,m:0,prices:null,href:''};
+  let lib=null,inst=null,frameKey=null,back=null,t=0,cache={},req=0;
+  const getJ=u=>fetch(API+u).then(r=>{if(!r.ok)throw 0;return r.json()});
   const load=()=>lib||(lib=new Promise((ok,no)=>{const s=document.createElement('script');s.src=LIB;s.onload=()=>window.BookingIframe?ok():no();s.onerror=no;document.head.appendChild(s);setTimeout(no,9000)}).catch(e=>{lib=null;throw e}));
-  function fail(href){wait.classList.add('err');wait.hidden=false;
-    wait.innerHTML=`<span>Модуль бронирования не загрузился. Откройте бронирование на сайте клуба:</span><a class="btn solid" href="${href}" target="_blank" rel="noopener">Перейти к бронированию${arrow}</a>`}
-  function open(room,name,href){back=document.activeElement;title.textContent=name?name+' · даты и цена':'Загородный клуб «Лес»';
-    box.hidden=false;document.documentElement.classList.add('booking');requestAnimationFrame(()=>box.classList.add('on'));document.getElementById('bookX').focus();
-    const key=room||'all';if(last===key&&document.querySelector('#bnovoBox iframe'))return;last=key;
-    wait.classList.remove('err');wait.hidden=false;wait.innerHTML='<i></i><span>Открываем свободные даты…</span>';
-    const nb=document.getElementById('bnovoBox');body.scrollTop=0;nb.style.visibility='hidden';
-    load().then(()=>{if(last!==key)return;
-      if(!inst){inst=new window.BookingIframe({html_id:'bnovoBox',uid:UID,lang:'ru',width:'auto',height:'auto',rooms:room||'',IsMobile:'0',scroll_to_rooms:'0',scrolling_container_selector:'#bookBody'});inst.init()}
-      else inst.reinit({rooms:room||''});
+  const open=d=>S.prices&&S.prices[d]&&S.prices[d].p>0;
+  // ——— календарь ———
+  function cal(){
+    const two=true,base=new Date();base.setDate(1);base.setMonth(base.getMonth()+S.m);let h='';
+    for(let k=0;k<(two?2:1);k++){const m=new Date(base);m.setMonth(m.getMonth()+k);const y=m.getFullYear(),mo=m.getMonth(),n=new Date(y,mo+1,0).getDate(),now=new Date(),cur=now.getFullYear()===y&&now.getMonth()===mo,d0=cur?Math.max(1,now.getDate()-(now.getDay()+6)%7):1,off=(new Date(y,mo,d0).getDay()+6)%7; // прошедшие недели не показываем
+      h+=`<div class="bp-m"><h4>${MN[mo]} ${y}</h4><div class="bp-g">${['Пн','Вт','Ср','Чт','Пт','Сб','Вс'].map(x=>`<span>${x}</span>`).join('')}${'<i></i>'.repeat(off)}`;
+      for(let d=d0;d<=n;d++){const s=iso(new Date(y,mo,d)),past=s<today||!S.prices||!(s in S.prices),o=open(s),p=o?S.prices[s].p/1000:0;
+        let c='bp-d';if(past)c+=' past';else if(!o)c+=' shut';
+        if(s===S.in)c+=' in';else if(s===S.out)c+=' out';else if(S.in&&S.out&&s>S.in&&s<S.out)c+=' mid';
+        if(S.in&&!S.out&&s>S.in&&!past)c+=' can';
+        h+=`<button class="${c}" data-d="${s}"${past?' disabled':''}><b>${d}</b>${o&&!past?`<small>${(Math.round(p*10)/10).toString().replace('.',',')}</small>`:'<small>&nbsp;</small>'}</button>`}
+      h+='</div></div>'}
+    months.innerHTML=h;$('calPrev').disabled=S.m<=0;$('calNext').disabled=S.m>=5}
+  months.addEventListener('click',e=>{const b=e.target.closest('.bp-d');if(!b||b.disabled)return;const d=b.dataset.d;
+    if(S.in&&!S.out&&d>S.in){let ok=true;for(let x=S.in;x<d;x=add(x,1))if(!open(x)){ok=false;break}
+      if(ok){S.out=d;cal();rooms();return}}
+    if(!open(d))return;S.in=d;S.out=null;cal();hint()});
+  $('calPrev').addEventListener('click',()=>{S.m=Math.max(0,S.m-1);cal()});$('calNext').addEventListener('click',()=>{S.m=Math.min(5,S.m+1);cal()});
+  $('gMinus').addEventListener('click',()=>{S.g=Math.max(1,S.g-1);$('gNum').textContent=S.g;if(S.out)rooms();else hint()});
+  $('gPlus').addEventListener('click',()=>{S.g=Math.min(4,S.g+1);$('gNum').textContent=S.g;if(S.out)rooms();else hint()});
+  // ——— правая колонка ———
+  function hint(){const h=HOUSE[S.room];
+    sum.innerHTML=S.in?`Заезд ${D(S.in).getDate()} ${MG[D(S.in).getMonth()]}<small>Теперь выберите дату выезда</small>`:`Выберите дату заезда<small>${h?'Дом «'+h.n+'» · цены и свободные дни — в календаре':'Свободные дома покажем сразу после выбора дат'}</small>`;
+    list.innerHTML=`<div class="bp-hint">${h?`<img src="img/${h.img}.webp" alt=""><b>${h.n}</b>${h.d}`:'<b>Девять домов у реки</b>Выберите даты — покажем, какие свободны, и итоговую цену.'}</div>`}
+  function rooms(){const my=++req,n=nights();sum.innerHTML=`${span()} · ${n} ${nw(n)}<small>${S.g} ${gw(S.g)} · ищем свободные дома…</small>`;list.innerHTML='<div class="bp-load"></div>';
+    getJ(`rooms?account_id=${ACC}&dfrom=${dm(S.in)}&dto=${dm(S.out)}&adults=${S.g}`).then(j=>{if(my!==req)return;
+      const out=[];(j.rooms||[]).forEach(r=>{const h=HOUSE[r.id];if(!h||!(+r.available>0))return;
+        const cap=+(((r.extra_array||{}).people||{}).max_adults||r.adults||0);if(cap&&cap<S.g)return;
+        const pl=Object.values(r.plans||{}).filter(p=>+p.price>0).sort((a,b)=>(b.default|0)-(a.default|0)||a.price-b.price)[0];if(!pl)return;
+        out.push({h,id:r.id,price:Math.ceil(+pl.price),pre:pl.booking_guarantee_unit==='percentage'?Math.ceil(pl.price*pl.booking_guarantee_sum/100):0,pct:+pl.booking_guarantee_sum})});
+      out.sort((a,b)=>(b.id==S.room)-(a.id==S.room)||a.price-b.price);
+      sum.innerHTML=`${span()} · ${n} ${nw(n)}<small>${S.g} ${gw(S.g)} · ${out.length?'свободно домов: '+out.length:'свободных домов нет'}</small>`;
+      list.innerHTML=out.length?out.map((o,i)=>`<div class="bp-card${o.id==S.room?' pick':''}" style="animation-delay:${i*50}ms"><img src="img/${o.h.img}.webp" alt="Дом «${o.h.n}»"><div><h5>${o.h.n}</h5><p>${o.h.m.slice(0,3).join(' · ')}</p>
+        <div class="bp-row"><div class="price">${fmt(o.price)} ₽<small>за ${n} ${nw(n)}${o.pre?` · предоплата ${o.pct}% — ${fmt(o.pre)} ₽`:''}</small></div><button class="btn solid small" data-go="${o.id}">Оформить${arrow}</button></div></div></div>`).join('')
+        :`<div class="bp-hint"><b>На эти даты всё занято</b>Попробуйте соседние даты${S.g>2?' или меньше гостей':''}.</div>`;
+      if(matchMedia('(max-width:820px)').matches)sum.scrollIntoView({behavior:'smooth',block:'start'})
+    }).catch(()=>{if(my===req)frame(S.room,true)})}
+  list.addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(b)frame(b.dataset.go,true)});
+  // ——— шаг 2: модуль Bnovo ———
+  function fail(){wait.classList.add('err');wait.hidden=false;wait.innerHTML=`<span>Модуль бронирования не загрузился. Откройте бронирование на сайте клуба:</span><a class="btn solid" href="${S.href||'https://clubles.ru/booking/'}" target="_blank" rel="noopener">Перейти к бронированию${arrow}</a>`}
+  function frame(room,dated,name){pick.hidden=true;body.hidden=false;const h=HOUSE[room],hasD=dated&&S.in&&S.out;
+    backBtn.hidden=!(h||room==='')||!S.prices;step.textContent=S.prices&&(h||room==='')?'Шаг 2 из 2 · данные гостя и оплата':'Онлайн-бронирование';
+    title.textContent=(h?h.n:name||'Загородный клуб «Лес»')+(hasD?' · '+span():'');
+    const cfg={rooms:room||'',dfrom:hasD?dm(S.in):null,dto:hasD?dm(S.out):null,adults:hasD?S.g:null},key=JSON.stringify(cfg);
+    if(frameKey===key&&document.querySelector('#bnovoBox iframe'))return;frameKey=key;
+    wait.classList.remove('err');wait.hidden=false;wait.innerHTML='<i></i><span>Открываем оформление…</span>';const nb=$('bnovoBox');body.scrollTop=0;nb.style.visibility='hidden';
+    load().then(()=>{if(frameKey!==key)return;
+      if(!inst){inst=new window.BookingIframe(Object.assign({html_id:'bnovoBox',uid:UID,lang:'ru',width:'auto',height:'auto',IsMobile:'0',scroll_to_rooms:'0',scrolling_container_selector:'#bookBody'},cfg));inst.init()}else inst.reinit(cfg);
       const fr=nb.querySelector('iframe');clearTimeout(t);const done=()=>{wait.hidden=true;nb.style.visibility=''};if(fr){fr.addEventListener('load',done,{once:true});t=setTimeout(done,6000)}else done()
-    }).catch(()=>{last=null;fail(href)})}
+    }).catch(()=>{frameKey=null;fail()})}
+  function step1(){body.hidden=true;pick.hidden=false;backBtn.hidden=true;step.textContent='Шаг 1 из 2 · даты и дом';title.textContent=HOUSE[S.room]?'Дом «'+HOUSE[S.room].n+'»':'Бронирование'}
+  backBtn.addEventListener('click',step1);
+  function show(room,name,href){back=document.activeElement;S.href=href;box.hidden=false;document.documentElement.classList.add('booking');requestAnimationFrame(()=>box.classList.add('on'));$('bookX').focus();
+    if(room&&!HOUSE[room]){S.prices=null;frame(room,false,name);return} // автодом, купол — сразу модуль Bnovo
+    if(S.room!==room){S.room=room;S.in=S.out=null;S.m=0}
+    step1();S.prices=cache[room]||null;cal();if(S.out)rooms();else hint();
+    if(!cache[room]){const my=room;months.innerHTML='<div class="bp-load" style="grid-column:1/-1;margin:60px auto"></div>';
+      const a=new Date(),z=new Date(Date.now()+DAYS*864e5);
+      getJ(`min_prices?uid=${UID}&dfrom=${dm(iso(a))}&dto=${dm(iso(z))}&currency=RUB&room_type_id=${room}`).then(j=>{cache[my]=j.min_prices||{};if(S.room===my&&!pick.hidden){S.prices=cache[my];cal()}})
+        .catch(()=>{if(S.room===my&&!box.hidden)frame(my,false)})}}
   function close(){box.classList.remove('on');document.documentElement.classList.remove('booking');setTimeout(()=>{box.hidden=true},350);back&&back.focus&&back.focus()}
-  document.addEventListener('click',e=>{const a=e.target.closest('[data-book]');if(!a)return;e.preventDefault();e.stopPropagation();open(a.dataset.book,a.dataset.bookName,a.href)},true);
-  document.getElementById('bookX').addEventListener('click',close);
-  box.addEventListener('click',e=>{if(e.target===box)close()});
+  document.addEventListener('click',e=>{const a=e.target.closest('[data-book]');if(!a)return;e.preventDefault();e.stopPropagation();show(a.dataset.book,a.dataset.bookName,a.href)},true);
+  $('bookX').addEventListener('click',close);box.addEventListener('click',e=>{if(e.target===box)close()});
   addEventListener('keydown',e=>{if(e.key==='Escape'&&!box.hidden)close()});
+  let rt;addEventListener('resize',()=>{clearTimeout(rt);rt=setTimeout(()=>{if(!box.hidden&&!pick.hidden&&S.prices)cal()},200)});
 })();
 
 /* Появление секций */
