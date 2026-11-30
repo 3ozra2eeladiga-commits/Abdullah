@@ -715,3 +715,6 @@ html.muted .gt-strum,html.muted .gt-head{animation-play-state:paused}
 @keyframes bkglow{0%,55%,100%{box-shadow:0 0 0 0 rgba(240,180,80,0)}20%{box-shadow:0 0 0 4px rgba(240,180,80,.45),0 0 24px 6px rgba(255,190,90,.5)}}
 @keyframes bkshine{0%{transform:translateX(-130%)}30%,100%{transform:translateX(130%)}}
 @media (prefers-reduced-motion:reduce){#mdBook,#mdBook::after,#form button[type=submit],#form button[type=submit]::after,.panel.on .tr.tr2,.panel.on .tr.tr2::after,.panel.on .tr.tr2 i{animation:none!important}}
+/* на телефоне кнопка музыки прячется, пока открыто окно (не закрывает текст) */
+.snd{transition:opacity .3s,transform .3s}
+@media(max-width:760px){body:has(.panel.on) .snd,body:has(#md:not([hidden])) .snd,body:has(#bks:not([hidden])) .snd{opacity:0;transform:scale(.6);pointer-events:none}}
