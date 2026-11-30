@@ -603,3 +603,15 @@ html.muted .gt-strum,html.muted .gt-head{animation-play-state:paused}
 
 /* «Горные лыжи»: видео-петля с белкой; края мягко растворяются в панели */
 .ch-still video{display:block;width:100%;height:auto;aspect-ratio:1000/686;background:#f2e4d2;border-radius:14px;-webkit-mask-image:radial-gradient(ellipse 60% 62% at 50% 52%,#000 62%,transparent 100%);mask-image:radial-gradient(ellipse 60% 62% at 50% 52%,#000 62%,transparent 100%)}
+
+/* карточка гида: выход героя */
+.gcard.hero .gph{position:relative;flex:none;width:84px;height:84px;border-radius:50%;overflow:hidden;box-shadow:0 0 0 3px #f3e3c4,0 0 0 4px rgba(184,132,52,.55),0 8px 22px -6px rgba(120,80,30,.55);animation:ghin .9s cubic-bezier(.2,.8,.2,1)}
+.gcard.hero .gph img{width:100%;height:100%;display:block;object-fit:cover;animation:ghzoom 7s ease-in-out infinite alternate}
+.gcard.hero .gph::after{content:"";position:absolute;inset:0;background:linear-gradient(115deg,transparent 35%,rgba(255,240,205,.75) 50%,transparent 65%);transform:translateX(-120%);animation:ghshine 1.4s .5s ease-out forwards}
+@keyframes ghin{from{transform:scale(.6);opacity:0}to{transform:none;opacity:1}}
+@keyframes ghzoom{to{transform:scale(1.12) translateY(-3%)}}
+@keyframes ghshine{to{transform:translateX(120%)}}
+.gnum b{transition:color .6s,text-shadow .6s}
+.gnum b.glow{color:#b8792a;text-shadow:0 0 18px rgba(232,170,70,.55);animation:gglow 2.6s ease-in-out infinite alternate}
+@keyframes gglow{to{text-shadow:0 0 6px rgba(232,170,70,.25)}}
+@media(prefers-reduced-motion:reduce){.gcard.hero .gph,.gcard.hero .gph img,.gcard.hero .gph::after,.gnum b.glow{animation:none}}

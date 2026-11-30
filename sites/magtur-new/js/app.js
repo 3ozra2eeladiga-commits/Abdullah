@@ -51,6 +51,13 @@ addEventListener('load',()=>{const ci=$('cplImg');if(ci){const a=new Image();a.o
  /* плавность: заранее распаковать все картинки дерева и вещей, пока идёт заставка — иначе телефон делает это в момент входа и подтормаживает */
  const pics=[...document.querySelectorAll('.page img')].filter(i=>i.loading!=='lazy');
  return Promise.race([Promise.all(pics.map(i=>i.decode?i.decode().catch(()=>{}):0)),new Promise(r=>setTimeout(r,6000))])}).then(()=>{window.SITE_READY=true;window.dispatchEvent(new Event('siteready'))})});let rz;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(()=>hang().then(()=>{xmas();}),150)});
+/* выход гида «как героя»: фото мягко приближается с бликом, число считается и вспыхивает золотом, звучит короткий тёплый аккорд (у каждого гида свой) */
+function guideHero(p,i){const b=p.querySelector('.gnum b');if(b){const t=b.dataset.n,m=t.match(/^(\D*)(\d+)(\D*)$/);
+  if(m&&!matchMedia('(prefers-reduced-motion: reduce)').matches){const N=+m[2],t0=performance.now(),D=1300;const f=now=>{const k=Math.min(1,(now-t0)/D),e=1-Math.pow(1-k,3);b.textContent=m[1]+Math.round(N*e)+m[3];if(k<1)requestAnimationFrame(f);else{b.textContent=t;b.classList.add('glow')}};b.textContent=m[1]+'0'+m[3];setTimeout(()=>requestAnimationFrame(f),250)}}
+ const ctx=window.__actx,out=window.__amaster;if(!ctx||!out)return;try{if(ctx.state!=='running')ctx.resume();
+  const roots=[[261.6,329.6,392,523.3],[220,277.2,329.6,440],[293.7,370,440,587.3],[196,246.9,293.7,392]][i%4],t=ctx.currentTime+.05;
+  roots.forEach((fr,k)=>{const o=ctx.createOscillator(),g=ctx.createGain(),lp=ctx.createBiquadFilter();o.type=k===3?'sine':'triangle';o.frequency.value=fr;lp.type='lowpass';lp.frequency.value=1800;
+   const st=t+k*.09;g.gain.setValueAtTime(0,st);g.gain.linearRampToValueAtTime(.05,st+.08);g.gain.exponentialRampToValueAtTime(.0008,st+1.6);o.connect(lp);lp.connect(g);g.connect(out);o.start(st);o.stop(st+1.7)})}catch(e){}}
 const G=[['g_greb_new','Александр Гребенюк','Эксперт по маршрутам','≈200','восхождений за 30 лет','Руководит Региональным научно-спортивным центром СКФО. Проверяет каждый маршрут на безопасность.'],
  ['g_umar_new','Умар Айдинов','Основатель МАГТУР','20+','лет в туризме','Собрал команду в 2013 году и сам придумывает маршруты. Возглавляет Региональный союз туриндустрии СКФО.'],
  ['g_ush_new2','Мария Ушакова','Эксперт по маршрутам','20+','восхождений','Альпинистка и спортивный скалолаз. Отвечает за то, чтобы маршрут был по силам вашей группе.'],
@@ -58,7 +65,8 @@ const G=[['g_greb_new','Александр Гребенюк','Эксперт п�
 if($('gd'))$('gd').innerHTML=G.map((g,i)=>`<button type="button" class="gdb" data-g="${i}"><img src="img/${g[0]}.jpg" alt="${g[1]}" loading="lazy"><b>${g[1]}</b><small>${g[2]}</small></button>`).join('');
 document.querySelectorAll('.gdb,.gm').forEach(b=>b.addEventListener('click',()=>{const i=+b.dataset.g,g=G[i],p=b.closest('.seg').querySelector('.panel');side(p,b);
   const was=b.classList.contains('on');closeAll();if(was)return;b.classList.add('on');openC='g'+i;
-  p.innerHTML=`<img class="pfir g${i%2?' m':''}" src="gear/fir${i%3+1}.webp" alt="" aria-hidden="true" style="--fr:${[-4,5,-6,3][i%4]}deg"><div class="glh"><b>Гид</b><button type="button" class="glx">Свернуть ✕</button></div><div class="gcard"><img src="img/${g[0]}.jpg" alt=""><div><h3>${g[1]}</h3><small>${g[2]}</small></div></div><div class="gnum"><b>${g[3]}</b><span>${g[4]}</span></div><p class="gtxt">${g[5]}</p>`;
+  p.innerHTML=`<img class="pfir g${i%2?' m':''}" src="gear/fir${i%3+1}.webp" alt="" aria-hidden="true" style="--fr:${[-4,5,-6,3][i%4]}deg"><div class="glh"><b>Гид</b><button type="button" class="glx">Свернуть ✕</button></div><div class="gcard hero"><span class="gph"><img src="img/${g[0]}.jpg" alt=""></span><div><h3>${g[1]}</h3><small>${g[2]}</small></div></div><div class="gnum"><b data-n="${g[3]}">${g[3]}</b><span>${g[4]}</span></div><p class="gtxt">${g[5]}</p>`;
+  guideHero(p,i);
   p.classList.add('on')}));
 document.addEventListener('click',e=>{const r=e.target.closest('.tr');if(!r)return;const t=T.find(x=>x.id==r.dataset.id);
   $('mdIn').innerHTML=`${galHTML(t)}<div class="md-b"><small class="lbl" style="margin:0">${TYPES[t.type]} · ${t.reg}</small><h3>${t.name}</h3>
