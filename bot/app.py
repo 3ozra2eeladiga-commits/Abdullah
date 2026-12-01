@@ -1945,7 +1945,8 @@ def shield_text():
     rub = d.get("rub", 0)
     pct = min(100, round(100 * rub / lim)) if lim else 0
     bar = "🟩" * (pct // 10) + "⬜️" * (10 - pct // 10)
-    state = ("⛔️ Лимит дня исчерпан — до полуночи клиентов ведут флористы" if rub >= lim else
+    state = ("⛔️ Лимит месяца исчерпан — до 1-го числа клиентов ведут флористы" if llm.spend_month(d) >= config.LLM_MONTH_RUB else
+             "⛔️ Лимит дня исчерпан — до полуночи клиентов ведут флористы" if rub >= lim else
              "⛔️ Ночной лимит исчерпан — до 07:00 клиентов ведут флористы" if llm._night() and d.get("night_rub", 0) >= night_lim
              else "✅ Работает, всё в норме")
     today = datetime.datetime.now(brain._MSK).strftime("%Y-%m-%d")
@@ -1961,6 +1962,7 @@ def shield_text():
         f"💰 Сегодня: ~{rub:.0f} ₽ из {lim:g} ₽ ({pct}%)",
         bar,
         f"🌙 Ночью (23–07): ~{d.get('night_rub', 0):.0f} ₽ из {night_lim:g} ₽",
+        f"📅 За месяц: ~{llm.spend_month(d):.0f} ₽ из {config.LLM_MONTH_RUB:g} ₽",
         f"🕵️ Проверки: {'включены, ~' + format(d.get('qa_rub', 0), '.0f') + ' ₽ из ' + format(config.QA_DAY_RUB, 'g') + ' ₽' if config.QA_ENABLED else 'выключены'}",
     ]
     if prev.get("date"):

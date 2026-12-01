@@ -69,8 +69,19 @@ def spend_today():
         d = {}
     if d.get("date") != datetime.date.today().isoformat():
         prev = {k: d[k] for k in ("date", "rub", "qa_rub", "night_rub") if k in d} if d.get("date") else d.get("prev")
-        d = {"date": datetime.date.today().isoformat(), "rub": 0.0, "qa_rub": 0.0, "warned": 0, "prev": prev}
+        month = datetime.date.today().strftime("%Y-%m")
+        month_rub = d.get("month_rub", 0.0) + (d.get("rub", 0.0) if d.get("date") else 0.0)
+        if d.get("month") != month:
+            month_rub = 0.0
+        d = {"date": datetime.date.today().isoformat(), "rub": 0.0, "qa_rub": 0.0, "warned": 0, "prev": prev,
+             "month": month, "month_rub": round(month_rub, 2)}
     return d
+
+
+def spend_month(d=None):
+    """Потрачено на ИИ с начала месяца (прошлые дни месяца + сегодня)."""
+    d = d or spend_today()
+    return d.get("month_rub", 0.0) + d.get("rub", 0.0)
 
 
 def _save_spend(d):
@@ -115,6 +126,8 @@ def budget_check():
     d = spend_today()
     if d.get("rub", 0) >= config.LLM_DAY_RUB:
         raise BudgetExceeded(f"дневной лимит на ИИ {config.LLM_DAY_RUB:g} ₽ исчерпан (потрачено ~{d['rub']:.0f} ₽)")
+    if spend_month(d) >= config.LLM_MONTH_RUB:
+        raise BudgetExceeded(f"месячный лимит на ИИ {config.LLM_MONTH_RUB:g} ₽ исчерпан (потрачено ~{spend_month(d):.0f} ₽)")
     if _night() and d.get("night_rub", 0) >= config.LLM_NIGHT_RUB:
         raise BudgetExceeded(f"ночной лимит на ИИ {config.LLM_NIGHT_RUB:g} ₽ исчерпан")
     if _IS_QA and d.get("qa_rub", 0) >= config.QA_DAY_RUB:
