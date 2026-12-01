@@ -367,3 +367,9 @@ document.addEventListener('click',e=>{const b=e.target.closest('.tr-end [data-ac
 
 /* затемнение под открытым окном раздела (телефон): отделяет окно от главной; нажатие мимо окна — закрыть */
 (function(){const sc=$('scrim');if(sc)sc.addEventListener('click',()=>closeAll())})();
+
+/* iPhone не слушается запрета зума в настройках страницы: щипок всё равно увеличивает, тяжёлая страница
+   (видео, размытие) не выдерживает и Safari перезагружает сайт. Поэтому щипок и двойной тап гасим сами. */
+(function(){const no=e=>e.preventDefault();['gesturestart','gesturechange','gestureend'].forEach(t=>document.addEventListener(t,no,{passive:false}));
+ document.addEventListener('touchmove',e=>{if(e.touches.length>1)e.preventDefault()},{passive:false});
+ let last=0;document.addEventListener('touchend',e=>{const n=Date.now();if(n-last<300&&!e.target.closest('input,textarea,select,a,button,[data-i]'))e.preventDefault();last=n},{passive:false})})();
