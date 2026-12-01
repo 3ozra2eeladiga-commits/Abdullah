@@ -185,9 +185,10 @@ document.querySelectorAll('.side').forEach(el=>{el.classList.add('rv');sideIO.ob
 
 /* ===== intro + sound ===== */
 (function(){const intro=$('intro0'),go=$('inGo'),P=$('inP'),bird=$('bird'),br=$('inBr'),stage=$('inStage');let animDone=false,landed=false;
- const imgs=[...document.images];let shown=0;
+ /* ждём только то, что видно сразу (заставка + верх дерева); остальное догружается после входа — на медленном интернете не висим */
+ const imgs=[...document.querySelectorAll('#intro0 img,#hero img,#tours img')];let shown=0;
  let disp=0.1;const t0=performance.now();
- const target=()=>{const n=imgs.filter(i=>i.complete).length,real=n/imgs.length*100,ready=(window.SITE_READY&&animDone)||performance.now()-t0>12000;const timeCap=Math.min(97,(performance.now()-t0)/45);return ready?100:Math.min(97,real,Math.max(timeCap,0.1))};
+ const target=()=>{const n=imgs.filter(i=>i.complete).length,real=n/imgs.length*100,ready=(window.SITE_READY&&animDone)||(animDone&&imgs.every(i=>i.complete)&&performance.now()-t0>2500)||performance.now()-t0>6000;const timeCap=Math.min(97,(performance.now()-t0)/45);return ready?100:Math.min(97,real,Math.max(timeCap,0.1))};
  const fmt=v=>(v>=100?'100':v.toFixed(1).replace('.',','))+'%';
  (function step(){const tg=target();disp+=Math.max(0.1,(tg-disp)*.06)*(disp<tg?1:0);if(disp>tg)disp=tg;if(disp<0.1)disp=0.1;
   P.textContent=(disp<100?'загружаем лес… ':'лес готов · ')+fmt(disp);

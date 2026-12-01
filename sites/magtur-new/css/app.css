@@ -795,3 +795,6 @@ html.muted .gt-strum,html.muted .gt-head{animation-play-state:paused}
 .tr-pr{display:block;margin-top:5px;font:800 .92rem/1 Onest;font-style:normal;color:#2b241c}
 .tr-pr s,.md-pr s{font-weight:500;font-size:.78em;color:#9a856b;margin-left:4px}
 .md-bar .md-pr{font:900 1.2rem/1.1 Onest;letter-spacing:-.01em;margin-bottom:3px}
+
+/* заставка закрывает и полосу под нижней панелью Safari (iOS 26): иначе снизу просвечивает дерево */
+.intr::after{content:"";position:absolute;left:0;right:0;top:100%;height:60vh;background:#e0d4c1;pointer-events:none}
