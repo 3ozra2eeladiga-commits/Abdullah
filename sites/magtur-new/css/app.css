@@ -919,3 +919,5 @@ html.locked body{background:#e0d4c1}
 .tr.tr3 .t3-r b::after,.t3-more::after{display:none!important}
 .tr.tr3 .t3-r b::before{position:relative;z-index:1}
 .t3-more{margin:0 0 0 17px!important}
+/* телефон: окно раздела открывается как карточка тура — по центру экрана, выше, с отступом сверху и снизу */
+@media(max-width:760px){.panel.on{top:calc(var(--vh,1vh)*7)!important;bottom:auto!important;height:calc(var(--vh,1vh)*86)!important;border-radius:24px!important}}
