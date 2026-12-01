@@ -408,3 +408,16 @@ function trRow(t,ti,n){const I=INFO[t.id]||{},r=routeOf(t),dn=`${t.d} ${plural(t
 /* маршрут в карточке списка — просто и понятно без прокрутки: старт ··· «ещё N мест» ··· финиш (весь маршрут — в программе тура) */
 function routeShort(r){const A=r.split(/\s*[➔→]\s*/).filter(Boolean);if(A.length<=3)return A.map((x,i)=>`<b class="${i===0?'s':i===A.length-1?'e':''}">${esc(x)}</b>`).join('');
  const m=A.length-2;return `<b class="s">${esc(A[0])}</b><em class="t3-more">ещё ${m} ${plural(m,'место','места','мест')} в пути</em><b class="e">${esc(A[A.length-1])}</b>`}
+
+/* Гитарист у ствола: нажали — маленькое облачко с короткой фразой (по очереди), само исчезает через 4 с */
+(function(){const g=$('gtr');if(!g)return;g.removeAttribute('aria-hidden');g.setAttribute('role','button');g.setAttribute('aria-label','Гитарист');
+ const L=['Я играю — а вы выбирайте тур спокойно 🎶','Не спешите. Горы подождут.','Наслаждайтесь — у вас всё время мира.','Выберете тур — сыграю громче 🙂'];let i=0,T=0;
+ const b=document.createElement('span');b.className='gt-say';b.setAttribute('aria-live','polite');g.parentNode.appendChild(b);
+ const place=()=>{const r=g.getBoundingClientRect(),P=g.parentNode.getBoundingClientRect();b.style.left=(r.left-P.left+r.width*.12)+'px';b.style.top=(r.top-P.top+r.height*.08)+'px'};
+ g.addEventListener('click',e=>{e.stopPropagation();place();b.textContent=L[i++%L.length];b.classList.remove('on');void b.offsetWidth;b.classList.add('on');clearTimeout(T);T=setTimeout(()=>b.classList.remove('on'),4000)})})();
+
+/* Нажали на живое видео в шапке раздела — голос героя: козлёнок блеет, белка цокает (если звук сайта не выключен) */
+(function(){const SND={'t:horse':'audio/goat.mp3'},A={};
+ document.addEventListener('click',e=>{const v=e.target.closest('.ch-still video');if(!v||document.documentElement.classList.contains('muted'))return;
+  const src=SND[openC];if(!src)return;const a=A[src]||(A[src]=new Audio(src));a.volume=.7;a.currentTime=0;const p=a.play();if(p&&p.catch)p.catch(()=>{});
+  v.parentNode.classList.remove('bump');void v.offsetWidth;v.parentNode.classList.add('bump')})})();

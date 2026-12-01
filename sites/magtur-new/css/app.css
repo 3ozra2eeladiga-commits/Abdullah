@@ -921,3 +921,16 @@ html.locked body{background:#e0d4c1}
 .t3-more{margin:0 0 0 17px!important}
 /* телефон: окно раздела открывается как карточка тура — по центру экрана, выше, с отступом сверху и снизу */
 @media(max-width:760px){.panel.on{top:calc(var(--vh,1vh)*7)!important;bottom:auto!important;height:calc(var(--vh,1vh)*86)!important;border-radius:24px!important}}
+
+/* гитарист нажимается; облачко — маленькое, не мешает */
+.gtr{pointer-events:auto!important;cursor:pointer}
+.gt-say{position:absolute;z-index:6;translate:-10% -100%;max-width:190px;padding:7px 11px;border-radius:12px 12px 12px 3px;background:#fffaf1;color:#2b241c;font:600 .74rem/1.3 Onest;box-shadow:0 8px 18px -10px rgba(40,25,10,.55);opacity:0;scale:.9;transform-origin:0 100%;transition:opacity .3s,scale .3s;pointer-events:none}
+.gt-say.on{opacity:1;scale:1}
+@media(max-width:760px){.gt-say{max-width:150px;font-size:.68rem;padding:6px 9px;translate:-40% -100%}}
+
+/* видео в шапке нажимается: лёгкий «толчок» в ответ */
+.ch-still video{cursor:pointer}
+.ch-still.bump video{animation:stbump .45s ease}
+@keyframes stbump{30%{scale:1.03}100%{scale:1}}
+.gt-say{translate:0 -100%!important}@media(max-width:760px){.gt-say{translate:-30% -100%!important}}
+@media(max-width:760px){.gi[data-c="t:rest"] .tg{margin-top:22px!important}}
