@@ -75,9 +75,9 @@ document.addEventListener('click',e=>{const r=e.target.closest('.tr');if(!r)retu
   $('mdIn').innerHTML=`<div class="md-top">${galHTML(t)}<div class="md-hero"><small>${TYPES[t.type]} · ${t.reg}</small><h3>${t.name}</h3></div></div>
   <div class="md-b${AC?' md-snow':''}">${AC?AC.map(([n,s,y,w,r],i)=>`<img class="md-acc" src="gear/sk_${n}.webp" alt="" aria-hidden="true" style="${s}:${-Math.round(w*.4)}px;top:${y}%;width:${w}px;--ar:${r}deg;--d:${.3+i*.18}s">`).join(''):''}
   <div class="md-f2">${[[MI.cal,t.d+' '+plural(t.d,'день','дня','дней'),t.n+' '+plural(t.n,'ночь','ночи','ночей')],[MI.sea,period(t),'сезон'],[MI.age,'от '+t.age+' лет','возраст'],[MI.mt,DIFF[t.diff]||'для всех','нагрузка']].map(f=>`<div><i>${f[0]}</i><b>${f[1]}</b><small>${f[2]}</small></div>`).join('')}</div>
-  ${progHTML(t)}${P?pdfHTML(t):''}</div>
+  ${progHTML(t)}${P?pdfHTML(t):''}${skiHTML(t)}</div>
   <div class="md-bar"><div><b>${t.d} ${plural(t.d,'день','дня','дней')}</b><small>${period(t)}</small></div><button class="btn solid" type="button" id="mdBook">Хочу этот тур</button></div>`;
-  $('md').hidden=false;if(!(history.state&&history.state.md))history.pushState({md:1},'');$('mdIn').scrollTop=0;startGal();mdNudge();$('mdBook').onclick=()=>{mdHide();if(history.state&&history.state.md)history.replaceState(null,'');window.openBooking&&openBooking(t.id)}});
+  $('md').hidden=false;if(!(history.state&&history.state.md))history.pushState({md:1},'');$('mdIn').scrollTop=0;startGal();mdNudge();skiInit();$('mdBook').onclick=()=>{mdHide();if(history.state&&history.state.md)history.replaceState(null,'');window.openBooking&&openBooking(t.id)}});
 /* программа тура по дням — прямо в карточке, без перехода на другой сайт */
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 /* значок дня: по словам в заголовке и тексте дня (самолёт, дорога, водопад, озеро, лошадь, горы, канатка, лыжи, экскурсия, еда, отдых, тропа) */
@@ -115,6 +115,31 @@ let NUD=0;function mdNudge(){const el=$('mdIn');clearTimeout(NUD);if(matchMedia(
   const H=Math.min(90,innerHeight*.11),T=1300,t0=performance.now();
   (function f(now){if(stop){el.scrollTop=0;return}const k=Math.min(1,(now-t0)/T);el.scrollTop=H*Math.sin(Math.PI*k)*(1-.15*k);if(k<1)requestAnimationFrame(f);else{el.scrollTop=0;if(n>1)NUD=setTimeout(()=>go(n-1),3500)}})(t0)};
  NUD=setTimeout(()=>go(2),1100)}
+/* Карта трасс курорта (лыжные туры): настоящие трассы из OpenStreetMap (js/ski.js), цвет = сложность,
+   линии прорисовываются, по длинным трассам «едут» лыжники-точки; нажатие на трассу — название, длина, высота */
+const SKR={18:'dombay',19:'arkhyz'},SKC=['#3f9a5a','#2f6fc0','#c9413a','#1d1a17','#d9822b'],SKN=['учебная','простая','средняя','сложная','фрирайд'];
+const SKT={dombay:{nm:'Домбая',why:'Чем хорош Домбай',pts:['Старейший горнолыжный курорт Кавказа: здесь катаются с середины прошлого века.','Трассы идут через пихтовый лес Тебердинского заповедника — красиво и меньше ветра.','Наверху — гора Мусса-Ачитара и вид на Домбай-Ульген и Главный Кавказский хребет.'],one:'характер, лес и виды'},
+ arkhyz:{nm:'Архыза',why:'Чем хорош Архыз',pts:['Современный курорт: новые гондолы и широкие ухоженные трассы.','Много простых и средних трасс — спокойно новичкам и семьям, есть где разогнаться опытным.','Трассы названы в честь космоса: рядом крупнейшая обсерватория России в Нижнем Архызе.'],one:'простор, новые подъёмники и длинные спокойные спуски'}};
+function skiHTML(t){const k=SKR[t.id],S=window.SKI&&SKI[k];if(!S)return'';const X=SKT[k],o=SKT[k==='dombay'?'arkhyz':'dombay'];
+ const path=p=>'M'+p.p.map(q=>q.join(',')).join('L');
+ const long=S.pistes.map((p,i)=>[p.l,i]).sort((a,b)=>b[0]-a[0]).slice(0,7).map(a=>a[1]);
+ return `<section class="md-ski" data-k="${k}"><h4>Трассы ${X.nm} <span>карта</span></h4>
+ <div class="sk-st"><div><b>${S.bottom}–${S.top} м</b><small>высота</small></div><div><b>${S.top-S.bottom} м</b><small>перепад</small></div><div><b>≈${S.km} км</b><small>трасс</small></div><div><b>${S.nl}</b><small>подъёмников</small></div></div>
+ <div class="sk-map"><svg viewBox="-20 -20 ${S.w+40} ${S.h+40}" preserveAspectRatio="xMidYMid meet">
+  <g class="sk-l">${S.lifts.map(l=>`<path d="M${l.p[0]}L${l.p[1]}"/><circle cx="${l.p[0][0]}" cy="${l.p[0][1]}" r="4"/><circle cx="${l.p[1][0]}" cy="${l.p[1][1]}" r="4"/>`).join('')}</g>
+  <g class="sk-p">${S.pistes.map((p,i)=>`<path id="skp${i}" d="${path(p)}" pathLength="1" stroke="${SKC[p.d]}"${p.d===4?' class="fr"':''}/>`).join('')}</g>
+  <g class="sk-h">${S.pistes.map((p,i)=>`<path d="${path(p)}" data-i="${i}"/>`).join('')}</g>
+  <g class="sk-r">${long.map((i,j)=>`<circle r="7"><animateMotion dur="${(5+S.pistes[i].l*2.2).toFixed(1)}s" begin="${(1.5+j*.9).toFixed(1)}s" repeatCount="indefinite" calcMode="linear"><mpath href="#skp${i}"/></animateMotion></circle>`).join('')}</g>
+ </svg><div class="sk-tip" hidden></div><span class="sk-hint">Нажмите на трассу</span></div>
+ <div class="sk-lg">${[0,1,2,3,4].filter(d=>S.pistes.some(p=>p.d===d)).map(d=>`<span><i style="background:${SKC[d]}"></i>${SKN[d]}</span>`).join('')}<span><i class="lf"></i>подъёмник</span></div>
+ <div class="sk-why"><b>${X.why}</b><ul>${X.pts.map(x=>`<li>${x}</li>`).join('')}</ul><p>Оба курорта крутые, просто разные: <em>Домбай</em> — ${SKT.dombay.one}; <em>Архыз</em> — ${SKT.arkhyz.one}.</p></div>
+ <small class="sk-src">Карта: © участники OpenStreetMap. Высоты приблизительные.</small></section>`}
+function skiInit(){const m=document.querySelector('#mdIn .sk-map');if(!m)return; const io=new IntersectionObserver(es=>{if(es[0].isIntersecting){m.classList.add('on');io.disconnect()}},{root:$('mdIn'),threshold:.25});io.observe(m);
+ const D=SKI[m.closest('.md-ski').dataset.k],tip=m.querySelector('.sk-tip');
+ m.querySelector('.sk-h').addEventListener('click',e=>{const h=e.target.closest('[data-i]');if(!h)return;const i=+h.dataset.i,p=D.pistes[i];
+  m.querySelectorAll('.sk-p path').forEach((x,j)=>x.classList.toggle('dim',j!==i));m.classList.add('sel');
+  tip.innerHTML=`<i style="background:${SKC[p.d]}"></i><b>${esc(p.n||'Трасса без названия')}</b><small>${SKN[p.d]} · ${p.l.toFixed(1).replace('.',',')} км · ${p.t} → ${p.b} м · перепад ${p.t-p.b} м</small>`;tip.hidden=false});
+ m.addEventListener('click',e=>{if(!e.target.closest('[data-i]')&&!e.target.closest('.sk-tip')){m.classList.remove('sel');m.querySelectorAll('.sk-p path').forEach(x=>x.classList.remove('dim'));tip.hidden=true}})}
 /* закрыть карточку: крестик, тап мимо, Esc и кнопка «Назад» браузера/свайп назад */
 const mdHide=()=>{$('md').hidden=true;clearInterval(GT)};
 const mdClose=()=>{if(history.state&&history.state.md)history.back();else mdHide()};

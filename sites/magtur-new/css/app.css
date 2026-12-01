@@ -749,3 +749,36 @@ html.muted .gt-strum,html.muted .gt-head{animation-play-state:paused}
 .md-pdf b{display:block;font:800 .98rem/1.2 Onest}
 .md-pdf small{display:block;margin-top:2px;font:400 .8rem/1.35 Onest;color:#7a6550}
 .md-pdf em{font:700 .62rem/1 "JetBrains Mono",monospace;letter-spacing:.12em;font-style:normal;color:#9a856b;border:1px solid rgba(43,36,28,.2);border-radius:6px;padding:5px 6px}
+
+/* Карта трасс курорта в карточке лыжного тура */
+.md-ski{position:relative;z-index:1;margin:22px 0 6px}
+.md-ski h4{margin:0 0 10px;font:900 1.15rem/1 Onest;letter-spacing:-.02em;color:#2b241c}
+.md-ski h4 span{font:700 .6rem/1 "JetBrains Mono",monospace;letter-spacing:.14em;text-transform:uppercase;color:#9a856b;margin-left:6px}
+.sk-st{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:10px}
+.sk-st div{background:#fff;border-radius:12px;padding:9px 8px;box-shadow:0 4px 12px -9px rgba(40,25,10,.4)}
+.sk-st b{display:block;font:800 .86rem/1.15 Onest;color:#2b241c;white-space:nowrap}.sk-st small{font:400 .7rem/1.2 Onest;color:#7a6550}
+.sk-map{position:relative;border-radius:18px;overflow:hidden;background:radial-gradient(120% 90% at 30% 10%,#fbfcfd 0,#e9eef1 55%,#d9e1e6 100%);box-shadow:inset 0 0 0 1px rgba(43,36,28,.08)}
+.sk-map svg{display:block;width:100%;height:auto;max-height:calc(var(--vh,1vh)*62)}
+.sk-l path{stroke:#6b5a48;stroke-width:2.2;stroke-dasharray:7 6;fill:none;opacity:.7}.sk-l circle{fill:#fff;stroke:#6b5a48;stroke-width:2}
+.sk-p path{fill:none;stroke-width:5.5;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:1;stroke-dashoffset:1;transition:opacity .3s}
+.sk-p path.fr{stroke-width:4;opacity:.85}
+.sk-map.on .sk-p path{animation:skdraw 2.2s cubic-bezier(.4,.1,.2,1) forwards}
+.sk-map.on .sk-p path:nth-child(3n+1){animation-delay:.25s}.sk-map.on .sk-p path:nth-child(3n+2){animation-delay:.5s}
+@keyframes skdraw{to{stroke-dashoffset:0}}
+.sk-p path.dim{opacity:.15}.sk-map.sel .sk-r{opacity:.25}
+.sk-h path{fill:none;stroke:transparent;stroke-width:26;cursor:pointer;pointer-events:stroke}
+.sk-r circle{fill:#fff;stroke:#2b241c;stroke-width:3;opacity:0}.sk-map.on .sk-r circle{animation:skin .4s 2.4s forwards}@keyframes skin{to{opacity:1}}
+.sk-tip{position:relative;margin:0 8px 8px;display:grid;grid-template-columns:12px 1fr;gap:4px 10px;align-items:center;padding:10px 12px;border-radius:14px;background:rgba(43,36,28,.92);color:#f3e3c4;animation:pin .25s ease}
+.sk-tip[hidden]{display:none}.sk-tip i{width:12px;height:12px;border-radius:50%;box-shadow:0 0 0 2px #fff}
+.sk-tip b{font:800 .95rem/1.2 Onest;color:#fff}.sk-tip small{grid-column:2;font:400 .78rem/1.3 Onest}
+.sk-hint{position:absolute;left:10px;top:10px;font:700 .58rem/1 "JetBrains Mono",monospace;letter-spacing:.12em;text-transform:uppercase;color:#6b5a48;background:rgba(255,255,255,.8);padding:6px 8px;border-radius:99px}
+.sk-map.sel .sk-hint{display:none}
+.sk-lg{display:flex;flex-wrap:wrap;gap:6px 14px;margin:10px 2px 0;font:500 .76rem/1 Onest;color:#5b4a36}
+.sk-lg span{display:inline-flex;align-items:center;gap:6px}.sk-lg i{width:16px;height:5px;border-radius:3px}
+.sk-lg i.lf{background:repeating-linear-gradient(90deg,#6b5a48 0 4px,transparent 4px 7px);height:2px}
+.sk-why{margin-top:14px;padding:14px 16px;border-radius:16px;background:#2b241c;color:#e6d4b4}
+.sk-why b{display:block;font:900 1rem/1.2 Onest;color:#fff;margin-bottom:6px}
+.sk-why ul{margin:0;padding-left:18px;font:400 .86rem/1.45 Onest}.sk-why li{margin:3px 0}
+.sk-why p{margin:10px 0 0;font:400 .84rem/1.45 Onest;color:#d9c6a6}.sk-why em{font-style:normal;font-weight:800;color:#f3e3c4}
+.sk-src{display:block;margin-top:8px;font:400 .68rem/1.3 Onest;color:#9a856b}
+@media (prefers-reduced-motion:reduce){.sk-p path{stroke-dashoffset:0!important;animation:none!important}.sk-r{display:none}}
