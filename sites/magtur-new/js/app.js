@@ -397,7 +397,7 @@ function routeOf(t){const I=INFO[t.id];if(I&&I.r)return I.r;const P=window.PROG&
 function trRow(t,ti,n){const I=INFO[t.id]||{},r=routeOf(t),dn=`${t.d} ${plural(t.d,'день','дня','дней')}${t.n?` / ${t.n} ${plural(t.n,'ночь','ночи','ночей')}`:''}`;
  const chips=[I.g?`группа до ${I.g} человек`:'',`от ${I.a||t.age} лет`,I.s?`<em class="h">сложность: ${I.s}/10</em>`:(DIFF[t.diff]?`<em class="h">нагрузка: ${DIFF[t.diff]}</em>`:'')].filter(Boolean).map(c=>c.startsWith('<em')?c:`<em>${c}</em>`).join('');
  return `<button type="button" class="tr tr3" data-id="${t.id}"${n>1?` data-n="${ti+1} из ${n}"`:''} style="--k:${Math.min(ti,8)}">
- <img class="t3-i" src="${t.img}" alt="" loading="lazy">
+ <img class="t3-i" src="${t.img}" alt="" decoding="async">
  <span class="t3-b"><small class="t3-k">${dn} · ${KIND[t.type]||''}</small><b class="t3-t">${short(t.name)}</b>
  <span class="t3-c">${chips}</span>
  ${r?`<span class="t3-r" aria-label="Маршрут: ${esc(r)}">${routeShort(r)}</span>`:''}
@@ -433,3 +433,11 @@ function routeShort(r){const A=r.split(/\s*[➔→]\s*/).filter(Boolean);if(A.le
  document.querySelectorAll('video').forEach(lock);new MutationObserver(M=>M.forEach(r=>r.addedNodes.forEach(n=>{if(n.nodeType!==1)return;if(n.tagName==='VIDEO')lock(n);n.querySelectorAll&&n.querySelectorAll('video').forEach(lock)}))).observe(document.body,{childList:true,subtree:true});
  /* Android: долгое нажатие на картинку не открывает меню */
  document.addEventListener('touchstart',e=>{const t=e.target;if(t.tagName==='IMG'||t.tagName==='VIDEO')t.style.webkitTouchCallout='none'},{passive:true})})();
+
+/* Фото туров заранее: пока человек смотрит дерево, тихо загружаем и распаковываем обложки туров, шапки разделов
+   и первые фото галерей — окно открывается сразу целиком, без пустых мест, которые потом «проявляются» */
+(function(){let done=false;const urls=()=>{const U=new Set();T.forEach(t=>{U.add(t.img);const g=(GAL[t.id]||[])[0];if(g)U.add('img/gal/'+g)});
+ Object.keys(CATX).forEach(k=>U.add('img/cat/'+k.replace(':','-').replace(/-$/,'')+'.webp'));U.add('img/cat/all.webp');Object.values(STILL).forEach(v=>U.add('gear/'+v[0]+'.webp'));return[...U]};
+ function go(){if(done)return;done=true;const L=urls();let i=0;const next=()=>{if(i>=L.length)return;const im=new Image();im.decoding='async';im.src=L[i++];
+  (im.decode?im.decode():Promise.resolve()).catch(()=>{}).then(()=>setTimeout(next,40))};for(let k=0;k<4;k++)next()}
+ window.addEventListener('siteready',()=>setTimeout(go,300));const b=$('inGo');if(b)b.addEventListener('click',()=>setTimeout(go,800));setTimeout(go,9000)})();
