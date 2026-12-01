@@ -806,3 +806,35 @@ html.muted .gt-strum,html.muted .gt-head{animation-play-state:paused}
 @keyframes inshk{0%,100%{transform:translateX(0)}20%{transform:translateX(-7px)}40%{transform:translateX(6px)}60%{transform:translateX(-4px)}80%{transform:translateX(2px)}}
 .in-p{visibility:hidden}.in-p.hint{visibility:visible;color:#6b5a48;font-size:.72rem}
 @media(max-width:760px){.in-go{min-width:200px}}
+
+/* Компьютер: окно раздела/гида — по центру экрана, «стекло» на затемнённом размытом фоне (как на телефоне), шире и удобнее */
+@media(min-width:761px){
+ .scrim{display:block;position:fixed;inset:0;z-index:29;background:rgba(28,20,12,.42);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);opacity:0;pointer-events:none;transition:opacity .35s ease}
+ body:has(.panel.on) .scrim{opacity:1;pointer-events:auto}
+ .panel.on,.panel.on.bigp{position:fixed!important;left:50%!important;right:auto!important;top:50%!important;bottom:auto!important;translate:-50% -50%;width:min(560px,92vw)!important;max-height:min(86vh,900px)!important;z-index:30;border-radius:24px;padding:18px;
+  border:1px solid rgba(255,255,255,.7)!important;box-shadow:0 0 0 1px rgba(43,36,28,.12),0 40px 90px -20px rgba(15,9,4,.6),inset 0 1px 0 rgba(255,255,255,.8)!important;background:rgba(246,240,230,.86)!important;-webkit-backdrop-filter:blur(14px)!important;backdrop-filter:blur(14px)!important}
+ .panel.on .ch{margin:-18px -18px 8px;padding:18px 18px 12px}
+}
+@media(min-width:1600px){.panel.on,.panel.on.bigp{zoom:1.15}}
+
+/* Компьютер: окна горизонтальные.
+   Раздел: слева шапка (видео/фото, название, описание), справа туры в две колонки.
+   Карточка тура: слева фото, справа описание, программа и кнопка. */
+@media(min-width:1000px){
+ .panel.on:has(.ch),.panel.on.bigp:has(.ch){width:min(1120px,94vw)!important;display:grid!important;grid-template-columns:330px 1fr 1fr;gap:0 14px;align-content:start;align-items:start}
+ .panel.on:has(.ch) .ch{grid-column:1;grid-row:1 / span 30;position:sticky!important;top:0!important;margin:0!important;padding:0!important;background:none!important;box-shadow:none!important}
+ .panel.on:has(.ch) .tr{grid-column:auto;margin:0 0 12px!important;height:calc(100% - 12px)}
+ .panel.on:has(.ch) .tr-end{grid-column:2 / span 2;margin-top:2px}
+ .panel.on:has(.ch) .ch-still{width:100%!important}
+ .panel.on:has(.ch) .ch-ban{height:200px}
+ .panel.on:has(.ch) .tr.tr2.big .tr-i{aspect-ratio:16/8}
+ .md-box{width:min(1180px,94vw)!important}
+ #mdIn{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);grid-template-rows:1fr auto;max-height:min(88vh,860px)!important;height:min(88vh,860px)}
+ #mdIn>.md-top{grid-column:1;grid-row:1 / span 2;position:sticky;top:0;height:min(88vh,860px);overflow:hidden}
+ #mdIn .md-top .mg,#mdIn .md-top .mtrack{height:100%}
+ #mdIn .md-top .mtrack img{aspect-ratio:auto!important;height:100%;object-fit:cover}
+ #mdIn{overflow:hidden!important;grid-template-rows:minmax(0,1fr) auto}
+ #mdIn>.md-b{grid-column:2;grid-row:1;align-self:stretch;overflow-y:auto;overscroll-behavior:contain;min-height:0}
+ #mdIn>.md-bar{grid-column:2;grid-row:2;position:relative!important}
+ .panel.on:has(.ch){height:auto!important;min-height:0!important}
+}
