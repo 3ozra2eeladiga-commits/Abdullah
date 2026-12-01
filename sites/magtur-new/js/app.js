@@ -417,7 +417,7 @@ function routeShort(r){const A=r.split(/\s*[➔→]\s*/).filter(Boolean);if(A.le
  g.addEventListener('click',e=>{e.stopPropagation();place();b.textContent=L[i++%L.length];b.classList.remove('on');void b.offsetWidth;b.classList.add('on');clearTimeout(T);T=setTimeout(()=>b.classList.remove('on'),4000)})})();
 
 /* Нажали на живое видео в шапке раздела — голос героя: козлёнок блеет, белка цокает (если звук сайта не выключен) */
-(function(){const SND={'t:horse':'audio/goat2.mp3'},A={};
+(function(){const SND={'t:horse':'audio/goat3.mp3'},A={};
  document.addEventListener('click',e=>{const v=e.target.closest('.ch-still video');if(!v||document.documentElement.classList.contains('muted'))return;
   const src=SND[openC];if(!src)return;const a=A[src]||(A[src]=new Audio(src));a.volume=.7;a.currentTime=0;const p=a.play();if(p&&p.catch)p.catch(()=>{});
   v.parentNode.classList.remove('bump');void v.offsetWidth;v.parentNode.classList.add('bump')})})();
