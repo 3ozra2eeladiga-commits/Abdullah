@@ -77,7 +77,7 @@ document.addEventListener('click',e=>{const r=e.target.closest('.tr');if(!r)retu
   <div class="md-f2">${[[MI.cal,t.d+' '+plural(t.d,'день','дня','дней'),t.n+' '+plural(t.n,'ночь','ночи','ночей')],[MI.sea,period(t),'сезон'],[MI.age,'от '+t.age+' лет','возраст'],[MI.mt,DIFF[t.diff]||'для всех','нагрузка']].map(f=>`<div><i>${f[0]}</i><b>${f[1]}</b><small>${f[2]}</small></div>`).join('')}</div>
   ${progHTML(t)}${P?pdfHTML(t):''}</div>
   <div class="md-bar"><div><b>${t.d} ${plural(t.d,'день','дня','дней')}</b><small>${period(t)}</small></div><button class="btn solid" type="button" id="mdBook">Хочу этот тур</button></div>`;
-  $('md').hidden=false;if(!(history.state&&history.state.md))history.pushState({md:1},'');$('mdIn').scrollTop=0;startGal();$('mdBook').onclick=()=>{mdHide();if(history.state&&history.state.md)history.replaceState(null,'');window.openBooking&&openBooking(t.id)}});
+  $('md').hidden=false;if(!(history.state&&history.state.md))history.pushState({md:1},'');$('mdIn').scrollTop=0;startGal();mdNudge();$('mdBook').onclick=()=>{mdHide();if(history.state&&history.state.md)history.replaceState(null,'');window.openBooking&&openBooking(t.id)}});
 /* программа тура по дням — прямо в карточке, без перехода на другой сайт */
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 /* значок дня: по словам в заголовке и тексте дня (самолёт, дорога, водопад, озеро, лошадь, горы, канатка, лыжи, экскурсия, еда, отдых, тропа) */
@@ -107,6 +107,14 @@ function progHTML(t){const D=window.PROG&&PROG[t.id];if(!D||!D.length)return'';
  return `<section class="md-prog" id="mdProgBox"><h4>Программа <span>${t.d} ${plural(t.d,'день','дня','дней')}</span></h4><div class="tl">${D.map((d,i)=>`<details class="pd"><summary>${pIcon(d,i,D.length)}<em>${esc(d[0])}</em><b>${esc(d[1])}</b></summary><p>${esc(d[2]).replace(/\n/g,'<br>')}</p></details>`).join('')}</div></section>`}
 /* PDF программы (pdf/magtur-{id}.pdf, собирается tools/make_pdf.js) — скачать заранее, в горах откроется без интернета */
 const pdfHTML=t=>`<a class="md-pdf" href="pdf/magtur-${t.id}.pdf" download="МАГТУР — ${esc(short(t.name))} — программа.pdf"><i aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3.5v11"/><path d="M7.5 10.5L12 15l4.5-4.5"/><path d="M4.5 16.5v2.5a1.5 1.5 0 0 0 1.5 1.5h12a1.5 1.5 0 0 0 1.5-1.5v-2.5"/></svg></i><span><b>Программа в PDF</b><small>Сохраните на телефон — в горах откроется без интернета</small></span><em>~1 МБ</em></a>`;
+/* подсказка «листайте вниз»: карточка сама чуть съезжает вниз и возвращается (2 раза, второй — через 3,5 с);
+   если человек уже трогает или листает — не мешаем */
+let NUD=0;function mdNudge(){const el=$('mdIn');clearTimeout(NUD);if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+ let stop=false;const off=()=>{stop=true};['touchstart','wheel','pointerdown'].forEach(e=>el.addEventListener(e,off,{once:true,passive:true}));
+ const go=(n)=>{if(stop||$('md').hidden||el.scrollTop>4||el.scrollHeight<=el.clientHeight+60)return;
+  const H=Math.min(90,innerHeight*.11),T=1300,t0=performance.now();
+  (function f(now){if(stop){el.scrollTop=0;return}const k=Math.min(1,(now-t0)/T);el.scrollTop=H*Math.sin(Math.PI*k)*(1-.15*k);if(k<1)requestAnimationFrame(f);else{el.scrollTop=0;if(n>1)NUD=setTimeout(()=>go(n-1),3500)}})(t0)};
+ NUD=setTimeout(()=>go(2),1100)}
 /* закрыть карточку: крестик, тап мимо, Esc и кнопка «Назад» браузера/свайп назад */
 const mdHide=()=>{$('md').hidden=true;clearInterval(GT)};
 const mdClose=()=>{if(history.state&&history.state.md)history.back();else mdHide()};
