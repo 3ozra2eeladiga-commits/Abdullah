@@ -867,3 +867,4 @@ html.locked body{background:#e0d4c1}
 .scrim{top:-60vh!important;bottom:-60vh!important}
 .md:not([hidden]){box-shadow:0 0 0 60vh rgba(60,45,30,.35)}
 .bks:not([hidden]){box-shadow:0 0 0 60vh rgba(40,28,18,.35)}
+.ch-still video{background:#f3ece1!important}
