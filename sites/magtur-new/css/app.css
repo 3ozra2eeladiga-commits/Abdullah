@@ -862,3 +862,8 @@ html.locked body{background:#e0d4c1}
 .ch-still .ch-x{right:6px!important;top:6px!important}
 @media(min-width:1000px){.panel.on:has(.ch-still),.panel.on.bigp:has(.ch-still){width:min(1260px,95vw)!important;grid-template-columns:480px 1fr 1fr!important}}
 @media(min-width:1000px){.panel.on.bigp:has(.ch){height:auto!important;min-height:0!important}}
+
+/* iPhone (iOS 26): затемнение под окнами должно уходить и под верхнюю/нижнюю панели Safari, а не обрываться у их края */
+.scrim{top:-60vh!important;bottom:-60vh!important}
+.md:not([hidden]){box-shadow:0 0 0 60vh rgba(60,45,30,.35)}
+.bks:not([hidden]){box-shadow:0 0 0 60vh rgba(40,28,18,.35)}
