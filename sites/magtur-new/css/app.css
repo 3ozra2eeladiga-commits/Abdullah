@@ -940,8 +940,6 @@ html.locked body{background:#e0d4c1}
 @media(max-width:760px){.gt-say{translate:-100% -50%!important}}
 
 /* Защита фото: гиды не увеличиваются; картинки нельзя перетащить, выделить, сохранить долгим нажатием на iPhone */
-.gm:hover img{transform:none!important}
-.gcard.hero .gph img{animation:none!important}
 img,video{-webkit-user-drag:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 .gm img,.gph img,.gdb img{pointer-events:none}
 .gph{position:relative}.gph::before{content:"";position:absolute;inset:0;z-index:2}
