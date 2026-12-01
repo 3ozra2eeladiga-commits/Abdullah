@@ -21,7 +21,7 @@ document.querySelectorAll('.seg .gi').forEach(b=>b.addEventListener('click',()=>
   const k=openC,CX=CATX[k]||CATX['all:'];
   const FI=['t:hike','r:kbr','t:horse','t:ski','t:bus','t:rest','all:'].indexOf(k),fv=(FI<0?0:FI)%3+1,fm=FI%2?' m':'';
   p.innerHTML=`<div class="ch">${STILL[k]?`<div class="ch-still"><video autoplay muted loop playsinline preload="auto" poster="gear/${STILL[k][0]}.webp" aria-label="${STILL[k][1]}"><source src="gear/${STILL[k][0]}.mp4" type="video/mp4"><source src="gear/${STILL[k][0]}.webm" type="video/webm"></video><button type="button" class="glx ch-x" aria-label="Свернуть">✕</button></div><div class="ch-cap2"><small>${L.length} ${plural(L.length,'тур','тура','туров')}</small><h3>${nm}</h3></div>`:`<div class="ch-ban"><img src="img/cat/${CX[0]}.webp" alt=""><div class="ch-cap"><small>${L.length} ${plural(L.length,'тур','тура','туров')}</small><h3>${nm}</h3></div><button type="button" class="glx ch-x" aria-label="Свернуть">✕</button></div>`}<p class="ch-p">${CX[1]}</p></div>${L.map((t,ti)=>trRow(t,ti,L.length)).join('')}<div class="tr-end" style="--k:${Math.min(L.length,8)}"><div class="tr-end-h"><img src="icon.png" alt=""><div><b>Не нашли подходящий?</b><small>МАГТУР соберёт тур под вас — под ваши даты, место, компанию и силы</small></div></div><button type="button" class="btn solid" data-act="book" data-k="${k}">Подобрать тур</button>${k!=='all:'?`<button type="button" class="tr-end-a" data-act="all">Смотреть все ${T.length} ${plural(T.length,'тур','тура','туров')} →</button>`:''}</div>`;
-  p.classList.toggle('bigp',L.length<=3);p.classList.add('on')}));
+  p.classList.toggle('bigp',L.length<=3);useReadyVideo(p,k);p.classList.add('on')}));
 document.addEventListener('click',e=>{if(e.target.closest('.glx')){closeAll();return}if(!openC)return;if(e.target.closest('.panel,.gi,.gdb,.gm,.md'))return;closeAll()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeAll()});
 const AL=new Map();
@@ -434,10 +434,18 @@ function routeShort(r){const A=r.split(/\s*[➔→]\s*/).filter(Boolean);if(A.le
  /* Android: долгое нажатие на картинку не открывает меню */
  document.addEventListener('touchstart',e=>{const t=e.target;if(t.tagName==='IMG'||t.tagName==='VIDEO')t.style.webkitTouchCallout='none'},{passive:true})})();
 
-/* Фото туров заранее: пока человек смотрит дерево, тихо загружаем и распаковываем обложки туров, шапки разделов
-   и первые фото галерей — окно открывается сразу целиком, без пустых мест, которые потом «проявляются» */
-(function(){let done=false;const urls=()=>{const U=new Set();T.forEach(t=>{U.add(t.img);const g=(GAL[t.id]||[])[0];if(g)U.add('img/gal/'+g)});
- Object.keys(CATX).forEach(k=>U.add('img/cat/'+k.replace(':','-').replace(/-$/,'')+'.webp'));U.add('img/cat/all.webp');Object.values(STILL).forEach(v=>U.add('gear/'+v[0]+'.webp'));return[...U]};
- function go(){if(done)return;done=true;const L=urls();let i=0;const next=()=>{if(i>=L.length)return;const im=new Image();im.decoding='async';im.src=L[i++];
-  (im.decode?im.decode():Promise.resolve()).catch(()=>{}).then(()=>setTimeout(next,40))};for(let k=0;k<4;k++)next()}
- window.addEventListener('siteready',()=>setTimeout(go,300));const b=$('inGo');if(b)b.addEventListener('click',()=>setTimeout(go,800));setTimeout(go,9000)})();
+/* Заранее, в фоне и без рывков: после входа, когда браузер свободен, по одному загружаем обложки туров и шапки разделов,
+   а живые видео разделов (белка, козлёнок, лисёнок) держим готовыми — окно открывается сразу, видео сразу играет */
+const VID={};
+(function(){let done=false;
+ const idle=f=>(window.requestIdleCallback?requestIdleCallback(f,{timeout:1500}):setTimeout(f,200));
+ function videos(){Object.values(STILL).forEach(([n,al])=>{if(VID[n])return;const v=document.createElement('video');v.muted=true;v.loop=true;v.playsInline=true;v.setAttribute('playsinline','');v.setAttribute('muted','');v.preload='auto';v.poster='gear/'+n+'.webp';v.setAttribute('aria-label',al);
+  v.setAttribute('controlsList','nodownload');v.setAttribute('disablePictureInPicture','');
+  v.innerHTML=`<source src="gear/${n}.mp4" type="video/mp4"><source src="gear/${n}.webm" type="video/webm">`;v.load();VID[n]=v})}
+ function imgs(){const U=new Set();T.forEach(t=>U.add(t.img));Object.keys(CATX).forEach(k=>U.add('img/cat/'+(k==='all:'?'all':k.replace(':','-'))+'.webp'));
+  const L=[...U];let i=0;const next=()=>{if(i>=L.length)return;const im=new Image();im.onload=im.onerror=()=>idle(next);im.src=L[i++]};idle(next)}
+ function go(){if(done)return;done=true;idle(videos);setTimeout(imgs,1500)}
+ const b=$('inGo');if(b)b.addEventListener('click',()=>setTimeout(go,2500));setTimeout(go,12000)})();
+/* окно раздела: вместо нового видео ставим уже загруженное — играет сразу, без «фото, потом видео» */
+function useReadyVideo(p,k){const st=STILL[k];if(!st)return;const v=VID[st[0]],old=p.querySelector('.ch-still video');if(!v||!old)return;
+ old.replaceWith(v);v.currentTime=0;const pr=v.play();if(pr&&pr.catch)pr.catch(()=>{})}
