@@ -851,3 +851,7 @@ html.muted .gt-strum,html.muted .gt-head{animation-play-state:paused}
  .panel.on .tr-end .btn{width:auto!important;padding:11px 22px!important;font-size:.92rem;white-space:nowrap}
  .panel.on .tr-end .tr-end-a{grid-column:1 / -1;justify-self:start;padding:0 0 0 64px}
 }
+
+/* пока на экране заставка, сайт под ней скрыт целиком: на iPhone (iOS 26) под прозрачной нижней панелью Safari иначе видно дерево */
+html.locked .page,html.locked .snd{visibility:hidden}
+html.locked body{background:#e0d4c1}
