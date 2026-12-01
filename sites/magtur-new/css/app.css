@@ -961,3 +961,8 @@ img,video{-webkit-user-drag:none;user-select:none;-webkit-user-select:none;-webk
  .t3-p b{font-size:1.05rem}.t3-go{padding:8px 12px;font-size:.78rem}
 }
 @media(max-width:760px){.panel .tr.tr3 .t3-i{aspect-ratio:16/6.4!important;height:auto!important}}
+/* Окно гида на телефоне — как раньше: небольшая карточка снизу по высоте содержимого (высокое окно — только у разделов с турами) */
+@media(max-width:760px){.panel.on:not(:has(.ch)){top:auto!important;bottom:8px!important;height:auto!important;max-height:calc(var(--vh,1vh)*70)!important}}
+/* Граница шапки раздела и списка туров — не резкая линия, а «стекло»: фото туров уходят под шапку и плавно размываются */
+.panel .ch{box-shadow:none!important}
+.panel .ch::after{content:"";position:absolute;left:0;right:0;bottom:-26px;height:26px;pointer-events:none;background:linear-gradient(180deg,rgba(243,236,225,.92),rgba(243,236,225,0));-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);-webkit-mask-image:linear-gradient(180deg,#000,transparent);mask-image:linear-gradient(180deg,#000,transparent)}
