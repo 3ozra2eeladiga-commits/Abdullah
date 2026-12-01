@@ -191,7 +191,8 @@ document.querySelectorAll('.side').forEach(el=>{el.classList.add('rv');sideIO.ob
  const target=()=>{const n=imgs.filter(i=>i.complete).length,real=n/imgs.length*100,ready=(window.SITE_READY&&animDone)||(animDone&&imgs.every(i=>i.complete)&&performance.now()-t0>2500)||performance.now()-t0>6000;const timeCap=Math.min(97,(performance.now()-t0)/45);return ready?100:Math.min(97,real,Math.max(timeCap,0.1))};
  const fmt=v=>(v>=100?'100':v.toFixed(1).replace('.',','))+'%';
  (function step(){const tg=target();disp+=Math.max(0.1,(tg-disp)*.06)*(disp<tg?1:0);if(disp>tg)disp=tg;if(disp<0.1)disp=0.1;
-  P.textContent=(disp<100?'загружаем лес… ':'лес готов · ')+fmt(disp);
+  if(!P.classList.contains('hint'))P.textContent=(disp<100?'загружаем лес… ':'лес готов · ')+fmt(disp);
+  go.style.setProperty('--p',Math.min(100,disp).toFixed(1)+'%');if(disp<100)go.textContent='Загрузка '+Math.floor(disp)+'%';
   if(disp>=100){go.disabled=false;go.classList.add('ready');go.textContent='Войти в лес';return}requestAnimationFrame(step)})();
  async function place(){await br.decode().catch(()=>{});const A=await alpha(br),sr=stage.getBoundingClientRect(),r=br.getBoundingClientRect(),x=r.left+r.width*.62,y=branchY(br,A,x)||r.top+r.height*.5;
   const bw=bird.offsetWidth,bh=bw*80/120;stage.style.setProperty('--lx',(x-sr.left-bw*.5)+'px');stage.style.setProperty('--ly',(y-sr.top-bh*.86)+'px');
@@ -376,3 +377,9 @@ document.addEventListener('click',e=>{const b=e.target.closest('.tr-end [data-ac
 (function(){const no=e=>e.preventDefault();['gesturestart','gesturechange','gestureend'].forEach(t=>document.addEventListener(t,no,{passive:false}));
  document.addEventListener('touchmove',e=>{if(e.touches.length>1)e.preventDefault()},{passive:false});
  let last=0;document.addEventListener('touchend',e=>{const n=Date.now();if(n-last<300&&!e.target.closest('input,textarea,select,a,button,[data-i]'))e.preventDefault();last=n},{passive:false})})();
+
+/* заставка: пока грузится, кнопка сама показывает загрузку (заполняется); нажали раньше времени — кнопка качнётся и скажет «секунду» */
+(function(){const go=$('inGo'),box=go&&go.parentNode;if(!box)return;
+ box.addEventListener('pointerdown',e=>{if(!go.disabled)return;const r=go.getBoundingClientRect();if(e.clientY<r.top-20||e.clientY>r.bottom+20)return;
+  go.classList.remove('shake');void go.offsetWidth;go.classList.add('shake');const t=go.textContent;go.dataset.wait='1';
+  const P=$('inP');if(P){P.classList.add('hint');P.textContent='Секунду, лес почти загрузился…';clearTimeout(box._h);box._h=setTimeout(()=>P.classList.remove('hint'),2200)}})})();
