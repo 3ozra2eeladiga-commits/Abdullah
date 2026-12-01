@@ -421,3 +421,10 @@ function routeShort(r){const A=r.split(/\s*[➔→]\s*/).filter(Boolean);if(A.le
  document.addEventListener('click',e=>{const v=e.target.closest('.ch-still video');if(!v||document.documentElement.classList.contains('muted'))return;
   const src=SND[openC];if(!src)return;const a=A[src]||(A[src]=new Audio(src));a.volume=.7;a.currentTime=0;const p=a.play();if(p&&p.catch)p.catch(()=>{});
   v.parentNode.classList.remove('bump');void v.offsetWidth;v.parentNode.classList.add('bump')})})();
+
+/* Защита фото от скачивания: без меню «Сохранить картинку», без перетаскивания, без горячих клавиш инструментов разработчика.
+   Полностью запретить нельзя (скриншот, меню браузера), но обычному человеку скачать станет сложно. */
+(function(){const no=e=>{e.preventDefault();return false};
+ document.addEventListener('contextmenu',no);document.addEventListener('dragstart',e=>{if(e.target.closest&&e.target.closest('img,video'))no(e)});
+ document.addEventListener('keydown',e=>{const k=(e.key||'').toLowerCase(),m=e.ctrlKey||e.metaKey;
+  if(e.key==='F12'||(m&&e.shiftKey&&['i','j','c'].includes(k))||(m&&e.altKey&&['i','j','c','u'].includes(k))||(m&&['u','s'].includes(k)))no(e)},true)})();
