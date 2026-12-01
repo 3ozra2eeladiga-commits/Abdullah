@@ -934,3 +934,7 @@ html.locked body{background:#e0d4c1}
 @keyframes stbump{30%{scale:1.03}100%{scale:1}}
 .gt-say{translate:0 -100%!important}@media(max-width:760px){.gt-say{translate:-30% -100%!important}}
 @media(max-width:760px){.gi[data-c="t:rest"] .tg{margin-top:22px!important}}
+/* гитарист поверх «корней»: нажатие на него не открывает окно с кольцами; облачко — слева от него, не на подписях дерева */
+.gtr{z-index:5!important}
+.gt-say{translate:-100% -50%!important;border-radius:12px 12px 3px 12px!important}
+@media(max-width:760px){.gt-say{translate:-100% -50%!important}}

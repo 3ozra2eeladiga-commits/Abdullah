@@ -413,7 +413,7 @@ function routeShort(r){const A=r.split(/\s*[➔→]\s*/).filter(Boolean);if(A.le
 (function(){const g=$('gtr');if(!g)return;g.removeAttribute('aria-hidden');g.setAttribute('role','button');g.setAttribute('aria-label','Гитарист');
  const L=['Я играю — а вы выбирайте тур спокойно 🎶','Не спешите. Горы подождут.','Наслаждайтесь — у вас всё время мира.','Выберете тур — сыграю громче 🙂'];let i=0,T=0;
  const b=document.createElement('span');b.className='gt-say';b.setAttribute('aria-live','polite');g.parentNode.appendChild(b);
- const place=()=>{const r=g.getBoundingClientRect(),P=g.parentNode.getBoundingClientRect();b.style.left=(r.left-P.left+r.width*.12)+'px';b.style.top=(r.top-P.top+r.height*.08)+'px'};
+ const place=()=>{const r=g.getBoundingClientRect(),P=g.parentNode.getBoundingClientRect();b.style.left=(r.left-P.left+r.width*.1)+'px';b.style.top=(r.top-P.top+r.height*.35)+'px'};
  g.addEventListener('click',e=>{e.stopPropagation();place();b.textContent=L[i++%L.length];b.classList.remove('on');void b.offsetWidth;b.classList.add('on');clearTimeout(T);T=setTimeout(()=>b.classList.remove('on'),4000)})})();
 
 /* Нажали на живое видео в шапке раздела — голос героя: козлёнок блеет, белка цокает (если звук сайта не выключен) */
