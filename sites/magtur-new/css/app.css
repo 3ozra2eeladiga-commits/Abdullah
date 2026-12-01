@@ -948,3 +948,18 @@ img,video{-webkit-user-drag:none;user-select:none;-webkit-user-select:none;-webk
 
 /* печать / «Сохранить как PDF» из браузера — пустая страница (фото так не вытащить) */
 @media print{body *{visibility:hidden!important}body::after{content:"МАГТУР · akademiya-gornih-turov.ru";visibility:visible;position:fixed;top:40%;left:0;right:0;text-align:center;font:700 20pt sans-serif}}
+/* телефон: окно раздела ещё выше и шапка компактнее — тур под ней виден почти целиком */
+@media(max-width:760px){
+ .panel.on{top:calc(var(--vh,1vh)*4)!important;height:calc(var(--vh,1vh)*92)!important;max-height:calc(var(--vh,1vh)*92)!important}
+ .panel.on .ch-still{width:80%!important;max-width:330px!important;margin:0 auto}
+ .panel.on .ch-cap2 h3{font-size:1.15rem}.panel.on .ch-p,.panel.on .ch-cap2 p{font-size:.8rem;line-height:1.35;margin-top:2px}
+ .panel.on .ch-ban{height:110px}
+ .t3-i{aspect-ratio:16/7}
+ .t3-b{padding:10px 12px 12px}
+ .t3-t{font-size:1rem;margin:4px 0 6px}
+ .t3-c{gap:5px;margin-bottom:7px}.t3-c em{font-size:.68rem;padding:5px 8px}
+ .tr.tr3 .t3-r{row-gap:4px;margin-bottom:7px!important}.tr.tr3 .t3-r b{font-size:.76rem}.t3-more{font-size:.66rem;padding:4px 8px}
+ .tr.tr3 .t3-d{font-size:.78rem;-webkit-line-clamp:2}
+ .t3-p b{font-size:1.05rem}.t3-go{padding:8px 12px;font-size:.78rem}
+}
+@media(max-width:760px){.panel .tr.tr3 .t3-i{aspect-ratio:16/6.4!important;height:auto!important}}
