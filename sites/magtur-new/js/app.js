@@ -427,4 +427,9 @@ function routeShort(r){const A=r.split(/\s*[➔→]\s*/).filter(Boolean);if(A.le
 (function(){const no=e=>{e.preventDefault();return false};
  document.addEventListener('contextmenu',no);document.addEventListener('dragstart',e=>{if(e.target.closest&&e.target.closest('img,video'))no(e)});
  document.addEventListener('keydown',e=>{const k=(e.key||'').toLowerCase(),m=e.ctrlKey||e.metaKey;
-  if(e.key==='F12'||(m&&e.shiftKey&&['i','j','c'].includes(k))||(m&&e.altKey&&['i','j','c','u'].includes(k))||(m&&['u','s'].includes(k)))no(e)},true)})();
+  if(e.key==='F12'||(m&&e.shiftKey&&['i','j','c','k','e','m'].includes(k))||(m&&e.altKey&&['i','j','c','u','k'].includes(k))||(m&&['u','s','p'].includes(k)))no(e)},true);
+ /* видео: без кнопки «Скачать» и без «картинки в картинке» (Chrome, Android, Safari) */
+ const lock=v=>{v.setAttribute('controlsList','nodownload noplaybackrate noremoteplayback');v.setAttribute('disablePictureInPicture','');v.setAttribute('disableRemotePlayback','');v.removeAttribute('controls')};
+ document.querySelectorAll('video').forEach(lock);new MutationObserver(M=>M.forEach(r=>r.addedNodes.forEach(n=>{if(n.nodeType!==1)return;if(n.tagName==='VIDEO')lock(n);n.querySelectorAll&&n.querySelectorAll('video').forEach(lock)}))).observe(document.body,{childList:true,subtree:true});
+ /* Android: долгое нажатие на картинку не открывает меню */
+ document.addEventListener('touchstart',e=>{const t=e.target;if(t.tagName==='IMG'||t.tagName==='VIDEO')t.style.webkitTouchCallout='none'},{passive:true})})();
