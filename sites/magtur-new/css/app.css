@@ -855,3 +855,10 @@ html.muted .gt-strum,html.muted .gt-head{animation-play-state:paused}
 /* пока на экране заставка, сайт под ней скрыт целиком: на iPhone (iOS 26) под прозрачной нижней панелью Safari иначе видно дерево */
 html.locked .page,html.locked .snd{visibility:hidden}
 html.locked body{background:#e0d4c1}
+
+/* Живое видео в шапке раздела (козлёнок, белка) — крупно: на всю ширину окна, мягкий край шире */
+.ch-still{width:100%!important;max-width:560px}
+.ch-still video{-webkit-mask-image:radial-gradient(ellipse 78% 80% at 50% 50%,#000 72%,transparent 100%)!important;mask-image:radial-gradient(ellipse 78% 80% at 50% 50%,#000 72%,transparent 100%)!important}
+.ch-still .ch-x{right:6px!important;top:6px!important}
+@media(min-width:1000px){.panel.on:has(.ch-still),.panel.on.bigp:has(.ch-still){width:min(1260px,95vw)!important;grid-template-columns:480px 1fr 1fr!important}}
+@media(min-width:1000px){.panel.on.bigp:has(.ch){height:auto!important;min-height:0!important}}
