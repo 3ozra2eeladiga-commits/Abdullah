@@ -838,3 +838,16 @@ html.muted .gt-strum,html.muted .gt-head{animation-play-state:paused}
  #mdIn>.md-bar{grid-column:2;grid-row:2;position:relative!important}
  .panel.on:has(.ch){height:auto!important;min-height:0!important}
 }
+
+/* Подписи вещей на дереве: крупнее и читаемее (обычный шрифт сайта вместо мелкого «машинного»), светлый ярлык с чёткой тенью */
+.tg{font:700 .86rem/1 Onest!important;letter-spacing:-.005em!important;color:#2b241c;padding:8px 13px 8px 21px!important;background:radial-gradient(circle at 10px 50%,transparent 2.8px,#fffaf1 3.4px)!important;box-shadow:0 0 0 1px rgba(43,36,28,.08),0 8px 16px -8px rgba(60,40,20,.55)!important}
+.tg em{font:600 .72rem/1 "JetBrains Mono",monospace;opacity:.55}
+.gi.on .tg{background:radial-gradient(circle at 10px 50%,transparent 2.8px,#2b241c 3.4px)!important;color:#f8f2e8}
+@media(max-width:760px){.seg .gi{z-index:4}.tg{font-size:.74rem!important;padding:6px 10px 6px 17px!important;background:radial-gradient(circle at 9px 50%,transparent 2.5px,#fffaf1 3.1px)!important}.gi.on .tg{background:radial-gradient(circle at 9px 50%,transparent 2.5px,#2b241c 3.1px)!important}.tg em{font-size:.66rem}}
+@media(max-width:380px){.tg{font-size:.68rem!important;padding:6px 8px 6px 15px!important}}
+/* Компьютер: «Не нашли подходящий?» в одну строку — текст слева, аккуратная кнопка справа */
+@media(min-width:1000px){
+ .panel.on .tr-end{grid-template-columns:1fr auto;align-items:center;gap:10px 16px;padding:14px 16px}
+ .panel.on .tr-end .btn{width:auto!important;padding:11px 22px!important;font-size:.92rem;white-space:nowrap}
+ .panel.on .tr-end .tr-end-a{grid-column:1 / -1;justify-self:start;padding:0 0 0 64px}
+}
