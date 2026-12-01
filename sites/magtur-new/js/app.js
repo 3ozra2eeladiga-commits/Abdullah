@@ -364,3 +364,6 @@ document.addEventListener('click',e=>{const b=e.target.closest('.tr-end [data-ac
    'Имя: '+n,'Контакт: '+ph];
   window.open('https://t.me/MAGTOURsales?text='+encodeURIComponent(L.join('\n')),'_blank');setTimeout(close,300)};
 })();
+
+/* затемнение под открытым окном раздела (телефон): отделяет окно от главной; нажатие мимо окна — закрыть */
+(function(){const sc=$('scrim');if(sc)sc.addEventListener('click',()=>closeAll())})();
