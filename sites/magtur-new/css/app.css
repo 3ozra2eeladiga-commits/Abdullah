@@ -790,3 +790,8 @@ html.muted .gt-strum,html.muted .gt-head{animation-play-state:paused}
  body:has(.panel.on) .scrim{opacity:1;pointer-events:auto}
  .panel.on{border:1px solid rgba(255,255,255,.7)!important;box-shadow:0 0 0 1px rgba(43,36,28,.12),0 30px 70px -18px rgba(15,9,4,.65),inset 0 1px 0 rgba(255,255,255,.8)!important;background:rgba(246,240,230,.8)!important;-webkit-backdrop-filter:blur(12px)!important;backdrop-filter:blur(12px)!important}
 }
+
+/* Цены туров: в списке раздела и в полосе карточки (старая цена зачёркнута) */
+.tr-pr{display:block;margin-top:5px;font:800 .92rem/1 Onest;font-style:normal;color:#2b241c}
+.tr-pr s,.md-pr s{font-weight:500;font-size:.78em;color:#9a856b;margin-left:4px}
+.md-bar .md-pr{font:900 1.2rem/1.1 Onest;letter-spacing:-.01em;margin-bottom:3px}
