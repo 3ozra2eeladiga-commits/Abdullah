@@ -20,7 +20,7 @@ document.querySelectorAll('.seg .gi').forEach(b=>b.addEventListener('click',()=>
   const p=b.closest('.seg').querySelector('.panel'),L=pick(openC),nm=b.querySelector('img').alt;side(p,b);
   const k=openC,CX=CATX[k]||CATX['all:'];
   const FI=['t:hike','r:kbr','t:horse','t:ski','t:bus','t:rest','all:'].indexOf(k),fv=(FI<0?0:FI)%3+1,fm=FI%2?' m':'';
-  p.innerHTML=`<div class="ch">${STILL[k]?`<div class="ch-still"><video autoplay muted loop playsinline preload="auto" poster="gear/${STILL[k][0]}.webp" aria-label="${STILL[k][1]}"><source src="gear/${STILL[k][0]}.mp4" type="video/mp4"><source src="gear/${STILL[k][0]}.webm" type="video/webm"></video><button type="button" class="glx ch-x" aria-label="Свернуть">✕</button></div><div class="ch-cap2"><small>${L.length} ${plural(L.length,'тур','тура','туров')}</small><h3>${nm}</h3></div>`:`<div class="ch-ban"><img src="img/cat/${CX[0]}.webp" alt=""><div class="ch-cap"><small>${L.length} ${plural(L.length,'тур','тура','туров')}</small><h3>${nm}</h3></div><button type="button" class="glx ch-x" aria-label="Свернуть">✕</button></div>`}<p class="ch-p">${CX[1]}</p></div>${L.map((t,ti)=>`<button type="button" class="tr tr2${L.length<=3?' big':''}" data-id="${t.id}"${L.length<=3&&L.length>1?` data-n="${ti+1} из ${L.length}"`:''} style="--k:${Math.min(ti,8)}"><img class="tr-i" src="${L.length<=3?t.img:`img/th/t${t.id}.webp`}" alt="" loading="lazy"><span class="tr-t"><b>${short(t.name)}</b><small>${t.reg} · ${t.d} ${plural(t.d,'день','дня','дней')} · ${period(t)}</small>${t.price?`<em class="tr-pr">${rub(t.price)}${t.old?` <s>${rub(t.old)}</s>`:''}</em>`:''}</span><i>→</i></button>`).join('')}<div class="tr-end" style="--k:${Math.min(L.length,8)}"><div class="tr-end-h"><img src="icon.png" alt=""><div><b>Не нашли подходящий?</b><small>МАГТУР соберёт тур под вас — под ваши даты, место, компанию и силы</small></div></div><button type="button" class="btn solid" data-act="book" data-k="${k}">Подобрать тур</button>${k!=='all:'?`<button type="button" class="tr-end-a" data-act="all">Смотреть все ${T.length} ${plural(T.length,'тур','тура','туров')} →</button>`:''}</div>`;
+  p.innerHTML=`<div class="ch">${STILL[k]?`<div class="ch-still"><video autoplay muted loop playsinline preload="auto" poster="gear/${STILL[k][0]}.webp" aria-label="${STILL[k][1]}"><source src="gear/${STILL[k][0]}.mp4" type="video/mp4"><source src="gear/${STILL[k][0]}.webm" type="video/webm"></video><button type="button" class="glx ch-x" aria-label="Свернуть">✕</button></div><div class="ch-cap2"><small>${L.length} ${plural(L.length,'тур','тура','туров')}</small><h3>${nm}</h3></div>`:`<div class="ch-ban"><img src="img/cat/${CX[0]}.webp" alt=""><div class="ch-cap"><small>${L.length} ${plural(L.length,'тур','тура','туров')}</small><h3>${nm}</h3></div><button type="button" class="glx ch-x" aria-label="Свернуть">✕</button></div>`}<p class="ch-p">${CX[1]}</p></div>${L.map((t,ti)=>trRow(t,ti,L.length)).join('')}<div class="tr-end" style="--k:${Math.min(L.length,8)}"><div class="tr-end-h"><img src="icon.png" alt=""><div><b>Не нашли подходящий?</b><small>МАГТУР соберёт тур под вас — под ваши даты, место, компанию и силы</small></div></div><button type="button" class="btn solid" data-act="book" data-k="${k}">Подобрать тур</button>${k!=='all:'?`<button type="button" class="tr-end-a" data-act="all">Смотреть все ${T.length} ${plural(T.length,'тур','тура','туров')} →</button>`:''}</div>`;
   p.classList.toggle('bigp',L.length<=3);p.classList.add('on')}));
 document.addEventListener('click',e=>{if(e.target.closest('.glx')){closeAll();return}if(!openC)return;if(e.target.closest('.panel,.gi,.gdb,.gm,.md'))return;closeAll()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeAll()});
@@ -121,14 +121,16 @@ let NUD=0;function mdNudge(){const el=$('mdIn');clearTimeout(NUD);if(matchMedia(
  NUD=setTimeout(()=>go(2),1100)}
 /* Карта трасс курорта (лыжные туры): настоящие трассы из OpenStreetMap (js/ski.js), цвет = сложность,
    линии прорисовываются, по длинным трассам «едут» лыжники-точки; нажатие на трассу — название, длина, высота */
+/* официальные цифры курортов (сайт МАГТУР) */
+const SKO={dombay:{top:'3 168',km:'16+',lifts:11,long:'7 км',mix:'3 зелёные · 3 синие · 4 красные · 1 чёрная'},arkhyz:{top:'3 030',km:'27',lifts:9,long:'4,4 км',mix:'4 зелёные · 5 синих · 5 красных · 2 чёрные'}};
 const SKR={18:'dombay',19:'arkhyz'},SKC=['#3f9a5a','#2f6fc0','#c9413a','#1d1a17','#d9822b'],SKN=['учебная','простая','средняя','сложная','фрирайд'];
 const SKT={dombay:{nm:'Домбая',why:'Чем хорош Домбай',pts:['Старейший горнолыжный курорт Кавказа: здесь катаются с середины прошлого века.','Трассы идут через пихтовый лес Тебердинского заповедника — красиво и меньше ветра.','Наверху — гора Мусса-Ачитара и вид на Домбай-Ульген и Главный Кавказский хребет.'],one:'характер, лес и виды'},
  arkhyz:{nm:'Архыза',why:'Чем хорош Архыз',pts:['Современный курорт: новые гондолы и широкие ухоженные трассы.','Много простых и средних трасс — спокойно новичкам и семьям, есть где разогнаться опытным.','Трассы названы в честь космоса: рядом крупнейшая обсерватория России в Нижнем Архызе.'],one:'простор, новые подъёмники и длинные спокойные спуски'}};
 function skiHTML(t){const k=SKR[t.id],S=window.SKI&&SKI[k];if(!S)return'';const X=SKT[k],o=SKT[k==='dombay'?'arkhyz':'dombay'];
- const path=p=>'M'+p.p.map(q=>q.join(',')).join('L');
+ const O=SKO[k];const path=p=>'M'+p.p.map(q=>q.join(',')).join('L');
  const long=S.pistes.map((p,i)=>[p.l,i]).sort((a,b)=>b[0]-a[0]).slice(0,7).map(a=>a[1]);
  return `<section class="md-ski" data-k="${k}"><h4>Трассы ${X.nm} <span>карта</span></h4>
- <div class="sk-st"><div><b>${S.bottom}–${S.top} м</b><small>высота</small></div><div><b>${S.top-S.bottom} м</b><small>перепад</small></div><div><b>≈${S.km} км</b><small>трасс</small></div><div><b>${S.nl}</b><small>подъёмников</small></div></div>
+ <div class="sk-st"><div><b>${O.top} м</b><small>высшая точка</small></div><div><b>${O.km} км</b><small>трасс</small></div><div><b>${O.lifts}</b><small>канатных дорог</small></div><div><b>${O.long}</b><small>самый длинный спуск</small></div></div><p class="sk-mix">${O.mix}</p>
  <div class="sk-map"><svg viewBox="-20 -20 ${S.w+40} ${S.h+40}" preserveAspectRatio="xMidYMid meet">
   <g class="sk-l">${S.lifts.map(l=>`<path d="M${l.p[0]}L${l.p[1]}"/><circle cx="${l.p[0][0]}" cy="${l.p[0][1]}" r="4"/><circle cx="${l.p[1][0]}" cy="${l.p[1][1]}" r="4"/>`).join('')}</g>
   <g class="sk-p">${S.pistes.map((p,i)=>`<path id="skp${i}" d="${path(p)}" pathLength="1" stroke="${SKC[p.d]}"${p.d===4?' class="fr"':''}/>`).join('')}</g>
@@ -137,7 +139,7 @@ function skiHTML(t){const k=SKR[t.id],S=window.SKI&&SKI[k];if(!S)return'';const 
  </svg><div class="sk-tip" hidden></div><span class="sk-hint">Нажмите на трассу</span></div>
  <div class="sk-lg">${[0,1,2,3,4].filter(d=>S.pistes.some(p=>p.d===d)).map(d=>`<span><i style="background:${SKC[d]}"></i>${SKN[d]}</span>`).join('')}<span><i class="lf"></i>подъёмник</span></div>
  <div class="sk-why"><b>${X.why}</b><ul>${X.pts.map(x=>`<li>${x}</li>`).join('')}</ul><p>Оба курорта крутые, просто разные: <em>Домбай</em> — ${SKT.dombay.one}; <em>Архыз</em> — ${SKT.arkhyz.one}.</p></div>
- <small class="sk-src">Карта: © участники OpenStreetMap. Высоты приблизительные.</small></section>`}
+ <small class="sk-src">Цифры курорта — МАГТУР. Рисунок трасс — © участники OpenStreetMap.</small></section>`}
 function skiInit(){const m=document.querySelector('#mdIn .sk-map');if(!m)return; const io=new IntersectionObserver(es=>{if(es[0].isIntersecting){m.classList.add('on');io.disconnect()}},{root:$('mdIn'),threshold:.25});io.observe(m);
  const D=SKI[m.closest('.md-ski').dataset.k],tip=m.querySelector('.sk-tip');
  m.querySelector('.sk-h').addEventListener('click',e=>{const h=e.target.closest('[data-i]');if(!h)return;const i=+h.dataset.i,p=D.pistes[i];
@@ -385,3 +387,20 @@ document.addEventListener('click',e=>{const b=e.target.closest('.tr-end [data-ac
  box.addEventListener('pointerdown',e=>{if(!go.disabled)return;const r=go.getBoundingClientRect();if(e.clientY<r.top-20||e.clientY>r.bottom+20)return;
   go.classList.remove('shake');void go.offsetWidth;go.classList.add('shake');const t=go.textContent;go.dataset.wait='1';
   const P=$('inP');if(P){P.classList.add('hint');P.textContent='Секунду, лес почти загрузился…';clearTimeout(box._h);box._h=setTimeout(()=>P.classList.remove('hint'),2200)}})})();
+
+/* Карточка тура в списке раздела — подробно, как на сайте МАГТУР: фото, дни и вид, группа/возраст/сложность, маршрут, описание, пометка, цена.
+   Данные — INFO в data.js; если нет — маршрут собираем из программы по дням. */
+const KIND={hike:'Пеший',bus:'Экскурсионный',horse:'Конный',ski:'Горнолыжный',rest:'Отдых'};
+function routeOf(t){const I=INFO[t.id];if(I&&I.r)return I.r;const P=window.PROG&&PROG[t.id];if(!P)return'';
+ const skip=/свободн|отъезд|возвращ|выезд|домой|прилёт|прилет|встреча|трансфер|отдых|прощан/i;
+ return P.map(d=>d[1]).filter(x=>x&&!skip.test(x)).slice(0,6).map(x=>x.charAt(0).toUpperCase()+x.slice(1)).join(' ➔ ')}
+function trRow(t,ti,n){const I=INFO[t.id]||{},r=routeOf(t),dn=`${t.d} ${plural(t.d,'день','дня','дней')}${t.n?` / ${t.n} ${plural(t.n,'ночь','ночи','ночей')}`:''}`;
+ const chips=[I.g?`группа до ${I.g} человек`:'',`от ${I.a||t.age} лет`,I.s?`<em class="h">сложность: ${I.s}/10</em>`:(DIFF[t.diff]?`<em class="h">нагрузка: ${DIFF[t.diff]}</em>`:'')].filter(Boolean).map(c=>c.startsWith('<em')?c:`<em>${c}</em>`).join('');
+ return `<button type="button" class="tr tr3" data-id="${t.id}"${n>1?` data-n="${ti+1} из ${n}"`:''} style="--k:${Math.min(ti,8)}">
+ <img class="t3-i" src="${t.img}" alt="" loading="lazy">
+ <span class="t3-b"><small class="t3-k">${dn} · ${KIND[t.type]||''}</small><b class="t3-t">${short(t.name)}</b>
+ <span class="t3-c">${chips}</span>
+ ${r?`<span class="t3-r"><i>Маршрут</i>${esc(r)}</span>`:''}
+ ${I.d?`<span class="t3-d">${esc(I.d)}</span>`:''}
+ ${I.n?`<span class="t3-n">${esc(I.n)}</span>`:''}
+ <span class="t3-p">${t.price?`<b>от ${rub(t.price)}</b>${t.old?`<s>${rub(t.old)}</s>`:''}`:''}<span class="t3-go">Подробнее →</span></span></span></button>`}
