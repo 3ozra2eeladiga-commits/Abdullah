@@ -400,7 +400,7 @@ function trRow(t,ti,n){const I=INFO[t.id]||{},r=routeOf(t),dn=`${t.d} ${plural(t
  <img class="t3-i" src="${t.img}" alt="" loading="lazy">
  <span class="t3-b"><small class="t3-k">${dn} · ${KIND[t.type]||''}</small><b class="t3-t">${short(t.name)}</b>
  <span class="t3-c">${chips}</span>
- ${r?`<span class="t3-r"><i>Маршрут</i>${esc(r)}</span>`:''}
+ ${r?`<span class="t3-r" aria-label="Маршрут: ${esc(r)}">${r.split(/\s*[➔→]\s*/).filter(Boolean).map((x,i,A)=>`<b class="${i===0?'s':i===A.length-1?'e':''}">${esc(x)}</b>`).join('')}</span>`:''}
  ${I.d?`<span class="t3-d">${esc(I.d)}</span>`:''}
  ${I.n?`<span class="t3-n">${esc(I.n)}</span>`:''}
  <span class="t3-p">${t.price?`<b>от ${rub(t.price)}</b>${t.old?`<s>${rub(t.old)}</s>`:''}`:''}<span class="t3-go">Подробнее →</span></span></span></button>`}
