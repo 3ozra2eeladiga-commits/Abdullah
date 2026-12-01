@@ -905,3 +905,17 @@ html.locked body{background:#e0d4c1}
 .t3-r b.e{padding-right:24px}.t3-r b.e::after{display:none}
 .tr.tr3 .t3-d{-webkit-line-clamp:3}
 @media(hover:hover) and (pointer:fine){.tr.tr3 .t3-r{flex-wrap:wrap;row-gap:8px;overflow:visible;-webkit-mask-image:none;mask-image:none}}
+
+/* маршрут без прокрутки: переносится по строкам, посередине — плашка «ещё N мест в пути» */
+.tr.tr3 .t3-r{flex-wrap:wrap!important;row-gap:8px;overflow:visible!important;-webkit-mask-image:none!important;mask-image:none!important;margin:2px 0 10px!important;padding:2px 0 4px!important}
+.t3-more{position:relative;flex:0 0 auto;font:700 .7rem/1 Onest;font-style:normal;color:#7a5b3a;background:#f4e7d3;border-radius:99px;padding:5px 9px;margin-right:30px}
+.t3-more::after{content:"";position:absolute;right:-24px;top:50%;width:18px;border-top:2px dashed #c9a46b}
+/* окно раздела на телефоне сразу высокое (почти весь экран), а не невысокая полоса снизу */
+@media(max-width:760px){.panel.on{height:calc(var(--vh,1vh)*86)!important;max-height:calc(var(--vh,1vh)*86)!important}}
+/* маршрут — три короткие строки по вертикали: ● Откуда / ┊ ещё N мест в пути / ● Куда (понятно с первого взгляда) */
+.tr.tr3 .t3-r{position:relative;flex-direction:column!important;align-items:flex-start!important;flex-wrap:nowrap!important;row-gap:6px;padding:2px 0 4px 0!important}
+.tr.tr3 .t3-r::before{content:"";position:absolute;left:3px;top:10px;bottom:12px;border-left:2px dashed #c9a46b}
+.tr.tr3 .t3-r b{padding-right:0!important;font-size:.8rem}
+.tr.tr3 .t3-r b::after,.t3-more::after{display:none!important}
+.tr.tr3 .t3-r b::before{position:relative;z-index:1}
+.t3-more{margin:0 0 0 17px!important}
