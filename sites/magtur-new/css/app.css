@@ -740,3 +740,12 @@ html.muted .gt-strum,html.muted .gt-head{animation-play-state:paused}
 .pc.on{background:#2b241c;color:#f3e3c4;border-color:#2b241c}
 .pform input{min-width:0;font:500 16px Onest;border:0;border-radius:99px;padding:15px 20px;background:#fff;color:var(--ink2)}
 .pform .btn2{margin-top:12px;font-size:1.05rem!important;padding:17px!important}
+
+/* Кнопка «Программа в PDF» под программой тура */
+.md-pdf{position:relative;z-index:1;display:grid;grid-template-columns:44px 1fr auto;gap:12px;align-items:center;margin:16px 0 4px;padding:12px 14px;border-radius:16px;background:#fff;border:1.5px solid rgba(43,36,28,.12);color:#2b241c;text-decoration:none;box-shadow:0 8px 20px -14px rgba(40,25,10,.45);transition:transform .2s,box-shadow .2s}
+.md-pdf:hover{transform:translateY(-1px);box-shadow:0 12px 26px -14px rgba(40,25,10,.55)}
+.md-pdf i{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:#2b241c}
+.md-pdf svg{width:22px;height:22px;fill:none;stroke:#f3e3c4;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.md-pdf b{display:block;font:800 .98rem/1.2 Onest}
+.md-pdf small{display:block;margin-top:2px;font:400 .8rem/1.35 Onest;color:#7a6550}
+.md-pdf em{font:700 .62rem/1 "JetBrains Mono",monospace;letter-spacing:.12em;font-style:normal;color:#9a856b;border:1px solid rgba(43,36,28,.2);border-radius:6px;padding:5px 6px}

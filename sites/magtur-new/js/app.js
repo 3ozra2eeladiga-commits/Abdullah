@@ -75,7 +75,7 @@ document.addEventListener('click',e=>{const r=e.target.closest('.tr');if(!r)retu
   $('mdIn').innerHTML=`<div class="md-top">${galHTML(t)}<div class="md-hero"><small>${TYPES[t.type]} · ${t.reg}</small><h3>${t.name}</h3></div></div>
   <div class="md-b${AC?' md-snow':''}">${AC?AC.map(([n,s,y,w,r],i)=>`<img class="md-acc" src="gear/sk_${n}.webp" alt="" aria-hidden="true" style="${s}:${-Math.round(w*.4)}px;top:${y}%;width:${w}px;--ar:${r}deg;--d:${.3+i*.18}s">`).join(''):''}
   <div class="md-f2">${[[MI.cal,t.d+' '+plural(t.d,'день','дня','дней'),t.n+' '+plural(t.n,'ночь','ночи','ночей')],[MI.sea,period(t),'сезон'],[MI.age,'от '+t.age+' лет','возраст'],[MI.mt,DIFF[t.diff]||'для всех','нагрузка']].map(f=>`<div><i>${f[0]}</i><b>${f[1]}</b><small>${f[2]}</small></div>`).join('')}</div>
-  ${progHTML(t)}</div>
+  ${progHTML(t)}${P?pdfHTML(t):''}</div>
   <div class="md-bar"><div><b>${t.d} ${plural(t.d,'день','дня','дней')}</b><small>${period(t)}</small></div><button class="btn solid" type="button" id="mdBook">Хочу этот тур</button></div>`;
   $('md').hidden=false;if(!(history.state&&history.state.md))history.pushState({md:1},'');$('mdIn').scrollTop=0;startGal();$('mdBook').onclick=()=>{mdHide();if(history.state&&history.state.md)history.replaceState(null,'');window.openBooking&&openBooking(t.id)}});
 /* программа тура по дням — прямо в карточке, без перехода на другой сайт */
@@ -105,6 +105,8 @@ const ACC={18:[['jacket','right',0,170,-14],['cone','right',44,105,-14],['boots'
 const MI={cal:'<svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>',sea:'<svg viewBox="0 0 24 24"><path d="M12 2.5v19M4 7l16 10M20 7L4 17M9.5 3.8L12 6l2.5-2.2M9.5 20.2L12 18l2.5 2.2"/></svg>',age:'<svg viewBox="0 0 24 24"><circle cx="12" cy="7.5" r="3.5"/><path d="M5 20.5c.8-4 3.6-6 7-6s6.2 2 7 6"/></svg>',mt:'<svg viewBox="0 0 24 24"><path d="M2.5 20l6.5-11 4 6 2.5-3.5L21.5 20z"/><path d="M7.5 11.5l1.5 1 1.5-1"/></svg>'};
 function progHTML(t){const D=window.PROG&&PROG[t.id];if(!D||!D.length)return'';
  return `<section class="md-prog" id="mdProgBox"><h4>Программа <span>${t.d} ${plural(t.d,'день','дня','дней')}</span></h4><div class="tl">${D.map((d,i)=>`<details class="pd"><summary>${pIcon(d,i,D.length)}<em>${esc(d[0])}</em><b>${esc(d[1])}</b></summary><p>${esc(d[2]).replace(/\n/g,'<br>')}</p></details>`).join('')}</div></section>`}
+/* PDF программы (pdf/magtur-{id}.pdf, собирается tools/make_pdf.js) — скачать заранее, в горах откроется без интернета */
+const pdfHTML=t=>`<a class="md-pdf" href="pdf/magtur-${t.id}.pdf" download="МАГТУР — ${esc(short(t.name))} — программа.pdf"><i aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3.5v11"/><path d="M7.5 10.5L12 15l4.5-4.5"/><path d="M4.5 16.5v2.5a1.5 1.5 0 0 0 1.5 1.5h12a1.5 1.5 0 0 0 1.5-1.5v-2.5"/></svg></i><span><b>Программа в PDF</b><small>Сохраните на телефон — в горах откроется без интернета</small></span><em>~1 МБ</em></a>`;
 /* закрыть карточку: крестик, тап мимо, Esc и кнопка «Назад» браузера/свайп назад */
 const mdHide=()=>{$('md').hidden=true;clearInterval(GT)};
 const mdClose=()=>{if(history.state&&history.state.md)history.back();else mdHide()};
