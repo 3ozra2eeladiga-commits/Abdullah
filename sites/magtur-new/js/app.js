@@ -14,7 +14,7 @@ function placeGuides(){const m=MQ.matches,to=m?SEGS[4]:SEGS[2];
  ['.gi[data-c="wear:"]','.gi[data-c="t:rest"]'].forEach(q=>{const e=document.querySelector(q);to.insertBefore(e,to.querySelector('.panel'))})}
 placeGuides();MQ.addEventListener('change',()=>{placeGuides();hang()});
 function side(p,b){const sr=b.closest('.seg').getBoundingClientRect(),r=b.getBoundingClientRect(),right=(r.left+r.width/2-sr.left)/sr.width>.5;p.classList.toggle('L',right);p.classList.toggle('R',!right);const t=Math.max(2,Math.min(60,(r.top-sr.top)/sr.height*100-8));p.style.top=t+'%'}
-function closeAll(){openC='';document.querySelectorAll('.panel.bigp').forEach(x=>x.classList.remove('bigp'));document.querySelectorAll('.gdb,.gm').forEach(x=>x.classList.remove('on'));document.querySelectorAll('.panel').forEach(p=>{p.classList.remove('on');p.innerHTML=''});document.querySelectorAll('.gi').forEach(x=>x.classList.remove('on'));document.body.classList.remove('gear-on')}
+function closeAll(){openC='';document.querySelectorAll('.panel video').forEach(v=>{try{v.pause()}catch(e){}});document.querySelectorAll('.panel.bigp').forEach(x=>x.classList.remove('bigp'));document.querySelectorAll('.gdb,.gm').forEach(x=>x.classList.remove('on'));document.querySelectorAll('.panel').forEach(p=>{p.classList.remove('on');p.innerHTML=''});document.querySelectorAll('.gi').forEach(x=>x.classList.remove('on'));document.body.classList.remove('gear-on')}
 document.querySelectorAll('.seg .gi').forEach(b=>b.addEventListener('click',()=>{
   if(openC===b.dataset.c){closeAll();return}closeAll();openC=b.dataset.c;b.classList.add('on');document.body.classList.add('gear-on');
   const p=b.closest('.seg').querySelector('.panel'),L=pick(openC),nm=b.querySelector('img').alt;side(p,b);
@@ -448,16 +448,26 @@ function routeShort(r){const A=r.split(/\s*[➔→]\s*/).filter(Boolean);if(A.le
 const VID={};
 (function(){let done=false;
  const idle=f=>(window.requestIdleCallback?requestIdleCallback(f,{timeout:1500}):setTimeout(f,200));
- function videos(){Object.values(STILL).forEach(([n,al])=>{if(VID[n])return;const v=document.createElement('video');v.muted=true;v.loop=true;v.playsInline=true;v.setAttribute('playsinline','');v.setAttribute('muted','');v.preload='auto';v.poster='gear/'+n+'.webp';v.setAttribute('aria-label',al);
+ function videos(){const Q=Object.entries(STILL).filter(([k])=>document.querySelector(`.gi[data-c="${k}"]`)).map(([,x])=>x);let qi=0;
+  /* по одному: iPhone плохо грузит много видео сразу */
+  const one=()=>{if(qi>=Q.length)return;const [n,al]=Q[qi++];if(VID[n]){one();return}const v=document.createElement('video');v.muted=true;v.loop=true;v.playsInline=true;v.setAttribute('playsinline','');v.setAttribute('muted','');v.preload='auto';v.poster='gear/'+n+'.webp';v.setAttribute('aria-label',al);
   v.setAttribute('controlsList','nodownload');v.setAttribute('disablePictureInPicture','');
-  v.innerHTML=`<source src="gear/${n}.mp4" type="video/mp4"><source src="gear/${n}.webm" type="video/webm">`;v.load();VID[n]=v})}
+  v.innerHTML=`<source src="gear/${n}.mp4" type="video/mp4"><source src="gear/${n}.webm" type="video/webm">`;let nx=false;const nextOne=()=>{if(nx)return;nx=true;idle(one)};v.addEventListener('canplaythrough',nextOne,{once:true});v.addEventListener('error',nextOne,{once:true});setTimeout(nextOne,8000);v.load();VID[n]=v};one()}
  function imgs(){const U=new Set();T.forEach(t=>U.add(t.img));Object.keys(CATX).forEach(k=>U.add('img/cat/'+(k==='all:'?'all':k.replace(':','-'))+'.webp'));
   const L=[...U];let i=0;const next=()=>{if(i>=L.length)return;const im=new Image();im.onload=im.onerror=()=>idle(next);im.src=L[i++]};idle(next)}
  function go(){if(done)return;done=true;idle(videos);setTimeout(imgs,1500)}
  const b=$('inGo');if(b)b.addEventListener('click',()=>setTimeout(go,2500));setTimeout(go,12000)})();
 /* окно раздела: вместо нового видео ставим уже загруженное — играет сразу, без «фото, потом видео» */
-function useReadyVideo(p,k){const st=STILL[k];if(!st)return;const v=VID[st[0]],old=p.querySelector('.ch-still video');if(!v||!old)return;
- old.replaceWith(v);v.currentTime=0;const pr=v.play();if(pr&&pr.catch)pr.catch(()=>{})}
+function useReadyVideo(p,k){const st=STILL[k];if(!st)return;const old=p.querySelector('.ch-still video');if(!old)return;
+ const c=VID[st[0]];let v=old;
+ /* готовое видео берём, только если оно реально загрузилось; иначе оставляем новое — оно грузится само */
+ if(c&&!c.error&&c.readyState>=3){old.replaceWith(c);v=c;try{v.currentTime=0}catch(e){}}
+ kick(v)}
+/* запуск видео надёжно: сразу, когда сможет, и при первом касании (iPhone в режиме энергосбережения не даёт автозапуск) */
+function kick(v){if(!v)return;v.muted=true;v.playsInline=true;const go=()=>{if(!v.isConnected||!v.paused)return;const pr=v.play();if(pr&&pr.catch)pr.catch(()=>{})};
+ go();['loadeddata','canplay'].forEach(e=>v.addEventListener(e,go,{once:true}));
+ const panel=v.closest('.panel');if(panel){const t=()=>{go();if(!v.paused)['touchstart','pointerdown','scroll'].forEach(e=>panel.removeEventListener(e,t))};['touchstart','pointerdown','scroll'].forEach(e=>panel.addEventListener(e,t,{passive:true}))}
+ let n=0;const iv=setInterval(()=>{if(!v.isConnected||++n>10){clearInterval(iv);return}if(v.paused)go();else if(v.readyState<3&&v.networkState===3){v.load();go()}},700)}
 /* своя полоса прокрутки для открытого окна раздела: видно, что можно листать, и где ты сейчас */
 (function(){const s=document.createElement('div');s.className='sbar';s.innerHTML='<i></i>';document.body.appendChild(s);const th=s.firstChild;let drag=null;
  function tick(){const p=document.querySelector('.panel.on');let show=false;
