@@ -80,7 +80,7 @@ document.addEventListener('click',e=>{const r=e.target.closest('.tr');if(!r)retu
   $('mdIn').innerHTML=`<div class="md-top">${galHTML(t)}<div class="md-hero"><small>${TYPES[t.type]} · ${t.reg}</small><h3>${t.name}</h3></div></div>
   <div class="md-b${AC?' md-snow':''}">${AC?AC.map(([n,s,y,w,r],i)=>`<img class="md-acc" src="gear/sk_${n}.webp" alt="" aria-hidden="true" style="${s}:${-Math.round(w*.4)}px;top:${y}%;width:${w}px;--ar:${r}deg;--d:${.3+i*.18}s">`).join(''):''}
   <div class="md-f2">${[[MI.cal,t.d+' '+plural(t.d,'день','дня','дней'),t.n+' '+plural(t.n,'ночь','ночи','ночей')],[MI.sea,period(t),'сезон'],[MI.age,'от '+t.age+' лет','возраст'],[MI.mt,DIFF[t.diff]||'для всех','нагрузка']].map(f=>`<div><i>${f[0]}</i><b>${f[1]}</b><small>${f[2]}</small></div>`).join('')}</div>
-  ${progHTML(t)}${P?pdfHTML(t):''}${skiHTML(t)}</div>
+  ${progHTML(t)}${detHTML(t)}${P?pdfHTML(t):''}${skiHTML(t)}</div>
   <div class="md-bar"><div>${t.price?`<b class="md-pr">${rub(t.price)}${t.old?` <s>${rub(t.old)}</s>`:''}</b>`:''}<small>${t.d} ${plural(t.d,'день','дня','дней')} · ${period(t)}</small></div><button class="btn solid" type="button" id="mdBook">Хочу этот тур</button></div>`;
   $('md').hidden=false;if(!(history.state&&history.state.md))history.pushState({md:1},'');$('mdIn').scrollTop=0;startGal();mdNudge();skiInit();$('mdBook').onclick=()=>{mdHide();if(history.state&&history.state.md)history.replaceState(null,'');window.openBooking&&openBooking(t.id)}});
 /* программа тура по дням — прямо в карточке, без перехода на другой сайт */
@@ -491,3 +491,13 @@ function wearHTML(){
  <div class="wr">${S.map(card).join('')}</div>
  <div class="wr-all"><b>Всегда с собой:</b> паспорт, наличные (в горах не везде есть терминал), пауэрбанк, личная аптечка, термос, солнечные очки.</div>
  <div class="tr-end" style="--k:4"><div class="tr-end-h"><img src="icon.png" alt=""><div><b>Сомневаетесь, что взять?</b><small>Напишите — гид МАГТУР скажет, что нужно именно в вашем туре</small></div></div><button type="button" class="btn solid" data-act="book" data-k="all:">Подобрать тур</button></div>`}
+
+/* Подробности тура как на сайте МАГТУР: что входит, что оплачивается отдельно, что взять, жильё, встреча */
+function detHTML(t){const D=typeof DET!=='undefined'&&DET[t.id];if(!D)return'';const li=a=>`<ul>${a.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`;
+ const box=(cls,ttl,body,open)=>`<details class="dt-b ${cls}"${open?' open':''}><summary>${ttl}</summary>${body}</details>`;
+ const paid=[...(D.exc||[]),...(D.extra||[])];
+ return `<div class="dt">${D.note?`<p class="dt-n">${esc(D.note)}</p>`:''}
+ ${D.inc?box('ok','Входит в стоимость',li(D.inc),1):''}
+ ${paid.length?box('pay','Оплачивается отдельно',li(paid),1):''}
+ ${D.stay||D.meet?box('stay','Жильё и встреча',`${D.stay?`<p><b>Проживание:</b> ${esc(D.stay)}</p>`:''}${D.meet?`<p><b>Встреча:</b> ${esc(D.meet)}</p>`:''}`,0):''}
+ ${D.bring?box('bag','Что взять с собой',li(D.bring),0):''}</div>`}

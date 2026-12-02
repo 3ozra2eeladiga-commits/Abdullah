@@ -1005,3 +1005,16 @@ img[src$="t7e.jpg"]{object-position:50% 18%}
 .wr-all{margin:12px 0 4px;font:500 .8rem/1.45 Onest;color:#2b241c;background:rgba(255,250,241,.6);border-radius:14px;padding:10px 13px}
 @media(max-width:760px){.wr{grid-template-columns:1fr}.wr-top{grid-template-columns:80px 1fr;padding-right:36px}.wr-top img{width:80px}.wr-top h3{font-size:1.25rem}}
 @media(min-width:761px){.panel.on:has(.wr-top) .wr{grid-column:2 / span 2;grid-template-columns:1fr 1fr;margin-top:0}.panel.on:has(.wr-top) .wr-all{grid-column:2 / span 2}.wr-top{grid-template-columns:1fr;padding:6px 36px 6px 2px}.wr-top img{width:150px}}
+/* подробности тура: входит / отдельно / жильё / что взять */
+.dt{display:grid;gap:8px;margin:14px 0 6px}
+.dt-n{margin:0;padding:9px 12px;border-radius:12px;background:#fff3dc;color:#6b4a14;font:600 .8rem/1.4 Onest}
+.dt-b{border-radius:14px;background:rgba(255,250,241,.8);border:1px solid rgba(201,164,107,.35);overflow:hidden}
+.dt-b summary{list-style:none;cursor:pointer;padding:11px 40px 11px 14px;font:800 .9rem/1.2 Onest;color:#2b241c;position:relative}
+.dt-b summary::-webkit-details-marker{display:none}
+.dt-b summary:after{content:"";position:absolute;right:16px;top:50%;width:8px;height:8px;border-right:2px solid #a0855f;border-bottom:2px solid #a0855f;transform:translateY(-70%) rotate(45deg);transition:transform .25s}
+.dt-b[open] summary:after{transform:translateY(-30%) rotate(-135deg)}
+.dt-b summary:before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:9px;vertical-align:middle;background:#c9a46b}
+.dt-b.ok summary:before{background:#5f8f4e}.dt-b.pay summary:before{background:#c46a3a}.dt-b.bag summary:before{background:#3f6f8f}
+.dt-b ul{margin:0;padding:0 16px 12px 32px;font:400 .82rem/1.5 Onest;color:#3a3026}
+.dt-b li{margin:2px 0}
+.dt-b p{margin:0 14px 10px;font:400 .82rem/1.5 Onest;color:#3a3026}
