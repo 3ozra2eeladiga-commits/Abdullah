@@ -207,7 +207,7 @@ document.querySelectorAll('.side').forEach(el=>{el.classList.add('rv');sideIO.ob
  /* sound: wind at the top of the tree, birds and a faint river lower; distant hawk; music */
  let ctx,G={},on=false,BUF={};const snd=$('snd');
 /* files are downloaded early; the AudioContext itself is created inside the tap (iPhone requires that) */
- const KEYS=['wind','forest','music','river','hawk','drop','birds'],raw={};KEYS.forEach(k=>{raw[k]=fetch('audio/'+k+'.mp3').then(r=>r.arrayBuffer()).catch(()=>null)});
+ const KEYS=['wind','forest','music','river','hawk','drop','birds'],raw={};KEYS.forEach(k=>{raw[k]=fetch('audio/'+(k==='forest'?'forest2':k)+'.mp3').then(r=>r.arrayBuffer()).catch(()=>null)});
  const ready={};/* звуки распаковываются по очереди, не все сразу: так вход в лес не подтормаживает (сначала лёгкие, музыка — когда заставка уже исчезла) */
  const DELAY={drop:0,wind:0,forest:700,music:1400,river:2000,hawk:2400,birds:2800,silence:0};
  function decodeAll(){KEYS.forEach(k=>ready[k]=raw[k].then(b=>new Promise(r=>setTimeout(()=>r(b),DELAY[k]||0))).then(b=>b?new Promise((ok,no)=>ctx.decodeAudioData(b.slice(0),ok,no)):null).then(x=>{if(x)BUF[k]=x}).catch(e=>console.warn('audio',k,e)))}
@@ -417,7 +417,7 @@ function routeShort(r){const A=r.split(/\s*[➔→]\s*/).filter(Boolean);if(A.le
  g.addEventListener('click',e=>{e.stopPropagation();place();b.textContent=L[i++%L.length];b.classList.remove('on');void b.offsetWidth;b.classList.add('on');clearTimeout(T);T=setTimeout(()=>b.classList.remove('on'),4000)})})();
 
 /* Нажали на живое видео в шапке раздела — голос героя: козлёнок блеет, белка цокает (если звук сайта не выключен) */
-(function(){const SND={'t:horse':'audio/goat4.mp3','t:ski':'audio/squirrel.mp3'},RAW={},BUF={},A={};
+(function(){const SND={'t:horse':'audio/goat4.mp3','t:ski':'audio/squirrel.mp3','r:kbr':'audio/marmot.mp3','all:':'audio/all.mp3'},RAW={},BUF={},A={};
  /* звук скачан заранее и распакован в память — по нажатию играет сразу, без задержки */
  Object.values(SND).forEach(u=>{RAW[u]=fetch(u).then(r=>r.arrayBuffer()).catch(()=>null);const a=new Audio(u);a.preload='auto';A[u]=a});
  const dec=u=>{const c=window.__actx;if(!c||BUF[u])return;RAW[u].then(b=>b&&c.decodeAudioData(b.slice(0),x=>{BUF[u]=x},()=>{}))};
