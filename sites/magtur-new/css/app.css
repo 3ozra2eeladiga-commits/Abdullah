@@ -978,3 +978,6 @@ img,video{-webkit-user-drag:none;user-select:none;-webkit-user-select:none;-webk
 .sbar i:after{content:"";position:absolute;left:50%;top:50%;width:2px;height:12px;margin:-6px 0 0 -1px;border-radius:2px;background:rgba(255,255,255,.7)}
 .sbar.drag i,.sbar:hover i{left:3px;width:10px}
 @media(hover:hover){.sbar{cursor:grab}.sbar.drag{cursor:grabbing}}
+/* нажимается только сама вещь и её бирка, а не пустая коробка вокруг — иначе «Ретрит» перехватывал нажатие на «Экскурсии» */
+.seg .gi{pointer-events:none}.seg .gi img,.seg .gi .tg{pointer-events:auto}
+@media(max-width:760px){.seg .gi{z-index:6}.seg .gi[data-c="t:bus"]{z-index:7}}
