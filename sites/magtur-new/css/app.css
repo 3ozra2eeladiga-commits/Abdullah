@@ -1018,3 +1018,5 @@ img[src$="t7e.jpg"]{object-position:50% 18%}
 .dt-b ul{margin:0;padding:0 16px 12px 32px;font:400 .82rem/1.5 Onest;color:#3a3026}
 .dt-b li{margin:2px 0}
 .dt-b p{margin:0 14px 10px;font:400 .82rem/1.5 Onest;color:#3a3026}
+/* телефон: Айдинов висит на длинной верёвке ниже «Экскурсий», чтобы не перекрываться */
+@media(max-width:760px){.gm[data-g="1"]{--cl:108px}}
