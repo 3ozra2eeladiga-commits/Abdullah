@@ -449,3 +449,17 @@ const VID={};
 /* окно раздела: вместо нового видео ставим уже загруженное — играет сразу, без «фото, потом видео» */
 function useReadyVideo(p,k){const st=STILL[k];if(!st)return;const v=VID[st[0]],old=p.querySelector('.ch-still video');if(!v||!old)return;
  old.replaceWith(v);v.currentTime=0;const pr=v.play();if(pr&&pr.catch)pr.catch(()=>{})}
+/* своя полоса прокрутки для открытого окна раздела: видно, что можно листать, и где ты сейчас */
+(function(){const s=document.createElement('div');s.className='sbar';s.innerHTML='<i></i>';document.body.appendChild(s);const th=s.firstChild;let drag=null;
+ function tick(){const p=document.querySelector('.panel.on');let show=false;
+  if(p&&p.scrollHeight>p.clientHeight+4){const r=p.getBoundingClientRect(),pad=Math.min(22,r.height*.06),H=r.height-pad*2;
+   if(H>60){show=true;s.style.left=(r.right-11)+'px';s.style.top=(r.top+pad)+'px';s.style.height=H+'px';
+    const h=Math.max(34,H*p.clientHeight/p.scrollHeight),max=p.scrollHeight-p.clientHeight;
+    th.style.height=h+'px';th.style.top=((H-h)*Math.min(1,p.scrollTop/max))+'px';s._p=p;s._H=H;s._h=h}}
+  s.classList.toggle('on',show);requestAnimationFrame(tick)}
+ requestAnimationFrame(tick);
+ const go=y=>{const p=s._p;if(!p)return;const r=s.getBoundingClientRect(),f=Math.max(0,Math.min(1,(y-r.top-s._h/2)/(s._H-s._h)));p.scrollTop=f*(p.scrollHeight-p.clientHeight)};
+ s.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();drag=1;s.classList.add('drag');s.setPointerCapture(e.pointerId);go(e.clientY)});
+ s.addEventListener('pointermove',e=>{if(drag)go(e.clientY)});
+ const up=()=>{drag=null;s.classList.remove('drag')};s.addEventListener('pointerup',up);s.addEventListener('pointercancel',up);
+ s.addEventListener('click',e=>e.stopPropagation())})();

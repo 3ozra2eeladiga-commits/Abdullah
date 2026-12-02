@@ -969,3 +969,12 @@ img,video{-webkit-user-drag:none;user-select:none;-webkit-user-select:none;-webk
 /* карачаевский орнамент («бараньи рога») вырезан в коре под «2013» — цвет свежей царапины по дереву */
 .orn{position:absolute;left:50.5%;width:4.6%;aspect-ratio:1;transform:translateX(-50%) rotate(-4deg);z-index:5;opacity:.93;pointer-events:none}
 .orn svg{display:block;width:100%;height:100%;overflow:visible}
+/* полоса прокрутки окна раздела — своя, заметная и в стиле сайта (родная спрятана; работает и на iPhone) */
+.panel{scrollbar-width:none}.panel::-webkit-scrollbar{display:none}
+.sbar{position:fixed;z-index:35;width:16px;margin-left:-8px;opacity:0;pointer-events:none;transition:opacity .35s;touch-action:none}
+.sbar.on{opacity:1;pointer-events:auto}
+.sbar:before{content:"";position:absolute;left:6px;top:0;bottom:0;width:4px;border-radius:4px;background:rgba(43,36,28,.13);box-shadow:inset 0 0 0 1px rgba(255,255,255,.35)}
+.sbar i{position:absolute;left:4px;width:8px;border-radius:8px;background:linear-gradient(180deg,#e2bd83,#b07d3c 55%,#8a5a26);box-shadow:0 0 0 1.5px rgba(255,255,255,.75),0 3px 10px rgba(110,70,25,.45);transition:width .2s,left .2s}
+.sbar i:after{content:"";position:absolute;left:50%;top:50%;width:2px;height:12px;margin:-6px 0 0 -1px;border-radius:2px;background:rgba(255,255,255,.7)}
+.sbar.drag i,.sbar:hover i{left:3px;width:10px}
+@media(hover:hover){.sbar{cursor:grab}.sbar.drag{cursor:grabbing}}
