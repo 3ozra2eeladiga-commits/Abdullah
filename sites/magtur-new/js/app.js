@@ -417,7 +417,7 @@ function routeShort(r){const A=r.split(/\s*[➔→]\s*/).filter(Boolean);if(A.le
  g.addEventListener('click',e=>{e.stopPropagation();place();b.textContent=L[i++%L.length];b.classList.remove('on');void b.offsetWidth;b.classList.add('on');clearTimeout(T);T=setTimeout(()=>b.classList.remove('on'),4000)})})();
 
 /* Нажали на живое видео в шапке раздела — голос героя: козлёнок блеет, белка цокает (если звук сайта не выключен) */
-(function(){const SND={'t:horse':'audio/goat4.mp3','t:ski':'audio/squirrel.mp3','r:kbr':'audio/marmot.mp3','all:':'audio/all.mp3'},RAW={},BUF={},A={};
+(function(){const SND={'t:horse':'audio/goat4.mp3','t:ski':'audio/squirrel.mp3','r:kbr':'audio/marmot.mp3','all:':'audio/all.mp3','t:hike':'audio/fox.mp3','t:rest':'audio/bear.mp3','t:bus':'audio/kid.mp3'},RAW={},BUF={},A={};
  /* звук скачан заранее и распакован в память — по нажатию играет сразу, без задержки */
  Object.values(SND).forEach(u=>{RAW[u]=fetch(u).then(r=>r.arrayBuffer()).catch(()=>null);const a=new Audio(u);a.preload='auto';A[u]=a});
  const dec=u=>{const c=window.__actx;if(!c||BUF[u])return;RAW[u].then(b=>b&&c.decodeAudioData(b.slice(0),x=>{BUF[u]=x},()=>{}))};
