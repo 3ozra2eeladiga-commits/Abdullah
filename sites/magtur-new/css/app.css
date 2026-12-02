@@ -1020,3 +1020,23 @@ img[src$="t7e.jpg"]{object-position:50% 18%}
 .dt-b p{margin:0 14px 10px;font:400 .82rem/1.5 Onest;color:#3a3026}
 /* телефон: Айдинов висит на длинной верёвке ниже «Экскурсий», чтобы не перекрываться */
 @media(max-width:760px){.gm[data-g="1"]{--cl:108px}}
+/* Контакты, гарантии, реквизиты — под корнями, перед подвалом */
+.cnt{position:relative;padding:34px 16px 8px}
+.cnt-box{max-width:980px;margin:0 auto;padding:30px 30px 22px;border-radius:28px;background:#f6efe4;border:1px solid rgba(255,255,255,.7);box-shadow:0 30px 60px -40px rgba(60,40,20,.55)}
+.cnt .lbl{margin:0;font:700 .66rem/1 "JetBrains Mono",monospace;letter-spacing:.18em;text-transform:uppercase;color:#9a856b}
+.cnt h2{margin:8px 0 18px;font:900 clamp(1.4rem,3.2vw,2.1rem)/1.08 Onest;letter-spacing:-.02em;color:#2b241c}
+.cnt h3{margin:24px 0 12px;font:900 1.15rem/1.1 Onest;color:#2b241c}
+.cnt svg{width:26px;height:26px;flex:none;fill:none;stroke:#2b241c;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.cnt-l{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.cnt-a{display:flex;align-items:center;gap:12px;padding:14px;border-radius:18px;background:#fffaf1;color:#2b241c;text-decoration:none;box-shadow:0 12px 24px -20px rgba(60,40,20,.7);transition:transform .25s,box-shadow .25s;min-width:0}
+.cnt-a:hover{transform:translateY(-2px);box-shadow:0 16px 30px -18px rgba(60,40,20,.7)}
+.cnt-a span{min-width:0}.cnt-a small{display:block;font:600 .66rem/1.2 Onest;color:#9a856b}
+.cnt-a b{display:block;font:800 .92rem/1.25 Onest;overflow-wrap:anywhere}
+.cnt-p{margin:12px 2px 0;font:500 .8rem/1.5 Onest;color:#7a6550}.cnt-p a{color:#2b241c}
+.cnt-g{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.cnt-g div{padding:14px;border-radius:18px;background:rgba(255,250,241,.7);border:1px solid rgba(201,164,107,.35)}
+.cnt-g svg{stroke:#8a5a26;margin-bottom:8px}
+.cnt-g b{display:block;font:800 .95rem/1.2 Onest;color:#2b241c}.cnt-g small{display:block;margin-top:4px;font:500 .78rem/1.4 Onest;color:#5a4a38}
+.cnt-r{margin:22px 0 0;padding-top:14px;border-top:1px solid rgba(160,133,95,.3);font:500 .72rem/1.5 Onest;color:#9a856b;text-align:center}
+@media(max-width:900px){.cnt-l,.cnt-g{grid-template-columns:1fr 1fr}}
+@media(max-width:560px){.cnt-box{padding:22px 16px 18px;border-radius:22px}.cnt-l{grid-template-columns:1fr}.cnt-g{grid-template-columns:1fr 1fr}.cnt-g div{padding:12px}}
