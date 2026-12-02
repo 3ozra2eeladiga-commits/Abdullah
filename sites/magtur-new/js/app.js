@@ -7,17 +7,18 @@ const rub=n=>n.toLocaleString('ru-RU').replace(/\s/g,'\u00a0')+'\u00a0₽';
 /* МАГТУР — логика страницы. Каждый раздел начинается с комментария-заголовка.
    Порядок: счётчики → вещи и списки → гиды → свечение/тексты → кольца → заставка и звук → пара-подсказки → новогоднее → отзывы → заявка → форма. */
 const NOW=new Date().getFullYear();document.querySelectorAll('.yrs').forEach(e=>e.textContent=NOW-2013);
-document.querySelectorAll('.gi').forEach(b=>{b.querySelector('em').textContent=pick(b.dataset.c).length});
+document.querySelectorAll('.gi').forEach(b=>{b.querySelector('em').textContent=b.dataset.c==='wear:'?'4 сезона':pick(b.dataset.c).length});
 let openC='';
 const MQ=matchMedia('(max-width:760px)'),SEGS=[...document.querySelectorAll('.seg')];
 function placeGuides(){const m=MQ.matches,to=m?SEGS[4]:SEGS[2];
- ['.gi[data-c="t:bus"]','.gi[data-c="t:rest"]'].forEach(q=>{const e=document.querySelector(q);to.insertBefore(e,to.querySelector('.panel'))})}
+ ['.gi[data-c="wear:"]','.gi[data-c="t:rest"]'].forEach(q=>{const e=document.querySelector(q);to.insertBefore(e,to.querySelector('.panel'))})}
 placeGuides();MQ.addEventListener('change',()=>{placeGuides();hang()});
 function side(p,b){const sr=b.closest('.seg').getBoundingClientRect(),r=b.getBoundingClientRect(),right=(r.left+r.width/2-sr.left)/sr.width>.5;p.classList.toggle('L',right);p.classList.toggle('R',!right);const t=Math.max(2,Math.min(60,(r.top-sr.top)/sr.height*100-8));p.style.top=t+'%'}
 function closeAll(){openC='';document.querySelectorAll('.panel.bigp').forEach(x=>x.classList.remove('bigp'));document.querySelectorAll('.gdb,.gm').forEach(x=>x.classList.remove('on'));document.querySelectorAll('.panel').forEach(p=>{p.classList.remove('on');p.innerHTML=''});document.querySelectorAll('.gi').forEach(x=>x.classList.remove('on'));document.body.classList.remove('gear-on')}
 document.querySelectorAll('.seg .gi').forEach(b=>b.addEventListener('click',()=>{
   if(openC===b.dataset.c){closeAll();return}closeAll();openC=b.dataset.c;b.classList.add('on');document.body.classList.add('gear-on');
   const p=b.closest('.seg').querySelector('.panel'),L=pick(openC),nm=b.querySelector('img').alt;side(p,b);
+  if(openC==='wear:'){p.innerHTML=wearHTML();p.classList.add('bigp');p.classList.add('on');return}
   const k=openC,CX=CATX[k]||CATX['all:'];
   const FI=['t:hike','r:kbr','t:horse','t:ski','t:bus','t:rest','all:'].indexOf(k),fv=(FI<0?0:FI)%3+1,fm=FI%2?' m':'';
   p.innerHTML=`<div class="ch">${STILL[k]?`<div class="ch-still"><video autoplay muted loop playsinline preload="auto" poster="gear/${STILL[k][0]}.webp" aria-label="${STILL[k][1]}"><source src="gear/${STILL[k][0]}.mp4" type="video/mp4"><source src="gear/${STILL[k][0]}.webm" type="video/webm"></video><button type="button" class="glx ch-x" aria-label="Свернуть">✕</button></div><div class="ch-cap2"><small>${L.length} ${plural(L.length,'тур','тура','туров')}</small><h3>${nm}</h3></div>`:`<div class="ch-ban"><img src="img/cat/${CX[0]}.webp" alt=""><div class="ch-cap"><small>${L.length} ${plural(L.length,'тур','тура','туров')}</small><h3>${nm}</h3></div><button type="button" class="glx ch-x" aria-label="Свернуть">✕</button></div>`}<p class="ch-p">${CX[1]}</p></div>${L.map((t,ti)=>trRow(t,ti,L.length)).join('')}<div class="tr-end" style="--k:${Math.min(L.length,8)}"><div class="tr-end-h"><img src="icon.png" alt=""><div><b>Не нашли подходящий?</b><small>МАГТУР соберёт тур под вас — под ваши даты, место, компанию и силы</small></div></div><button type="button" class="btn solid" data-act="book" data-k="${k}">Подобрать тур</button>${k!=='all:'?`<button type="button" class="tr-end-a" data-act="all">Смотреть все ${T.length} ${plural(T.length,'тур','тура','туров')} →</button>`:''}</div>`;
@@ -471,3 +472,22 @@ function useReadyVideo(p,k){const st=STILL[k];if(!st)return;const v=VID[st[0]],o
  s.addEventListener('pointermove',e=>{if(drag)go(e.clientY)});
  const up=()=>{drag=null;s.classList.remove('drag')};s.addEventListener('pointerup',up);s.addEventListener('pointercancel',up);
  s.addEventListener('click',e=>e.stopPropagation())})();
+
+/* «Что надеть» — куртка на дереве: советы по одежде на каждый сезон, туры сезона берутся из каталога (месяцы тура) */
+function wearHTML(){
+ const S=[
+  ['Лето','июнь — август','днём +20…+28 в долинах, на высоте 3000 м — около 0 и ветер',[6,7,8],
+   ['Слои: лёгкая футболка из синтетики, флиска, мембранная куртка от дождя и ветра','Треккинговые ботинки — разношенные, с хорошей подошвой','Кепка, солнечные очки, крем SPF 50 — в горах солнце жжёт сильнее','Лёгкая шапка и перчатки — на Эльбрусе и у ледников снег даже в июле','Для конных туров: плотные штаны без швов по внутренней стороне и обувь с каблуком']],
+  ['Осень','сентябрь — ноябрь','днём +10…+18, утром бывает ноль, в ноябре первый снег',[9,10,11],
+   ['Термобельё и тёплая флиска — утро и вечер холодные','Пуховый жилет или лёгкий пуховик, непромокаемая куртка','Водонепроницаемые ботинки — тропы мокрые от росы и дождя','Шапка, бафф и перчатки','Красивее всего Домбай и Архыз в золотой листве — возьмите запасную батарейку для телефона']],
+  ['Зима','декабрь — март','в посёлках −5…−10, на склонах до −20 с ветром',[12,1,2,3],
+   ['Термобельё, флис, горнолыжная куртка и штаны с мембраной','Маска и шлем (можно взять в прокате), варежки, бафф на шею','Тёплые зимние ботинки на нескользящей подошве','Крем от солнца и гигиеничка — снег отражает солнце','Для зимней джигитовки — тёплые штаны и обувь, в которой удобно в стремени']],
+  ['Весна','апрель — май','в долинах +12…+22, в горах ещё лежит снег, погода быстро меняется',[4,5],
+   ['Ветровка и тёплая кофта — в один день бывает и солнце, и град','Удобная непромокаемая обувь','Лёгкая шапка — на смотровых площадках ветрено','Для КМВ и экскурсий — удобные кроссовки, город и парки','Весной цветут рододендроны и бегут водопады — самое время для фото']]];
+ const now=new Date().getMonth()+1;
+ const card=([n,mo,t,M,L])=>{const tours=T.filter(x=>x.m&&x.m.some(m=>M.includes(m)));const cur=M.includes(now);
+  return `<div class="wr-s${cur?' now':''}"><div class="wr-h"><b>${n}</b><small>${mo}</small>${cur?'<i>сейчас</i>':''}</div><p class="wr-t">${t}</p><ul>${L.map(x=>`<li>${x}</li>`).join('')}</ul>${tours.length?`<p class="wr-k">Туры сезона: ${tours.length}</p><div class="wr-c">${tours.slice(0,6).map(x=>`<span>${short(x.name)}</span>`).join('')}${tours.length>6?`<span>ещё ${tours.length-6}</span>`:''}</div>`:''}</div>`};
+ return `<div class="ch"><div class="wr-top"><img src="gear/jacket.webp" alt=""><div><small>4 сезона</small><h3>Что надеть</h3><p>Горы Кавказа меняют погоду за час. Главное правило — слои: снять или надеть, а не мёрзнуть и не потеть.</p></div><button type="button" class="glx ch-x" aria-label="Свернуть">✕</button></div></div>
+ <div class="wr">${S.map(card).join('')}</div>
+ <div class="wr-all"><b>Всегда с собой:</b> паспорт, наличные (в горах не везде есть терминал), пауэрбанк, личная аптечка, термос, солнечные очки.</div>
+ <div class="tr-end" style="--k:4"><div class="tr-end-h"><img src="icon.png" alt=""><div><b>Сомневаетесь, что взять?</b><small>Напишите — гид МАГТУР скажет, что нужно именно в вашем туре</small></div></div><button type="button" class="btn solid" data-act="book" data-k="all:">Подобрать тур</button></div>`}
