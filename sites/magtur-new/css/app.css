@@ -981,3 +981,5 @@ img,video{-webkit-user-drag:none;user-select:none;-webkit-user-select:none;-webk
 /* нажимается только сама вещь и её бирка, а не пустая коробка вокруг — иначе «Ретрит» перехватывал нажатие на «Экскурсии» */
 .seg .gi{pointer-events:none}.seg .gi img,.seg .gi .tg{pointer-events:auto}
 @media(max-width:760px){.seg .gi{z-index:6}.seg .gi[data-c="t:bus"]{z-index:7}}
+/* обложка «Притяжения Эльбруса»: показываем вершину Эльбруса, а не только луг */
+img[src$="t7e.jpg"]{object-position:50% 18%}
