@@ -46,15 +46,22 @@
   b.addEventListener('animationend',e=>{if(e.animationName==='spBlink')b.classList.remove('blink')});
   b.addEventListener('click',()=>{used=true;b.classList.remove('blink')});
   const start=()=>{inside=true;setTimeout(blink,1800);setTimeout(blink,7800)};const g=$('inGo');if(g)g.addEventListener('click',start,{once:true});else start()})();
- /* полоска справа: показывает, где ты на дереве — ползунок едет вниз/вверх вместе с прокруткой; его можно тянуть пальцем */
- (function(){const bar=document.createElement('div');bar.className='sp-sb';bar.setAttribute('aria-hidden','true');bar.innerHTML='<i></i>';document.body.appendChild(bar);
-  const th=bar.firstChild;let hide,drag=null;
-  const max=()=>Math.max(1,document.documentElement.scrollHeight-innerHeight);
-  const pos=()=>{const H=bar.clientHeight,h=Math.max(34,H*innerHeight/document.documentElement.scrollHeight);th.style.height=h+'px';th.style.transform=`translateY(${(H-h)*Math.min(1,scrollY/max())}px)`};
-  const show=()=>{if(document.documentElement.classList.contains('locked')||sp.classList.contains('on'))return;bar.classList.add('on','act');clearTimeout(hide);hide=setTimeout(()=>{if(!drag)bar.classList.remove('act')},1200)};
-  addEventListener('scroll',()=>{pos();show()},{passive:true});addEventListener('resize',pos);
-  th.addEventListener('pointerdown',e=>{e.preventDefault();th.setPointerCapture(e.pointerId);drag={y:e.clientY,s:scrollY};bar.classList.add('act')});
-  th.addEventListener('pointermove',e=>{if(!drag)return;const H=bar.clientHeight-th.offsetHeight;scrollTo(0,drag.s+(e.clientY-drag.y)/Math.max(1,H)*max())});
+ /* полоска прокрутки справа: на странице (тёмная) и внутри окна разделов (золотая). Ползунок едет вниз/вверх
+    вместе с прокруткой, его можно тянуть пальцем. */
+ function bar(cls,S,ok,place){const b=document.createElement('div');b.className='sp-sb '+cls;b.setAttribute('aria-hidden','true');b.innerHTML='<i></i>';document.body.appendChild(b);
+  const th=b.firstChild;let hide,drag=null;
+  const pos=()=>{place&&place(b);const H=b.clientHeight,all=S.h(),h=Math.max(52,H*S.v()/Math.max(1,all));th.style.height=h+'px';th.style.transform=`translateY(${(H-h)*Math.min(1,S.y()/Math.max(1,all-S.v()))}px)`};
+  const show=()=>{if(!ok()){b.classList.remove('on','act');return}pos();b.classList.add('on','act');clearTimeout(hide);hide=setTimeout(()=>{if(!drag)b.classList.remove('act')},1300)};
+  th.addEventListener('pointerdown',e=>{e.preventDefault();th.setPointerCapture(e.pointerId);drag={y:e.clientY,s:S.y()};b.classList.add('act')});
+  th.addEventListener('pointermove',e=>{if(!drag)return;const H=b.clientHeight-th.offsetHeight;S.to(drag.s+(e.clientY-drag.y)/Math.max(1,H)*(S.h()-S.v()))});
   const up=()=>{drag=null;show()};th.addEventListener('pointerup',up);th.addEventListener('pointercancel',up);
-  const g=$('inGo');const go=()=>setTimeout(()=>{pos();show()},1400);if(g)g.addEventListener('click',go,{once:true});else go()})();
+  addEventListener('resize',pos);return {show,hide:()=>b.classList.remove('on','act')}}
+ const de=document.documentElement;
+ const pg=bar('pg',{y:()=>scrollY,h:()=>de.scrollHeight,v:()=>innerHeight,to:y=>scrollTo(0,y)},()=>!de.classList.contains('locked')&&!sp.classList.contains('on')&&$('md').hidden);
+ addEventListener('scroll',pg.show,{passive:true});
+ const sb=bar('box',{y:()=>scr.scrollTop,h:()=>scr.scrollHeight,v:()=>scr.clientHeight,to:y=>scr.scrollTop=y},()=>sp.classList.contains('on')&&scr.scrollHeight>scr.clientHeight+40&&$('md').hidden,
+  b=>{const r=scr.getBoundingClientRect();b.style.top=(r.top+70)+'px';b.style.height=Math.max(80,r.height-100)+'px';b.style.right=(innerWidth-r.right+4)+'px'});
+ scr.addEventListener('scroll',sb.show,{passive:true});
+ new MutationObserver(()=>{if(!sp.classList.contains('on'))sb.hide();else pg.hide()}).observe(sp,{attributes:true,attributeFilter:['class']});
+ {const g=$('inGo');const go=()=>setTimeout(pg.show,1400);if(g)g.addEventListener('click',go,{once:true});else go()}
 })();

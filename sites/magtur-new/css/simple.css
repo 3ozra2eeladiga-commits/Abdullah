@@ -90,13 +90,15 @@
 .nav2 .lang:hover{background:#2b241c;color:#f8f2e8;box-shadow:none}
 /* страница не должна «уезжать» вбок после закрытия окон (фокус прокручивал .page) */
 .page{overflow:hidden;overflow:clip}
-/* полоска прокрутки справа: тонкая дорожка + золотой ползунок; ярче во время прокрутки */
-.sp-sb{position:fixed;right:5px;top:22vh;height:56vh;width:16px;z-index:40;opacity:0;pointer-events:none;transition:opacity .4s}
-.sp-sb::before{content:"";position:absolute;left:50%;top:0;bottom:0;width:3px;margin-left:-1.5px;border-radius:3px;background:rgba(43,36,28,.12)}
-.sp-sb i{position:absolute;left:50%;top:0;width:6px;margin-left:-3px;border-radius:6px;background:#d9a441;box-shadow:0 2px 8px -2px rgba(120,80,20,.7);touch-action:none;cursor:grab;transition:width .2s,margin .2s}
-.sp-sb.on{opacity:.55;pointer-events:auto}
+/* полоска прокрутки справа: крупная; на странице — тёмная, в окне разделов — золотая */
+.sp-sb{position:fixed;right:5px;top:20vh;height:60vh;width:22px;z-index:40;opacity:0;pointer-events:none;transition:opacity .4s}
+.sp-sb.box{z-index:1001}
+.sp-sb::before{content:"";position:absolute;left:50%;top:0;bottom:0;width:4px;margin-left:-2px;border-radius:4px;background:rgba(43,36,28,.16)}
+.sp-sb i{position:absolute;left:50%;top:0;width:9px;margin-left:-4.5px;border-radius:9px;background:#2b241c;box-shadow:0 3px 10px -3px rgba(30,20,10,.8);touch-action:none;cursor:grab;transition:width .2s,margin .2s}
+.sp-sb.box i{background:#d9a441;box-shadow:0 3px 10px -3px rgba(120,80,20,.8)}
+.sp-sb.on{opacity:.7;pointer-events:auto}
 .sp-sb.act{opacity:1}
-.sp-sb.act i{width:8px;margin-left:-4px}
-.sp-sb i::before{content:"";position:absolute;inset:-10px -12px}/* палец легче попадает */
+.sp-sb.act i{width:11px;margin-left:-5.5px}
+.sp-sb i::before{content:"";position:absolute;inset:-10px -12px}
 @media (prefers-reduced-motion:reduce){.sp-sb{transition:none}}
-.sp.on~.sp-sb,#md:not([hidden])~.sp-sb{opacity:0!important;pointer-events:none!important}
+.sp.on~.sp-sb.pg,#md:not([hidden])~.sp-sb{opacity:0!important;pointer-events:none!important}
