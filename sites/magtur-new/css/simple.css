@@ -31,14 +31,14 @@
 .sp-cnt{font-size:.85rem;color:#7a6e5f;margin:0 0 10px}
 .sp-l .tr3{width:100%}
 .sp-again{display:block;width:100%;margin-top:16px;border:0;border-radius:99px;background:#2b241c;color:#f8f2e8;font:800 1rem Onest;padding:15px;cursor:pointer}
-/* живые разделы (видео со зверями) */
+/* разделы — спокойные кнопки с вещью (как на дереве); видео — только внутри раздела */
 .sp-cats{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.sp-cat{position:relative;border:0;padding:0;border-radius:18px;overflow:hidden;background:#efe4cf;cursor:pointer;aspect-ratio:1/1.05;box-shadow:0 10px 24px -16px rgba(40,25,10,.55);transition:transform .15s}
-.sp-cat:active{transform:scale(.97)}
-.sp-cat .sp-v{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
-.sp-cat span{position:absolute;left:0;right:0;bottom:0;padding:22px 12px 11px;background:linear-gradient(transparent,rgba(30,22,14,.78));color:#fff;text-align:left;display:flex;flex-direction:column;gap:2px}
-.sp-cat b{font:800 1.02rem/1.1 Onest}
-.sp-cat small{font:700 .62rem/1 "JetBrains Mono",monospace;letter-spacing:.12em;text-transform:uppercase;opacity:.85}
+.sp-cat{border:0;border-radius:18px;background:#fffaf2;box-shadow:0 0 0 1px rgba(43,36,28,.1),0 8px 18px -14px rgba(40,25,10,.45);padding:14px 10px 13px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:8px;color:#2b241c;transition:transform .15s,background .2s}
+.sp-cat:active{transform:scale(.97);background:#f3e8d6}
+.sp-cat .sp-i{width:78px;height:78px;object-fit:contain;filter:drop-shadow(0 6px 6px rgba(60,40,20,.18))}
+.sp-cat span{display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center}
+.sp-cat b{font:800 1rem/1.15 Onest}
+.sp-cat small{font:700 .6rem/1 "JetBrains Mono",monospace;letter-spacing:.12em;text-transform:uppercase;color:#9a856b}
 .sp-hd{margin:6px -18px 14px;overflow:hidden}
 .sp-hd .sp-hv{display:block;width:100%;max-height:300px;object-fit:cover}
 @media (min-width:761px){.sp-hd{margin:6px -28px 16px}.sp-cats{grid-template-columns:repeat(3,1fr)}}
