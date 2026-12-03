@@ -5,7 +5,7 @@ const fs=require('fs'),path=require('path'),acorn=require('./vendor/acorn.js'),w
 const ROOT=path.join(__dirname,'..'),CY=/[А-Яа-яЁё]/;
 const MAP=JSON.parse(fs.readFileSync(path.join(ROOT,'i18n/en.json'),'utf8'));const miss=new Set();
 const tr=s=>{if(!CY.test(s))return s;if(s in MAP)return MAP[s];miss.add(s);return s};
-const q1=s=>"'"+s.replace(/\\/g,'\\\\').replace(/'/g,"\\'").replace(/\n/g,'\\n').replace(/\r/g,'\\r').replace(/ /g,'\\u2028').replace(/ /g,'\\u2029')+"'";
+const q1=s=>"'"+s.replace(/\\/g,'\\\\').replace(/'/g,"\\'").replace(/\n/g,'\\n').replace(/\r/g,'\\r').replace(/\u2028/g,'\\u2028').replace(/\u2029/g,'\\u2029')+"'";
 const qt=s=>s.replace(/\\/g,'\\\\').replace(/`/g,'\\`').replace(/\$\{/g,'\\${');
 /* что в коде зависит от русского языка — правим для английского */
 const PATCH={
