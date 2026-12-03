@@ -52,7 +52,7 @@ async function hang(){for(const im of document.querySelectorAll('img.tsg'))await
   const yf=branchFrac(img,A,xfOf(m,seg));if(yf!=null)m.style.setProperty('--y',(yf*100-.2)+'%');m.style.setProperty('--dl',(-((cx0++)*1.3)%6)+'s')}
  const hero=$('hero'),hi=hero.querySelector('img.tsg'),HA=AL.get(hi.src);
  for(const rp of hero.querySelectorAll('.sign .rp')){const r=rp.getBoundingClientRect(),y=branchY(hi,HA,r.left+r.width/2);if(y!=null)rp.style.setProperty('--rl',Math.max(16,Math.round(r.bottom-y))+'px')}}
-addEventListener('load',()=>{const ci=$('cplImg');if(ci){const a=new Image();a.onload=()=>{ci.src=a.src};a.src=ci.dataset.anim}hang().then(()=>{xmas();fitTags();window.__hw=innerWidth;
+addEventListener('load',()=>{const ci=$('cplImg');if(ci){const ld=()=>{const a=new Image();a.onload=()=>{ci.src=a.src};a.src=ci.dataset.anim},g=$('inGo');if(g)g.addEventListener('click',()=>setTimeout(ld,9000),{once:true});else setTimeout(ld,6000)}hang().then(()=>{xmas();fitTags();window.__hw=innerWidth;
  /* плавность: заранее распаковать все картинки дерева и вещей, пока идёт заставка — иначе телефон делает это в момент входа и подтормаживает */
  const pics=[...document.querySelectorAll('.page img')].filter(i=>i.loading!=='lazy');
  return Promise.race([Promise.all(pics.map(i=>i.decode?i.decode().catch(()=>{}):0)),new Promise(r=>setTimeout(r,6000))])}).then(()=>{window.SITE_READY=true;window.dispatchEvent(new Event('siteready'))})});let rz;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(()=>hang().then(()=>{xmas();}),150)});
@@ -208,10 +208,10 @@ document.querySelectorAll('.side').forEach(el=>{el.classList.add('rv');sideIO.ob
  /* sound: wind at the top of the tree, birds and a faint river lower; distant hawk; music */
  let ctx,G={},on=false,BUF={};const snd=$('snd');
 /* files are downloaded early; the AudioContext itself is created inside the tap (iPhone requires that) */
- const KEYS=['wind','forest','music','river','hawk','drop','birds'],raw={};KEYS.forEach(k=>{raw[k]=fetch('audio/'+(k==='forest'?'forest2':k)+'.mp3').then(r=>r.arrayBuffer()).catch(()=>null)});
+ const KEYS=['wind','forest','music','river','hawk','drop','birds'],raw={},LATE=['music','river','hawk','birds'],F=k=>fetch('audio/'+(k==='forest'?'forest2':k)+'.mp3').then(r=>r.arrayBuffer()).catch(()=>null);KEYS.forEach(k=>{if(!LATE.includes(k))raw[k]=F(k)});
  const ready={};/* звуки распаковываются по очереди, не все сразу: так вход в лес не подтормаживает (сначала лёгкие, музыка — когда заставка уже исчезла) */
  const DELAY={drop:0,wind:0,forest:700,music:1400,river:2000,hawk:2400,birds:2800,silence:0};
- function decodeAll(){KEYS.forEach(k=>ready[k]=raw[k].then(b=>new Promise(r=>setTimeout(()=>r(b),DELAY[k]||0))).then(b=>b?new Promise((ok,no)=>ctx.decodeAudioData(b.slice(0),ok,no)):null).then(x=>{if(x)BUF[k]=x}).catch(e=>console.warn('audio',k,e)))}
+ function decodeAll(){KEYS.forEach(k=>ready[k]=(raw[k]=raw[k]||F(k)).then(b=>new Promise(r=>setTimeout(()=>r(b),DELAY[k]||0))).then(b=>b?new Promise((ok,no)=>ctx.decodeAudioData(b.slice(0),ok,no)):null).then(x=>{if(x)BUF[k]=x}).catch(e=>console.warn('audio',k,e)))}
  let master;function chain(k,buf,lp){const src=ctx.createBufferSource();src.buffer=buf;src.loop=true;src.loopStart=.06;src.loopEnd=buf.duration-.06;const g=ctx.createGain();g.gain.value=0;
   if(lp){const f=ctx.createBiquadFilter();f.type='lowpass';f.frequency.value=lp;f.Q.value=.4;src.connect(f);f.connect(g)}else src.connect(g);g.connect(master);src.start(0,.06);G[k]=g}
  const ss=(a,b,x)=>{x=Math.min(1,Math.max(0,(x-a)/(b-a)));return x*x*(3-2*x)};
@@ -398,7 +398,7 @@ function routeOf(t){const I=INFO[t.id];if(I&&I.r)return I.r;const P=window.PROG&
 function trRow(t,ti,n){const I=INFO[t.id]||{},r=routeOf(t),dn=`${t.d} ${plural(t.d,'день','дня','дней')}${t.n?` / ${t.n} ${plural(t.n,'ночь','ночи','ночей')}`:''}`;
  const chips=[I.g?`группа до ${I.g} человек`:'',`от ${I.a||t.age} лет`,I.s?`<em class="h">сложность: ${I.s}/10</em>`:(DIFF[t.diff]?`<em class="h">нагрузка: ${DIFF[t.diff]}</em>`:'')].filter(Boolean).map(c=>c.startsWith('<em')?c:`<em>${c}</em>`).join('');
  return `<button type="button" class="tr tr3" data-id="${t.id}"${n>1?` data-n="${ti+1} из ${n}"`:''} style="--k:${Math.min(ti,8)}">
- <img class="t3-i" src="${t.img}" alt="" decoding="async">
+ <img class="t3-i" src="${t.img}" alt="" decoding="async" onload="this.classList.add('ok')">
  <span class="t3-b"><small class="t3-k">${dn} · ${KIND[t.type]||''}</small><b class="t3-t">${short(t.name)}</b>
  <span class="t3-c">${chips}</span>
  ${r?`<span class="t3-r" aria-label="Маршрут: ${esc(r)}">${routeShort(r)}</span>`:''}
@@ -454,9 +454,9 @@ const VID={};
   v.setAttribute('controlsList','nodownload');v.setAttribute('disablePictureInPicture','');
   v.innerHTML=`<source src="gear/${n}.mp4" type="video/mp4"><source src="gear/${n}.webm" type="video/webm">`;let nx=false;const nextOne=()=>{if(nx)return;nx=true;idle(one)};v.addEventListener('canplaythrough',nextOne,{once:true});v.addEventListener('error',nextOne,{once:true});setTimeout(nextOne,8000);v.load();VID[n]=v};one()}
  function imgs(){const U=new Set();T.forEach(t=>U.add(t.img));Object.keys(CATX).forEach(k=>U.add('img/cat/'+(k==='all:'?'all':k.replace(':','-'))+'.webp'));
-  const L=[...U];let i=0;const next=()=>{if(i>=L.length)return;const im=new Image();im.onload=im.onerror=()=>idle(next);im.src=L[i++]};idle(next)}
- function go(){if(done)return;done=true;idle(videos);setTimeout(imgs,1500)}
- const b=$('inGo');if(b)b.addEventListener('click',()=>setTimeout(go,2500));setTimeout(go,12000)})();
+  const L=[...U];let i=0;const next=()=>{if(i>=L.length)return;const im=new Image();im.decoding='async';im.onload=im.onerror=next;im.src=L[i++]};next();next();next()}
+ function go(){if(done)return;done=true;idle(videos);setTimeout(()=>imgs1(),1500)}
+ let im0=false;const imgs1=()=>{if(im0)return;im0=true;imgs()};const b=$('inGo');if(b)b.addEventListener('click',()=>{setTimeout(imgs1,300);setTimeout(go,2500)});setTimeout(go,12000)})();
 /* окно раздела: вместо нового видео ставим уже загруженное — играет сразу, без «фото, потом видео» */
 function useReadyVideo(p,k){const st=STILL[k];if(!st)return;const old=p.querySelector('.ch-still video');if(!old)return;
  const c=VID[st[0]];let v=old;
