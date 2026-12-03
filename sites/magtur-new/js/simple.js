@@ -5,6 +5,7 @@
  const MS3=['Янв','Фев','Мар','Апр','Май','Июн','Июл','Авг','Сен','Окт','Ноя','Дек'],MN=['январь','февраль','март','апрель','май','июнь','июль','август','сентябрь','октябрь','ноябрь','декабрь'];
  const sp=document.createElement('div');sp.className='sp';sp.innerHTML='<div class="sp-box" role="dialog" aria-modal="true"><button class="sp-x" type="button" aria-label="Закрыть">✕</button><div class="sp-in"></div></div>';document.body.appendChild(sp);
  const box=sp.querySelector('.sp-in'),scr=sp.querySelector('.sp-box');
+ scr.addEventListener("scroll",()=>scr.classList.toggle("scr",scr.scrollTop>40),{passive:true});
  const open=()=>{sp.classList.add('on');document.documentElement.style.overflow='hidden'};
  const close=()=>{sp.classList.remove('on');document.documentElement.style.overflow='';box.innerHTML=''};
  sp.addEventListener('click',e=>{if(e.target===sp||e.target.closest('.sp-x'))close()});
@@ -30,7 +31,7 @@
   const strip=`<div class="sp-ms" role="group" aria-label="Месяц"><button type="button" data-m="0"${m?'':' class="on"'}><b>Все</b><i>${all.length}</i></button>${MS3.map((s,i)=>`<button type="button" data-m="${i+1}"${cnt[i]?'':' disabled'}${m===i+1?' class="on"':''}><b>${s}</b><i>${cnt[i]||'—'}</i></button>`).join('')}</div>`;
   const body=`<p class="sp-st">${m?MN[m-1]+' · ':''}${tours(L.length)}</p>${strip}<div class="sp-l">${L.map((t,i)=>trRow(t,i,0)).join('')}</div>`;
   if(keep){box.querySelector('.sp-body').innerHTML=body}
-  else{box.dataset.k=k;box.innerHTML=`<button class="sp-back" type="button">← все разделы</button>${hero(w[3],w[2])}<h3>${w[2]}</h3><p class="sp-p">${CX[1]}</p><div class="sp-body">${body}</div>`;
+  else{box.dataset.k=k;box.innerHTML=`<button class="sp-back" type="button"><span>←</span>Все разделы</button>${hero(w[3],w[2])}<h3>${w[2]}</h3><p class="sp-p">${CX[1]}</p><div class="sp-body">${body}</div>`;
    box.querySelector('.sp-back').onclick=cats;scr.scrollTop=0;startHero()}
   box.querySelectorAll('.sp-ms button').forEach(b=>b.onclick=()=>{const v=+b.dataset.m;cat(k,v===m?0:v)});
   const on=box.querySelector('.sp-ms .on');if(on&&m)on.scrollIntoView({inline:'center',block:'nearest'})}

@@ -59,3 +59,18 @@
 .sp-ms button:disabled i{color:#c4b7a3}
 .sp-ms button:active:not(:disabled){transform:scale(.95)}
 @media (min-width:761px){.sp-ms{margin:8px -28px 16px;padding:2px 28px 4px}}
+/* кнопка «назад» — заметная, всегда сверху слева (как крестик справа) */
+.sp .sp-back{position:sticky;top:0;float:left;z-index:3;display:inline-flex;align-items:center;gap:8px;height:40px;margin:-6px 0 0 -4px;padding:0 16px 0 12px;border-radius:99px;background:#2b241c;color:#f8f2e8;font:700 .92rem/1 Onest;box-shadow:0 8px 18px -10px rgba(30,20,10,.8)}
+.sp .sp-back span{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:#d9a441;color:#2b241c;font-size:.95rem}
+.sp .sp-back:active{transform:scale(.96)}
+.sp-hd{clear:both;margin-top:14px!important}
+/* карточки туров — мягкие, тёплые, не белые */
+.sp .panel .tr.tr3,.sp .tr.tr3{background:#efe4d1!important;box-shadow:0 0 0 1px rgba(43,36,28,.08),0 10px 22px -18px rgba(40,25,10,.55)}
+.sp .tr.tr3 .t3-i,.sp .tr.tr3 img{filter:saturate(.92) brightness(.96)}
+/* «Подробнее» — понятная кнопка */
+.sp .t3-go{background:#d9a441;color:#2b241c;font-weight:800;box-shadow:0 6px 14px -8px rgba(120,80,20,.9)}
+.sp .tr.tr3:active .t3-go{background:#c8922f}
+/* при прокрутке под кнопками — мягкая полоса фона, чтобы текст не лез под них */
+.sp-box::before{content:"";position:sticky;top:-22px;display:block;height:72px;margin:-22px -18px -72px;background:linear-gradient(#f6efe3 72%,rgba(246,239,227,0));z-index:2;pointer-events:none;opacity:0;transition:opacity .2s}
+.sp-box.scr::before{opacity:1}
+@media (min-width:761px){.sp-box::before{top:-28px;margin:-28px -28px -72px}}
