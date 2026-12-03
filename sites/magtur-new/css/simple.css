@@ -74,3 +74,14 @@
 .sp-box::before{content:"";position:sticky;top:-22px;display:block;height:72px;margin:-22px -18px -72px;background:linear-gradient(#f6efe3 72%,rgba(246,239,227,0));z-index:2;pointer-events:none;opacity:0;transition:opacity .2s}
 .sp-box.scr::before{opacity:1}
 @media (min-width:761px){.sp-box::before{top:-28px;margin:-28px -28px -72px}}
+/* главная кнопка «Выбрать тур» — золотая, как «Подробнее»; мигает 2 раза после входа и ещё 2 раза через ~25 с (если не нажали) */
+.sign .cta2 .sp-cta{position:relative;overflow:hidden;background:#d9a441;color:#2b241c;box-shadow:0 10px 22px -12px rgba(120,80,20,.9),inset 0 -2px 0 rgba(90,55,10,.18);transition:transform .15s,background .2s}
+.sign .cta2 .sp-cta span{display:inline-block;margin-left:4px;transition:transform .2s}
+.sign .cta2 .sp-cta:hover span{transform:translateX(3px)}
+.sign .cta2 .sp-cta:active{transform:scale(.97);background:#c8922f}
+.sign .cta2 .sp-cta::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(105deg,transparent 30%,rgba(255,246,220,.75) 50%,transparent 70%);transform:translateX(-130%)}
+.sign .cta2 .sp-cta.blink{animation:spBlink 1.1s ease-in-out 2}
+.sign .cta2 .sp-cta.blink::after{animation:spShine 1.1s ease-in-out 2}
+@keyframes spBlink{0%,100%{box-shadow:0 10px 22px -12px rgba(120,80,20,.9),0 0 0 0 rgba(217,164,65,0)}45%{box-shadow:0 10px 22px -12px rgba(120,80,20,.9),0 0 0 9px rgba(217,164,65,.35);transform:scale(1.04)}}
+@keyframes spShine{0%{transform:translateX(-130%)}60%,100%{transform:translateX(130%)}}
+@media (prefers-reduced-motion:reduce){.sign .cta2 .sp-cta.blink,.sign .cta2 .sp-cta.blink::after{animation:none}}

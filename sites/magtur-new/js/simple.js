@@ -37,4 +37,11 @@
   const on=box.querySelector('.sp-ms .on');if(on&&m)on.scrollIntoView({inline:'center',block:'nearest'})}
  document.addEventListener('click',e=>{const b=e.target.closest('[data-sp]');if(!b)return;e.preventDefault();
   if(typeof closeAll==='function')closeAll();open();cats()});
+ /* «Выбрать тур» мигает 2 раза после входа и ещё 2 раза через ~25 с — только если её ещё не нажимали и она на экране; от прокрутки не мигает */
+ (function(){const b=document.querySelector('.sp-cta');if(!b)return;let used=false,seen=true;
+  if('IntersectionObserver' in window)new IntersectionObserver(e=>{seen=e[0].isIntersecting}).observe(b);
+  const blink=()=>{if(used||!seen)return;b.classList.remove('blink');void b.offsetWidth;b.classList.add('blink')};
+  b.addEventListener('animationend',e=>{if(e.animationName==='spBlink')b.classList.remove('blink')});
+  b.addEventListener('click',()=>{used=true;b.classList.remove('blink')});
+  const start=()=>{setTimeout(blink,3800);setTimeout(blink,28000)};const g=$('inGo');if(g)g.addEventListener('click',start,{once:true});else start()})();
 })();
