@@ -50,12 +50,12 @@
 /* месяцы: тёмные — есть туры (цифра), бледные — нет */
 .sp-ms{display:flex;gap:6px;overflow-x:auto;margin:8px -18px 14px;padding:2px 18px 4px;scrollbar-width:none;scroll-snap-type:x proximity}
 .sp-ms::-webkit-scrollbar{display:none}
-.sp-ms button{flex:none;scroll-snap-align:center;min-width:52px;border:0;border-radius:14px;padding:8px 6px 7px;background:#2b241c;color:#f8f2e8;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:3px;transition:background .2s,transform .15s}
+.sp-ms button{flex:none;scroll-snap-align:center;min-width:52px;border:0;border-radius:14px;padding:8px 6px 7px;background:#2b241c;color:#f8f2e8;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:3px;transition:background .2s,color .2s,transform .15s}
 .sp-ms button b{font:700 .82rem/1 Onest}
-.sp-ms button i{font:700 .66rem/1 "JetBrains Mono",monospace;font-style:normal;opacity:.7}
-.sp-ms button:not(.on):not(:disabled){background:#fffaf2;color:#2b241c;box-shadow:inset 0 0 0 1.5px #2b241c}
-.sp-ms button.on{background:#2b241c;color:#f8f2e8}
-.sp-ms button.on i{color:#d9a441;opacity:1}
-.sp-ms button:disabled{background:transparent;color:#bcae99;box-shadow:inset 0 0 0 1px rgba(43,36,28,.12);cursor:default}
+.sp-ms button i{font:700 .66rem/1 "JetBrains Mono",monospace;font-style:normal;color:#d9a441}
+.sp-ms button.on{background:#d9a441;color:#2b241c;box-shadow:0 6px 14px -8px rgba(120,80,20,.8)}
+.sp-ms button.on i{color:#2b241c}
+.sp-ms button:disabled{background:transparent;color:#c4b7a3;box-shadow:inset 0 0 0 1px rgba(43,36,28,.12);cursor:default}
+.sp-ms button:disabled i{color:#c4b7a3}
 .sp-ms button:active:not(:disabled){transform:scale(.95)}
 @media (min-width:761px){.sp-ms{margin:8px -28px 16px;padding:2px 28px 4px}}
