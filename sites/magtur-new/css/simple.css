@@ -31,3 +31,16 @@
 .sp-cnt{font-size:.85rem;color:#7a6e5f;margin:0 0 10px}
 .sp-l .tr3{width:100%}
 .sp-again{display:block;width:100%;margin-top:16px;border:0;border-radius:99px;background:#2b241c;color:#f8f2e8;font:800 1rem Onest;padding:15px;cursor:pointer}
+/* живые разделы (видео со зверями) */
+.sp-cats{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.sp-cat{position:relative;border:0;padding:0;border-radius:18px;overflow:hidden;background:#efe4cf;cursor:pointer;aspect-ratio:1/1.05;box-shadow:0 10px 24px -16px rgba(40,25,10,.55);transition:transform .15s}
+.sp-cat:active{transform:scale(.97)}
+.sp-cat .sp-v{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+.sp-cat span{position:absolute;left:0;right:0;bottom:0;padding:22px 12px 11px;background:linear-gradient(transparent,rgba(30,22,14,.78));color:#fff;text-align:left;display:flex;flex-direction:column;gap:2px}
+.sp-cat b{font:800 1.02rem/1.1 Onest}
+.sp-cat small{font:700 .62rem/1 "JetBrains Mono",monospace;letter-spacing:.12em;text-transform:uppercase;opacity:.85}
+.sp-hd{margin:6px -18px 14px;overflow:hidden}
+.sp-hd .sp-hv{display:block;width:100%;max-height:300px;object-fit:cover}
+@media (min-width:761px){.sp-hd{margin:6px -28px 16px}.sp-cats{grid-template-columns:repeat(3,1fr)}}
+.sp-p{margin:-8px 0 14px;font:500 .9rem/1.4 Onest;color:#4a3b2a}
+.sp .sp-back{display:block;margin:0 0 4px}
