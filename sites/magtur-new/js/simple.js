@@ -1,42 +1,37 @@
-/* ЧЕРНОВИК «простой вход»: «Подобрать тур» — 2 вопроса и готовый список; «Все туры» — большие живые разделы
-   (видео со зверями, как на дереве) → раздел: видео, описание, туры. Карточка тура открывается как обычно (app.js). */
+/* ЧЕРНОВИК «простой вход»: одна кнопка «Выбрать тур» → спокойные кнопки-вещи → раздел: видео (картинка сразу,
+   видео плавно поверх), полоса месяцев с числом туров, список туров. Карточка тура открывается как обычно (app.js). */
 (function(){
- const W=[['t:hike','boots','Пешком'],['t:bus','camera','Экскурсии'],['t:horse','bridle','Верхом'],['t:ski','ski','Горные лыжи'],['t:rest','mug','Ретрит и отдых']];
- const ico=k=>{const w=W.find(x=>x[0]===k);return `<img class="sp-i" src="gear/${w?w[1]:'pack'}.webp" alt="">`};
- const MN=['Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];
+ const W=[['t:hike','boots','Пешком','hike_loop4'],['t:bus','camera','Экскурсии','exc_loop'],['t:horse','bridle','Верхом','horse_loop4'],['t:ski','ski','Горные лыжи','ski_loop4'],['t:rest','mug','Ретрит и отдых','rest_loop'],['all:','pack','Все туры','all_loop2']];
+ const MS3=['Янв','Фев','Мар','Апр','Май','Июн','Июл','Авг','Сен','Окт','Ноя','Дек'],MN=['январь','февраль','март','апрель','май','июнь','июль','август','сентябрь','октябрь','ноябрь','декабрь'];
  const sp=document.createElement('div');sp.className='sp';sp.innerHTML='<div class="sp-box" role="dialog" aria-modal="true"><button class="sp-x" type="button" aria-label="Закрыть">✕</button><div class="sp-in"></div></div>';document.body.appendChild(sp);
- const box=sp.querySelector('.sp-in'),scr=sp.querySelector('.sp-box');let A={};
+ const box=sp.querySelector('.sp-in'),scr=sp.querySelector('.sp-box');
  const open=()=>{sp.classList.add('on');document.documentElement.style.overflow='hidden'};
  const close=()=>{sp.classList.remove('on');document.documentElement.style.overflow='';box.innerHTML=''};
  sp.addEventListener('click',e=>{if(e.target===sp||e.target.closest('.sp-x'))close()});
  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&sp.classList.contains('on')&&$('md').hidden)close()});
  const inM=(t,m)=>!m||!t.m||t.m.includes(m);
- const cnt=k=>pick(k).length;
- const vid=(k,cls)=>{const s=STILL[k];return s?`<video class="${cls}" autoplay muted loop playsinline preload="metadata" poster="gear/${s[0]}.webp" aria-label="${s[1]}"><source src="gear/${s[0]}.mp4" type="video/mp4"><source src="gear/${s[0]}.webm" type="video/webm"></video>`:''};
- const go=()=>{scr.scrollTop=0;box.querySelectorAll('video').forEach(v=>window.kick?kick(v):v.play&&v.play().catch(()=>{}))};
- const list=a=>`<div class="sp-l">${a.map((t,i)=>trRow(t,i,0)).join('')}</div>`;
- /* разделы — большие живые карточки */
+ const tours=n=>`${n} ${plural(n,'тур','тура','туров')}`;
+ /* видео разделов: заранее, по одному, лёгкие копии (*_sp.mp4); первая картинка показывается сразу */
+ const pre={};let preDone=false;
+ function preload(){if(preDone)return;preDone=true;let i=0;const next=()=>{if(i>=W.length)return;const f=W[i++][3];const v=document.createElement('video');v.muted=true;v.playsInline=true;v.preload='auto';v.src=`gear/${f}_sp.mp4`;pre[f]=v;
+   const d=()=>{v.removeEventListener('canplaythrough',d);setTimeout(next,150)};v.addEventListener('canplaythrough',d);setTimeout(d,4000);v.load()};
+  setTimeout(next,600)}
+ function hero(f,alt){const v=`<div class="sp-hd"><img src="gear/${f}_sp.webp" alt="${alt}"><video muted loop playsinline autoplay preload="auto" src="gear/${f}_sp.mp4" aria-hidden="true"></video></div>`;return v}
+ function startHero(){const v=box.querySelector('.sp-hd video');if(!v)return;const on=()=>v.classList.add('on');v.addEventListener('playing',on,{once:true});if(window.kick)kick(v);else v.play().catch(()=>{});if(!v.paused&&v.readyState>2)on()}
  function cats(){
-  box.innerHTML=`<p class="sp-st">МАГТУР · ${T.length} ${plural(T.length,'тур','тура','туров')}</p><h3>Как хотите отдыхать?</h3><div class="sp-cats">${W.map(w=>`<button type="button" class="sp-cat" data-k="${w[0]}">${ico(w[0])}<span><b>${w[2]}</b><small>${cnt(w[0])} ${plural(cnt(w[0]),'тур','тура','туров')}</small></span></button>`).join('')}<button type="button" class="sp-cat" data-k="all:">${ico('all:')}<span><b>Все туры сразу</b><small>${T.length} ${plural(T.length,'тур','тура','туров')}</small></span></button></div>`;
-  box.querySelectorAll('.sp-cat').forEach(b=>b.onclick=()=>cat(b.dataset.k));go()}
- function cat(k,back){
-  const L=pick(k).slice().sort((a,b)=>(a.price||1e9)-(b.price||1e9)),w=W.find(x=>x[0]===k),nm=w?w[2]:'Все туры',CX=CATX[k]||CATX['all:'];
-  box.innerHTML=`<button class="sp-back" type="button">← ${back||'все разделы'}</button><div class="sp-hd">${vid(k,'sp-hv')}</div><p class="sp-st">${L.length} ${plural(L.length,'тур','тура','туров')}</p><h3>${nm}</h3><p class="sp-p">${CX[1]}</p>${list(L)}`;
-  box.querySelector('.sp-back').onclick=()=>back?step(1):cats();go()}
- /* подбор: 2 вопроса */
- function step(n){
-  const st=`<p class="sp-st">Вопрос ${n} из 2</p>`;
-  if(n===1){box.innerHTML=st+`<h3>Как хотите отдыхать?</h3><div class="sp-cats">${W.map(w=>`<button type="button" class="sp-cat" data-v="${w[0]}">${ico(w[0])}<span><b>${w[2]}</b></span></button>`).join('')}<button type="button" class="sp-cat" data-v="">${ico('all:')}<span><b>Пока не знаю</b><small>покажем всё</small></span></button></div>`}
-  if(n===2){box.innerHTML=st+`<h3>Когда собираетесь?</h3><div class="sp-o m">${MN.map((m,i)=>`<button type="button" data-v="${i+1}">${m.slice(0,3)}</button>`).join('')}<button type="button" class="w" data-v="">Ещё не решили</button></div><button class="sp-back" type="button">← назад</button>`;
-   box.querySelector('.sp-back').onclick=()=>step(1)}
-  box.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{const v=b.dataset.v;if(n===1){A.k=v;step(2)}else{A.m=+v||0;result()}});go()}
- function result(){
-  const base=A.k?pick(A.k):T;let r=base.filter(t=>inM(t,A.m)),note='';
-  if(!r.length){r=base;note=`В этот месяц такого тура нет — вот все, с их сезонами.`}
-  r=r.slice().sort((a,b)=>(a.price||1e9)-(b.price||1e9));
-  const w=W.find(x=>x[0]===A.k),sum=[w?w[2]:'Любой отдых',A.m?MN[A.m-1]:'Любой месяц'];
-  box.innerHTML=`<div class="sp-hd">${vid(A.k||'all:','sp-hv')}</div><p class="sp-st">Подобрали для вас</p><h3>${r.length} ${plural(r.length,'тур','тура','туров')}</h3><div class="sp-sum">${sum.map(s=>`<span>${s}</span>`).join('')}</div>${note?`<p class="sp-note">${note}</p>`:''}${list(r)}<button class="sp-again" type="button">Подобрать заново</button>`;
-  box.querySelector('.sp-again').onclick=()=>{A={};step(1)};go()}
+  box.innerHTML=`<p class="sp-st">МАГТУР · ${tours(T.length)}</p><h3>Как хотите отдыхать?</h3><div class="sp-cats">${W.map(w=>`<button type="button" class="sp-cat" data-k="${w[0]}"><img class="sp-i" src="gear/${w[1]}.webp" alt=""><b>${w[2]}</b><small>${tours(pick(w[0]).length)}</small></button>`).join('')}</div>`;
+  box.querySelectorAll('.sp-cat').forEach(b=>b.onclick=()=>cat(b.dataset.k,0));scr.scrollTop=0;preload()}
+ function cat(k,m){
+  const w=W.find(x=>x[0]===k),all=pick(k).slice().sort((a,b)=>(a.price||1e9)-(b.price||1e9)),CX=CATX[k]||CATX['all:'];
+  const cnt=MS3.map((_,i)=>all.filter(t=>inM(t,i+1)).length),L=all.filter(t=>inM(t,m));
+  const keep=box.querySelector('.sp-hd')&&box.dataset.k===k;
+  const strip=`<div class="sp-ms" role="group" aria-label="Месяц"><button type="button" data-m="0"${m?'':' class="on"'}><b>Все</b><i>${all.length}</i></button>${MS3.map((s,i)=>`<button type="button" data-m="${i+1}"${cnt[i]?'':' disabled'}${m===i+1?' class="on"':''}><b>${s}</b><i>${cnt[i]||'—'}</i></button>`).join('')}</div>`;
+  const body=`<p class="sp-st">${m?MN[m-1]+' · ':''}${tours(L.length)}</p>${strip}<div class="sp-l">${L.map((t,i)=>trRow(t,i,0)).join('')}</div>`;
+  if(keep){box.querySelector('.sp-body').innerHTML=body}
+  else{box.dataset.k=k;box.innerHTML=`<button class="sp-back" type="button">← все разделы</button>${hero(w[3],w[2])}<h3>${w[2]}</h3><p class="sp-p">${CX[1]}</p><div class="sp-body">${body}</div>`;
+   box.querySelector('.sp-back').onclick=cats;scr.scrollTop=0;startHero()}
+  box.querySelectorAll('.sp-ms button').forEach(b=>b.onclick=()=>{const v=+b.dataset.m;cat(k,v===m?0:v)});
+  const on=box.querySelector('.sp-ms .on');if(on&&m)on.scrollIntoView({inline:'center',block:'nearest'})}
  document.addEventListener('click',e=>{const b=e.target.closest('[data-sp]');if(!b)return;e.preventDefault();
-  if(typeof closeAll==='function')closeAll();open();if(b.dataset.sp==='pick'){A={};step(1)}else cats()});
+  if(typeof closeAll==='function')closeAll();open();cats()});
 })();
