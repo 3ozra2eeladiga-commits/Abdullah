@@ -64,4 +64,6 @@
  scr.addEventListener('scroll',sb.show,{passive:true});
  new MutationObserver(()=>{if(!sp.classList.contains('on'))sb.hide();else pg.hide()}).observe(sp,{attributes:true,attributeFilter:['class']});
  {const g=$('inGo');const go=()=>setTimeout(pg.show,1400);if(g)g.addEventListener('click',go,{once:true});else go()}
+ /* сайт сохраняется в телефоне: повторный заход — мгновенно, даже без интернета */
+ if('serviceWorker' in navigator&&location.protocol==='https:'&&/vizkod\.ru$/.test(location.hostname))addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
 })();

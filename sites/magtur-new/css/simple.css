@@ -65,11 +65,11 @@
 .sp .sp-back:active{transform:scale(.96)}
 .sp-hd{clear:both;margin-top:14px!important}
 /* карточки туров — мягкие, тёплые, не белые */
-.sp .panel .tr.tr3,.sp .tr.tr3{background:#efe4d1!important;box-shadow:0 0 0 1px rgba(43,36,28,.08),0 10px 22px -18px rgba(40,25,10,.55)}
-.sp .tr.tr3 .t3-i,.sp .tr.tr3 img{filter:saturate(.92) brightness(.96)}
+.panel .tr.tr3,.sp .tr.tr3{background:#efe4d1!important;box-shadow:0 0 0 1px rgba(43,36,28,.08),0 10px 22px -18px rgba(40,25,10,.55)}
+.tr.tr3 .t3-i,.sp .tr.tr3 img{filter:saturate(.92) brightness(.96)}
 /* «Подробнее» — понятная кнопка */
-.sp .t3-go{background:#d9a441;color:#2b241c;font-weight:800;box-shadow:0 6px 14px -8px rgba(120,80,20,.9)}
-.sp .tr.tr3:active .t3-go{background:#c8922f}
+.t3-go,.sp .t3-go,.tr.tr3 .t3-go{background:#d9a441!important;color:#2b241c!important;font-weight:800;box-shadow:0 6px 14px -8px rgba(120,80,20,.9)}
+.tr.tr3:active .t3-go{background:#c8922f}
 /* при прокрутке под кнопками — мягкая полоса фона, чтобы текст не лез под них */
 .sp-box::before{content:"";position:sticky;top:-22px;display:block;height:72px;margin:-22px -18px -72px;background:linear-gradient(#f6efe3 72%,rgba(246,239,227,0));z-index:2;pointer-events:none;opacity:0;transition:opacity .2s}
 .sp-box.scr::before{opacity:1}
@@ -106,3 +106,10 @@
 /* фото в карточках туров плавно проявляются (без «загрузки кусками») */
 .t3-i{opacity:0;transition:opacity .45s ease}
 .t3-i.ok{opacity:1}
+/* полоска прокрутки в окнах разделов дерева — тоже тонкая и полупрозрачная (правило Абдуллы) */
+.sbar.on{opacity:.45}
+.sbar.drag,.sbar:hover{opacity:.7}
+.sbar:before{left:7px;width:2px;box-shadow:none;background:rgba(43,36,28,.12)}
+.sbar i{left:6.5px;width:3px;box-shadow:none}
+.sbar i:after{display:none}
+.sbar.drag i,.sbar:hover i{left:6px;width:4px}
