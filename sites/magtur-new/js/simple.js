@@ -37,11 +37,24 @@
   const on=box.querySelector('.sp-ms .on');if(on&&m)on.scrollIntoView({inline:'center',block:'nearest'})}
  document.addEventListener('click',e=>{const b=e.target.closest('[data-sp]');if(!b)return;e.preventDefault();
   if(typeof closeAll==='function')closeAll();open();cats()});
- /* «Выбрать тур» мигает 2 раза после входа и ещё 2 раза через ~25 с — только если её ещё не нажимали и она на экране; от прокрутки не мигает */
- (function(){const b=document.querySelector('.sp-cta');if(!b)return;let used=false,seen=true;
-  if('IntersectionObserver' in window)new IntersectionObserver(e=>{seen=e[0].isIntersecting}).observe(b);
-  const blink=()=>{if(used||!seen)return;b.classList.remove('blink');void b.offsetWidth;b.classList.add('blink')};
+ /* «Выбрать тур» мигает (2 вспышки): через ~1,8 с после входа, ещё раз через ~6 с, и каждый раз, когда человек
+    вернулся к ней прокруткой. После нажатия — больше не мигает (человек уже понял). */
+ (function(){const b=document.querySelector('.sp-cta');if(!b)return;let used=false,seen=true,inside=false,away=false;
+  const blink=()=>{if(used||!seen||!inside||sp.classList.contains('on'))return;b.classList.remove('blink');void b.offsetWidth;b.classList.add('blink')};
+  if('IntersectionObserver' in window)new IntersectionObserver(e=>{const v=e[0].isIntersecting&&e[0].intersectionRatio>.6;
+   if(v&&!seen&&away)setTimeout(blink,350);if(!e[0].isIntersecting)away=true;seen=v},{threshold:[0,.6,1]}).observe(b);
   b.addEventListener('animationend',e=>{if(e.animationName==='spBlink')b.classList.remove('blink')});
   b.addEventListener('click',()=>{used=true;b.classList.remove('blink')});
-  const start=()=>{setTimeout(blink,3800);setTimeout(blink,28000)};const g=$('inGo');if(g)g.addEventListener('click',start,{once:true});else start()})();
+  const start=()=>{inside=true;setTimeout(blink,1800);setTimeout(blink,7800)};const g=$('inGo');if(g)g.addEventListener('click',start,{once:true});else start()})();
+ /* полоска справа: показывает, где ты на дереве — ползунок едет вниз/вверх вместе с прокруткой; его можно тянуть пальцем */
+ (function(){const bar=document.createElement('div');bar.className='sp-sb';bar.setAttribute('aria-hidden','true');bar.innerHTML='<i></i>';document.body.appendChild(bar);
+  const th=bar.firstChild;let hide,drag=null;
+  const max=()=>Math.max(1,document.documentElement.scrollHeight-innerHeight);
+  const pos=()=>{const H=bar.clientHeight,h=Math.max(34,H*innerHeight/document.documentElement.scrollHeight);th.style.height=h+'px';th.style.transform=`translateY(${(H-h)*Math.min(1,scrollY/max())}px)`};
+  const show=()=>{if(document.documentElement.classList.contains('locked')||sp.classList.contains('on'))return;bar.classList.add('on','act');clearTimeout(hide);hide=setTimeout(()=>{if(!drag)bar.classList.remove('act')},1200)};
+  addEventListener('scroll',()=>{pos();show()},{passive:true});addEventListener('resize',pos);
+  th.addEventListener('pointerdown',e=>{e.preventDefault();th.setPointerCapture(e.pointerId);drag={y:e.clientY,s:scrollY};bar.classList.add('act')});
+  th.addEventListener('pointermove',e=>{if(!drag)return;const H=bar.clientHeight-th.offsetHeight;scrollTo(0,drag.s+(e.clientY-drag.y)/Math.max(1,H)*max())});
+  const up=()=>{drag=null;show()};th.addEventListener('pointerup',up);th.addEventListener('pointercancel',up);
+  const g=$('inGo');const go=()=>setTimeout(()=>{pos();show()},1400);if(g)g.addEventListener('click',go,{once:true});else go()})();
 })();
