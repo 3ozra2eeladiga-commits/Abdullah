@@ -60,8 +60,8 @@
 .sp-ms button:active:not(:disabled){transform:scale(.95)}
 @media (min-width:761px){.sp-ms{margin:8px -28px 16px;padding:2px 28px 4px}}
 /* кнопка «назад» — заметная, всегда сверху слева (как крестик справа) */
-.sp .sp-back{position:sticky;top:0;float:left;z-index:3;display:inline-flex;align-items:center;gap:8px;height:40px;margin:-6px 0 0 -4px;padding:0 16px 0 12px;border-radius:99px;background:#2b241c;color:#f8f2e8;font:700 .92rem/1 Onest;box-shadow:0 8px 18px -10px rgba(30,20,10,.8)}
-.sp .sp-back span{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:#d9a441;color:#2b241c;font-size:.95rem}
+.sp .sp-back{position:sticky;top:0;float:left;z-index:3;display:inline-flex;align-items:center;gap:6px;height:32px;margin:-2px 0 0 -2px;padding:0 12px 0 6px;border-radius:99px;background:#2b241c;color:#f8f2e8;font:700 .78rem/1 Onest;box-shadow:0 8px 18px -10px rgba(30,20,10,.8)}
+.sp .sp-back span{display:grid;place-items:center;width:20px;height:20px;border-radius:50%;background:#d9a441;color:#2b241c;font-size:.8rem}
 .sp .sp-back:active{transform:scale(.96)}
 .sp-hd{clear:both;margin-top:14px!important}
 /* карточки туров — мягкие, тёплые, не белые */
