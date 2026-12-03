@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="ru" class="locked">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<title>МАГТУР Дерево</title>
+<link rel="artifact-thumbnail" href="thumb.jpg">
+<link rel="icon" href="favicon.png" type="image/png"><link rel="apple-touch-icon" href="icon.png">
+<link rel="stylesheet" href="fonts/fonts.css?v=d1e0bdd3">
+<link rel="stylesheet" href="css/app.css?v=eb48654c">
+<link rel="stylesheet" href="css/simple.css?v=1">
+</head>
+<body>
+<div class="plate" aria-hidden="true"></div>
+<div class="intr" id="intro0"><div class="in-stage" id="inStage">
+ <img class="in-br" id="inBr" src="gear/br2.webp" alt="">
+ <div class="bird" id="bird"><svg viewBox="0 0 120 80" aria-hidden="true"><g fill="#3a2a1c">
+  <path d="M32 48 L8 38 L15 49 L7 59 Z"/><path d="M30 48 C40 36 70 33 86 39 C96 43 99 50 92 55 C80 61 50 63 30 48Z"/>
+  <circle cx="90" cy="40" r="9"/><path d="M98 38 L108 41 L98 44Z" fill="#c9862f"/><circle cx="93" cy="38" r="1.6" fill="#f3e7d2"/>
+  <path class="wg" d="M52 44 C46 20 60 6 80 2 C73 18 70 32 66 46Z"/>
+  <path class="fw" d="M44 46 C54 40 72 40 80 46 C70 52 54 53 44 46Z" fill="#2a1d12"/>
+  <path class="lg" d="M60 58 L58 70 M70 58 L70 70" stroke="#3a2a1c" stroke-width="2.4" fill="none"/></g></svg></div>
+ <div class="in-t"><b>МАГТУР</b><small>Авторские туры по Кавказу · с 2013</small>
+  <button class="in-go" id="inGo" type="button" disabled>Войти</button><span class="in-p" id="inP">загружаем лес… 0%</span></div></div></div>
+<button class="snd off" id="snd" type="button" aria-label="Звук леса: включить или выключить" hidden><svg viewBox="0 0 32 32" aria-hidden="true">
+ <path class="gb g1" d="M7 29 C7 22 6 16 4 10"/><path class="gb g2" d="M12 29 C12 20 13 13 15 6"/><path class="gb g3" d="M17 29 C17 21 18 15 21 9"/><path class="gb g4" d="M22 29 C22 23 24 18 28 14"/>
+ <path class="gr" d="M3 29 H29"/></svg></button>
+
+<div class="page">
+<div class="snow" id="snow" aria-hidden="true" hidden></div>
+<div class="sky" id="sky" aria-hidden="true"><video id="skyE" muted playsinline loop preload="none" data-src="gear/eagle_fly.mp4"></video></div>
+<video class="birds" id="birds" muted playsinline preload="none" aria-hidden="true" data-src="gear/birds_fly.mp4"></video>
+<div class="top2"><div class="brand"><span class="logo">МАГТУР</span><span class="ny" id="ny" hidden><svg viewBox="0 0 28 28" aria-hidden="true"><path d="M14 26V6" stroke="#6b4f35" stroke-width="1.4" stroke-linecap="round"/><path d="M14 10l-5-3M14 10l5-3M14 15l-6-3.5M14 15l6-3.5M14 20l-7-4M14 20l7-4" stroke="#4f6a30" stroke-width="1.5" stroke-linecap="round" fill="none"/><path d="M14 1.6l1.2 2.5 2.7.3-2 1.8.6 2.7-2.5-1.4-2.5 1.4.6-2.7-2-1.8 2.7-.3z" fill="#d9a441"/><circle cx="9.5" cy="13.5" r="1.3" fill="#a8323a"/><circle cx="19" cy="18.5" r="1.2" fill="#d9a441"/><circle cx="17" cy="11.5" r="1" fill="#a8323a"/></svg><span id="nyT">С наступающим <b>2027</b></span><i class="sp a"></i><i class="sp b"></i><i class="sp c"></i></span></div><nav class="nav2"><a href="#tours">Туры</a><a href="#guides">Гиды</a><a href="#reviews">Отзывы</a><a href="#book">Заявка</a></nav></div>
+<div class="tree" id="tree">
+ <div class="seg" id="hero"><img class="tsg" src="gear/tree0.webp?v=2" alt="">
+  <div class="sign" style="--st:38%"><i class="rp l"></i><i class="rp r"></i>
+   <button class="cpl" id="cpl" type="button" aria-label="Подсказки"><img src="gear/couple_still.webp" data-anim="gear/couple_anim.webp" alt="Парень и девушка пьют чай" id="cplImg"><span class="cq">?</span></button>
+   <div class="tip" id="tip" aria-live="polite"></div><b>МАГТУР</b><small>Авторские туры по Кавказу · с 2013</small>
+   <p>Горы, лошади, лыжи и тишина.<br>Выберите, как отдыхать.</p>
+   <div class="cta2"><button class="btn2" type="button" data-sp="pick">Подобрать тур</button><button class="btn2 ghost" type="button" data-sp="all">Все туры</button></div><a class="sp-tg" href="https://t.me/MAGTOURsales" target="_blank" rel="noopener">или напишите нам в Telegram</a></div>
+  </div>
+  <div class="seg" id="tours"><img class="tsg" src="gear/tree1.webp?v=2" alt="">
+  <button class="gi" type="button" data-c="t:hike" style="--x:76%;--xm:79%;--s:210px"><img src="gear/boots.webp" alt="Пешком"><span class="tg">Пешком<em></em></span></button>
+  <button class="gi" type="button" data-c="all:" style="--x:62%;--xm:62%;--s:250px"><img src="gear/pack.webp" alt="Все туры"><span class="tg">Все туры<em></em></span></button>
+  <button class="gm" type="button" data-g="0" style="--x:39%;--xm:39%"><i class="cd"></i><img src="img/g_greb_new.jpg" alt="Александр Гребенюк"><b>Гребенюк</b></button>
+  <div class="side L" id="intro" style="--t:74%"><p class="lbl">Выберите, как отдыхать</p><h2>Нажмите на снаряжение</h2></div>
+  <div class="panel"></div></div>
+ <div class="seg"><img class="tsg" src="gear/tree2.webp?v=2" alt="">
+  <button class="gi" type="button" data-c="t:ski" style="--x:63%;--xm:63%;--s:255px"><img src="gear/ski.webp" alt="Горные лыжи"><span class="tg">Горные лыжи<em></em></span></button>
+  <button class="gi" type="button" data-c="t:horse" style="--x:77%;--xm:79%;--s:225px"><img src="gear/bridle.webp" alt="Верхом"><span class="tg">Верхом<em></em></span></button>
+  <button class="gi" type="button" data-c="wear:" style="--x:24%;--xm:66%;--s:225px"><img src="gear/jacket.webp" alt="Что надеть"><span class="tg">Что надеть<em></em></span></button>
+  <button class="gi" type="button" data-c="t:rest" style="--x:36%;--xm:76%;--s:220px"><img src="gear/mug.webp" alt="Ретрит и отдых"><span class="tg">Ретрит и отдых<em></em></span></button>
+  <button class="gm" type="button" data-g="2" style="--x:12%;--xm:24%"><i class="cd"></i><img src="img/g_ush_new2.jpg" alt="Мария Ушакова"><b>Ушакова</b></button>
+  <button class="gm" type="button" data-g="3" style="--x:89%;--xm:38%"><i class="cd"></i><img src="img/g_hub_new.jpg" alt="Абдуррахман Хубиев"><b>Хубиев</b></button>
+  
+  <div class="panel"></div></div>
+ <div class="seg"><img class="tsg" src="gear/tree3.webp?v=2" alt="">
+  <button class="gm" type="button" data-g="1" style="--x:12%;--xm:36%"><i class="cd"></i><img src="img/g_umar_new.jpg" alt="Умар Айдинов"><b>Айдинов</b></button>
+  <button class="gi" type="button" data-c="t:bus" style="--x:28%;--xm:15%;--s:205px"><img src="gear/camera.webp" alt="Экскурсии"><span class="tg">Экскурсии<em></em></span></button>
+  <div class="side R" id="book" style="--t:22%"><p class="lbl">Заявка</p><h2>Осталось выбрать даты</h2>
+   <form class="form3" id="form"><input id="fName" name="name" required placeholder="Имя" autocomplete="name" autocapitalize="words" enterkeyhint="next"><input id="fPhone" name="tel" type="tel" inputmode="tel" required placeholder="Телефон" autocomplete="tel" enterkeyhint="send"><select id="fTour" hidden></select><button class="btn2" type="submit">Отправить</button></form></div>
+  <div class="panel"></div></div>
+ <div class="seg"><img class="tsg" src="gear/treeB.webp?v=2" alt="" data-my=".52">
+  <div class="gtr" id="gtr" aria-hidden="true"><svg class="gt-svg" viewBox="0 0 200 170" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+ <defs>
+  <pattern id="plaid2" width="12" height="12" patternUnits="userSpaceOnUse">
+   <rect width="12" height="12" fill="#2f5a46"/>
+   <rect x="0" y="4" width="12" height="3.5" fill="#1d3a2d" opacity=".8"/><rect x="4" y="0" width="3.5" height="12" fill="#1d3a2d" opacity=".8"/>
+   <rect x="0" y="5.5" width="12" height=".9" fill="#e7d3a6" opacity=".35"/><rect x="5.5" y="0" width=".9" height="12" fill="#e7d3a6" opacity=".35"/>
+  </pattern>
+  <linearGradient id="gwood" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e2a35a"/><stop offset=".6" stop-color="#b8692c"/><stop offset="1" stop-color="#7a3d16"/></linearGradient>
+  <linearGradient id="jeans2" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#34425c"/><stop offset="1" stop-color="#232c3e"/></linearGradient>
+ </defs>
+ <ellipse cx="100" cy="150" rx="70" ry="6" fill="#000" opacity=".22"/>
+ <path d="M52 126 C80 128 120 134 160 142 L158 150 C118 144 80 140 50 137 Z" fill="#26304a"/>
+ <path d="M156 138 c6-6 14-6 16 0 l2 10 c-6 3-14 3-20 1z" fill="#3e2716"/>
+ <path d="M30 76 C38 68 56 68 62 76 L66 132 L40 136 C34 116 30 96 30 76 Z" fill="url(#plaid2)"/>
+ <path d="M47 72 L52 134" stroke="#122a20" stroke-width=".9" opacity=".55"/>
+ <path d="M50 124 C70 112 88 100 104 94 L110 102 C94 110 78 124 62 136 Z" fill="url(#jeans2)"/>
+ <path d="M104 94 C110 108 116 124 120 142 L111 145 C106 128 100 114 96 102 Z" fill="url(#jeans2)"/>
+ <path d="M108 142 h16 c4 0 7 3 7 6 v2 h-24 c-2 0-2-6 1-8z" fill="#4a2e1a"/>
+ <path d="M54 82 C76 82 104 80 126 76 L127 83 C104 88 78 92 56 92 Z" fill="#244a39"/>
+ <path d="M125 74 c3-2 8-1 8 3 c0 3-3 6-6 5 c-3 0-4-6-2-8z" fill="#d79f7a"/>
+ <g transform="rotate(-14 86 104)">
+  <rect x="96" y="100" width="62" height="6.5" rx="2" fill="#5a3418"/>
+  <path d="M104 100 v6.5 M112 100 v6.5 M120 100 v6.5 M128 100 v6.5 M136 100 v6.5 M144 100 v6.5" stroke="#c9b48a" stroke-width=".5" opacity=".7"/>
+  <rect x="156" y="97.5" width="15" height="11.5" rx="2.5" fill="#3e2410"/>
+  <circle cx="160" cy="97" r="1.3" fill="#d8c08a"/><circle cx="166" cy="97" r="1.3" fill="#d8c08a"/><circle cx="160" cy="109.5" r="1.3" fill="#d8c08a"/><circle cx="166" cy="109.5" r="1.3" fill="#d8c08a"/>
+  <path d="M100 103 C100 93 92 90 86 93 C82 95 80 95 77 92 C72 86 51 87 51 103 C51 119 72 120 77 114 C80 111 82 111 86 113 C92 116 100 113 100 103 Z" fill="url(#gwood)" stroke="#5e2f10" stroke-width=".8"/>
+  <circle cx="84" cy="103" r="4.4" fill="#2a170a"/><circle cx="84" cy="103" r="5.4" fill="none" stroke="#f0d9a8" stroke-width=".6" opacity=".7"/>
+  <rect x="62" y="99" width="3" height="8" rx="1" fill="#3e2410"/>
+  <path d="M64 101.3 H170 M64 103.2 H170 M64 105.1 H170" stroke="#f3e8cf" stroke-width=".35"/>
+ </g>
+ <g class="gt-strum">
+  <path d="M44 80 C40 96 52 110 68 112 L70 104 C58 102 52 94 54 84 Z" fill="url(#plaid2)"/>
+  <path d="M66 101 c5-1 9 3 7 7 c-2 3-7 3-8 0 c-1-3-1-6 1-7z" fill="#e0ad87"/>
+ </g>
+ <g class="gt-head">
+  <path d="M40 60 h11 v12 c-3 4-9 4-11 0z" fill="#d79f7a"/>
+  <path d="M34 44 C34 30 44 24 54 26 C64 28 68 36 67 44 L70 49 L66 51 C66 58 62 64 54 66 C44 68 35 60 34 44 Z" fill="#e0ad87"/>
+  <path d="M33 44 C31 30 40 21 52 22 C62 23 68 29 67 37 C62 33 56 32 50 33 C44 34 41 38 41 46 C38 46 35 46 33 44 Z" fill="#3a2516"/>
+  <path d="M41 52 C42 62 48 68 56 68 C62 68 65 62 66 54 C62 57 58 58 54 57 C50 56 46 54 41 52 Z" fill="#4a2f1c"/>
+  <ellipse cx="42" cy="47" rx="2.6" ry="3.8" fill="#d79f7a"/>
+  <path d="M57.5 41.5 q2.5-1.6 5 .2" stroke="#2b1a10" stroke-width="1.5" fill="none" stroke-linecap="round"/>
+  <path d="M56 37.5 q4-2 8-.2" stroke="#3a2516" stroke-width="1.4" fill="none" stroke-linecap="round"/>
+ </g>
+ <g class="gt-notes" fill="#3a2a1c">
+  <g class="gt-n n1"><ellipse cx="0" cy="0" rx="3.6" ry="2.7" transform="rotate(-20)"/><path d="M3 -1 V-15 C7-13 9-10 8-6 C7-9 5-10 3-10Z"/></g>
+  <g class="gt-n n2"><ellipse cx="0" cy="0" rx="3.2" ry="2.4" transform="rotate(-20)"/><ellipse cx="10" cy="-3" rx="3.2" ry="2.4" transform="rotate(-20 10 -3)"/><path d="M2.6 -1 V-14 L12.6 -17 V-4 L11 -4 V-13.5 L4.2 -11.4 V-1Z"/></g>
+ </g>
+</svg></div>
+  <button class="rootbtn" type="button" id="rootBtn" aria-label="Растём с 2013 года"></button>
+  <div class="side L" id="age" style="--t:4.2%"><p class="lbl">Корни</p><h2>Растём с 2013 года</h2><p>Каждый год — новое кольцо: новые маршруты, гиды и люди, которые возвращаются.</p>
+   <div class="stats"><div><b class="yrs">13</b><small>лет</small></div><div><b>20 000+</b><small>туристов</small></div><div><b>150+</b><small>маршрутов</small></div></div>
+   <div class="slicew" id="sliceBtn" role="button" tabindex="0" aria-label="Открыть кольца"><img src="gear/slice.webp" alt="Спил с годовыми кольцами"><span><b class="yrs">13</b> колец — <b class="yrs">13</b> лет</span></div></div>
+  <div class="panel"></div></div>
+ <div class="seg useg"><img class="tsg" src="gear/treeU.webp?v=2" alt="">
+ <section class="under" id="reviews">
+ <header class="uh"><p class="lbl">Под землёй</p><h2>Дерево держат корни.<br>А нас — люди, которые с нами ездили</h2><small>Настоящие отзывы с Отзовика</small></header>
+ <div class="rvs"><article class="rvw" style="--i:0;--x:9%;--y:38.6%;--xm:22%;--ym:14.1%"><span class="knot"></span><span class="st">★★★★★</span><p>«Если бы я знала, что отдых на Кавказе такоооой, то я бы приехала сюда раньше! Спасибо МАГТУР за возможность увидеть эту красоту своими глазами.»</p><footer><b>kate-du</b><span>Тур по Кабардино-Балкарии · авг 2024</span><a href="https://otzovik.com/review_16392879.html" target="_blank" rel="noopener">Отзовик ↗︎</a></footer></article><article class="rvw" style="--i:1;--x:21%;--y:50.9%;--xm:30%;--ym:23.9%"><span class="knot"></span><span class="st">★★★★★</span><p>«Не могу сдержать слёз, когда пишу этот отзыв. Опыта таких походов не было вообще за все мои 20 лет жизни, и я получила просто огромное удовольствие.»</p><footer><b>Катя СПБ</b><span>Поход · июл 2025</span><a href="https://otzovik.com/review_17538308.html" target="_blank" rel="noopener">Отзовик ↗︎</a></footer></article><article class="rvw" style="--i:2;--x:34%;--y:60.7%;--xm:38%;--ym:31.3%"><span class="knot"></span><span class="st">★★★★★</span><p>«Тур навсегда останется в моём сердце! Тебердинский заповедник, величественные горы, реки, озёра и водопады доставляют невероятное наслаждение.»</p><footer><b>НадеждаТВ</b><span>«Домбай и его окрестности» · июн 2025</span><a href="https://otzovik.com/review_17402687.html" target="_blank" rel="noopener">Отзовик ↗︎</a></footer></article><article class="rvw" style="--i:3;--x:47%;--y:68.1%;--xm:46%;--ym:36.2%"><span class="knot"></span><span class="st">★★★★★</span><p>«Релакс души, нагрузка телу, завораживающие виды, магнетические горы и фантастическое кавказское гостеприимство — как у бабушки.»</p><footer><b>Наталья-талия</b><span>«Джигитовка для чайников» · июл 2024</span><a href="https://otzovik.com/review_16338115.html" target="_blank" rel="noopener">Отзовик ↗︎</a></footer></article><article class="rvw" style="--i:4;--x:60%;--y:71.8%;--xm:54%;--ym:36.2%"><span class="knot"></span><span class="st">★★★★★</span><p>«Тур прошёл на отлично. Красивые локации, всё продумано, кормили очень вкусно. Три года ездим с данной компанией. Спасибо!»</p><footer><b>Аноним</b><span>«Чарующий Архыз» · июн 2025</span><a href="https://otzovik.com/review_17430636.html" target="_blank" rel="noopener">Отзовик ↗︎</a></footer></article><article class="rvw" style="--i:5;--x:73%;--y:64.4%;--xm:62%;--ym:31.3%"><span class="knot"></span><span class="st">★★★★★</span><p>«Было много новых эмоций и впечатлений! Благодаря вам мы погрузились в атмосферу прекрасных мест Дагестана. В Дагестан можно влюбиться.»</p><footer><b>your pilgrim</b><span>«Завораживающий Дагестан» · окт 2025</span><a href="https://otzovik.com/review_17772439.html" target="_blank" rel="noopener">Отзовик ↗︎</a></footer></article><article class="rvw" style="--i:6;--x:85%;--y:53.4%;--xm:70%;--ym:23.9%"><span class="knot"></span><span class="st">★★★★★</span><p>«Неделя, которая не забудется никогда! Понравилось всё — и отель, и чёткая организация, и трансфер, и прекрасные локации, и люди.»</p><footer><b>Ирина Мочалова</b><span>«Курортный роман» · апр 2025</span><a href="https://otzovik.com/review_17288732.html" target="_blank" rel="noopener">Отзовик ↗︎</a></footer></article><article class="rvw" style="--i:7;--x:93%;--y:39.9%;--xm:78%;--ym:14.1%"><span class="knot"></span><span class="st">★★★★★</span><p>«Я впервые приехала на Кавказ. Увиденное за неделю превзошло все мои ожидания: такого сочетания природных красок и бескрайних гор я раньше не видела.»</p><footer><b>ЕленаЧ 1610</b><span>«Курортный роман» · окт 2025</span><a href="https://otzovik.com/review_17770609.html" target="_blank" rel="noopener">Отзовик ↗︎</a></footer></article></div>
+ <a class="lman" id="lman" href="https://vizkod.ru/" target="_blank" rel="noopener" aria-label="Кто создал этот сайт — студия VIZKOD"><span class="lm-glow"></span>
+<svg class="lm-svg" viewBox="0 0 140 220" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+ <defs>
+  <pattern id="plaid" width="14" height="14" patternUnits="userSpaceOnUse">
+   <rect width="14" height="14" fill="#8f2e22"/>
+   <rect x="0" y="5" width="14" height="4" fill="#5a1a14" opacity=".75"/>
+   <rect x="5" y="0" width="4" height="14" fill="#5a1a14" opacity=".75"/>
+   <rect x="0" y="6.5" width="14" height="1" fill="#e7c9a0" opacity=".35"/>
+   <rect x="6.5" y="0" width="1" height="14" fill="#e7c9a0" opacity=".35"/>
+   <rect x="0" y="12" width="14" height="1.2" fill="#2a0f0b" opacity=".5"/>
+  </pattern>
+  <radialGradient id="warm" cx="78%" cy="44%" r="70%">
+   <stop offset="0" stop-color="#ffcf7a" stop-opacity=".55"/><stop offset=".55" stop-color="#ff9f3a" stop-opacity=".12"/><stop offset="1" stop-color="#000" stop-opacity="0"/>
+  </radialGradient>
+  <radialGradient id="flame" cx="50%" cy="65%" r="55%">
+   <stop offset="0" stop-color="#fffbe6"/><stop offset=".45" stop-color="#ffd36b"/><stop offset="1" stop-color="#ff8a1f"/>
+  </radialGradient>
+  <linearGradient id="glass" x1="0" x2="1"><stop offset="0" stop-color="#fff3d1" stop-opacity=".55"/><stop offset=".5" stop-color="#ffe7a8" stop-opacity=".25"/><stop offset="1" stop-color="#fff3d1" stop-opacity=".5"/></linearGradient>
+  <linearGradient id="denim" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#2f3b52"/><stop offset="1" stop-color="#1f2737"/></linearGradient>
+ </defs>
+ <ellipse cx="64" cy="214" rx="40" ry="5" fill="#000" opacity=".35"/>
+ <path d="M50 140 L46 205 L58 205 L63 150 L68 150 L72 205 L84 205 L80 140 Z" fill="url(#denim)"/>
+ <path d="M64 150 L64 200" stroke="#151b27" stroke-width="1.2" opacity=".6"/>
+ <path d="M43 203 h17 c3 0 5 3 5 6 v3 h-24 c-3 0 -3-4 0-6 z" fill="#4a2e1a"/>
+ <path d="M70 203 h16 c4 0 7 3 7 6 v3 h-25 v-4 c0-3 1-5 2-5 z" fill="#4a2e1a"/>
+ <rect x="49" y="136" width="32" height="6" rx="2" fill="#3b2414"/><rect x="62" y="136.5" width="6" height="5" rx="1" fill="#c9a05a"/>
+ <path d="M46 84 C38 96 36 118 40 134 L48 134 C47 118 50 102 53 92 Z" fill="url(#plaid)"/>
+ <path d="M40 132 c-2 4 0 9 4 9 c4 0 5-4 4-8 z" fill="#e0ad87"/>
+ <path d="M47 80 C52 74 78 74 83 80 L86 138 L46 138 Z" fill="url(#plaid)"/>
+ <path d="M65 78 L65 138" stroke="#2a0f0b" stroke-width="1" opacity=".55"/>
+ <circle cx="66.6" cy="95" r="1.1" fill="#e9d6b6"/><circle cx="66.6" cy="108" r="1.1" fill="#e9d6b6"/><circle cx="66.6" cy="121" r="1.1" fill="#e9d6b6"/>
+ <path d="M57 77 L65 86 L60 89 Z M73 77 L65 86 L70 89 Z" fill="#6e2018"/>
+ <path d="M60 70 h10 v9 c-2 4 -8 4 -10 0 z" fill="#d79f7a"/>
+ <path d="M82 82 C92 88 100 96 104 104 L98 110 C92 102 86 96 80 94 Z" fill="url(#plaid)"/>
+ <path d="M100 104 C106 98 111 90 115 82 L121 85 C117 94 110 104 103 111 Z" fill="url(#plaid)"/>
+ <path d="M115 79 c2-4 8-4 9 0 c1 3-1 6-4 6 c-3 0-6-2-5-6 z" fill="#e0ad87"/>
+ <ellipse cx="65" cy="52" rx="15" ry="18" fill="#e0ad87"/>
+ <ellipse cx="50.5" cy="54" rx="3" ry="4.5" fill="#d79f7a"/><ellipse cx="79.5" cy="54" rx="3" ry="4.5" fill="#d79f7a"/>
+ <path d="M50 48 C49 34 58 28 67 29 C78 29 83 37 81 49 C79 42 74 38 66 39 C58 39 53 42 50 48 Z" fill="#4b2f1d"/>
+ <path d="M50.5 55 C51 70 58 76 65 76 C72 76 79 70 79.5 55 C77 62 73 64 65 64 C57 64 53 62 50.5 55 Z" fill="#5a3a24"/>
+ <path d="M59 66 q6 4 12 0" stroke="#3a2516" stroke-width="1.6" fill="none" stroke-linecap="round"/>
+ <path d="M57 50 q2.5 -2 5 0" stroke="#2b1a10" stroke-width="1.6" fill="none" stroke-linecap="round"/>
+ <path d="M68 50 q2.5 -2 5 0" stroke="#2b1a10" stroke-width="1.6" fill="none" stroke-linecap="round"/>
+ <path d="M56 44.5 q3-2 6.5-.5 M67.5 44 q3.5-1.5 6.5.5" stroke="#3a2516" stroke-width="1.5" fill="none" stroke-linecap="round"/>
+ <path d="M64.5 51 q-1.5 5 1 6" stroke="#c48f6c" stroke-width="1.2" fill="none" stroke-linecap="round"/>
+ <g class="lm-lamp" transform="translate(121 100)">
+  <path d="M-9 -6 C-9 -22 9 -22 9 -6" fill="none" stroke="#2b2620" stroke-width="1.6"/>
+  <rect x="-8" y="-6" width="16" height="4" rx="1.5" fill="#3a332b"/>
+  <path d="M-8 -2 C-11 6 -11 14 -6 20 L6 20 C11 14 11 6 8 -2 Z" fill="url(#glass)" stroke="#d8c08a" stroke-width=".8"/>
+  <path class="lm-flame" d="M0 3 C-3 8 -3 13 0 15 C3 13 3 8 0 3 Z" fill="url(#flame)"/>
+  <rect x="-2.5" y="15" width="5" height="3" fill="#6b5a40"/>
+  <path d="M-9 20 h18 l2 6 c0 3 -3 5 -11 5 c-8 0 -11 -2 -11 -5 z" fill="#8a6a3a"/>
+  <path d="M-10 24 h20" stroke="#5a4426" stroke-width="1.2"/>
+ </g>
+</svg>
+<span class="lm-say">Хотите узнать, кто создал этот сайт? <b>VIZKOD →</b></span></a>
+ <div class="ufoot"><a class="btn2" href="https://otzovik.com/reviews/turoperator_magtur/" target="_blank" rel="noopener">Все отзывы ↗︎</a></div></section></div>
+
+</div>
+
+<section class="cnt" id="contacts">
+ <div class="cnt-box">
+  <p class="lbl">Связаться</p><h2>Напишите или позвоните — подберём тур за 15 минут</h2>
+  <div class="cnt-l">
+   <a class="cnt-a" href="tel:+79054928841"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"/></svg><span><small>Телефон для туристов</small><b>+7 (905) 492-88-41</b></span></a>
+   <a class="cnt-a" href="https://wa.me/79054928841" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1.3-4A8 8 0 1 1 8.4 19L4 20z"/><path d="M9 9.5c.3 2 2.5 4.3 4.6 4.6l1.2-1.1 1.7.8-.3 1.4c-3 .4-8-3.7-8.3-7l1.3-.6.9 1.6z"/></svg><span><small>WhatsApp</small><b>+7 (905) 492-88-41</b></span></a>
+   <a class="cnt-a" href="https://t.me/MAGTOURsales" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 4L3 11l6 2 2 6 3-4 5 4z"/><path d="M9 13l9-7"/></svg><span><small>Telegram</small><b>@MAGTOURsales</b></span></a>
+   <a class="cnt-a" href="mailto:sales@akademiya-gornih-turov.ru"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg><span><small>Почта</small><b>sales@akademiya-gornih-turov.ru</b></span></a>
+  </div>
+  <p class="cnt-p">Партнёрам и агентствам: <a href="tel:+79064620153">+7 (906) 462-01-53</a> · <a href="mailto:cool.magtour@yandex.ru">cool.magtour@yandex.ru</a></p>
+  <h3>Наши гарантии</h3>
+  <div class="cnt-g">
+   <div><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6l7-3z"/><path d="M9 12l2 2 4-4"/></svg><b>Тур состоится</b><small>даже если в группе вы один</small></div>
+   <div><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.3-5.7"/><path d="M4 4v4h4"/><path d="M12 8v4l3 2"/></svg><b>Вернём 100%</b><small>при отказе не позднее чем за 72 часа до начала тура</small></div>
+   <div><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/><path d="M10 15h6l-2-2M14 17"/></svg><b>Бесплатный перенос</b><small>если планы поменялись — перенесём тур на другие даты</small></div>
+   <div><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M3 10h18"/><path d="M7 15h4"/></svg><b>Предоплата 30%</b><small>остальное — до начала тура, можно оплатить онлайн</small></div>
+  </div>
+  <p class="cnt-r">ООО «МАГТУР» · ИНН 0919004040 · ОГРН 1130919000332 · Единый федеральный реестр туроператоров РТО В031-00161-77/02027409</p>
+ </div>
+</section>
+<footer class="foot2">МАГТУР · авторские туры по Кавказу · <a href="https://t.me/MAGTOURsales" target="_blank" rel="noopener">Telegram @MAGTOURsales</a><details class="credits"><summary>Музыка, звуки и авторы</summary>Музыка: Э. Сати «Гимнопедия №1», гитара — Michael Laucke (общественное достояние, Wikimedia Commons). Звуки: лес, голоса белки, лисы, медвежонка, козлёнка-тура и сурка — Epidemic Sound (по лицензии); ветер и крик ястреба — archive.org (общественное достояние); капля — The Designer’s Choice, archive.org (CC0); река — Wikimedia Commons (общественное достояние); коза — запись «Herd of goats bleating», stephan, Wikimedia Commons (общественное достояние).</details></footer>
+</div>
+<div class="rg" id="rg" hidden><div class="rg-box" role="dialog" aria-modal="true"><button class="rg-x" type="button" id="rgX" aria-label="Закрыть">×</button>
+ <div class="mt" aria-hidden="true"><img src="gear/tree0.webp?v=2" alt=""><img src="gear/tree1.webp?v=2" alt=""><img src="gear/tree2.webp?v=2" alt=""><img src="gear/tree3.webp?v=2" alt=""><img src="gear/treeB.webp?v=2" alt=""></div>
+ <div class="rg-disc"><img src="gear/slice.webp" alt=""><svg viewBox="0 0 100 100" aria-hidden="true"><defs><filter id="glw" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation=".9" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs><g id="rings"></g></svg></div>
+ <div class="rg-t"><div class="rg-yr"><small>Каждое кольцо — год · нажмите на спил, чтобы ещё раз</small><span id="rgYr">2013</span></div><h2>Растём с 2013 года</h2>
+ <p>Начинали с одного маршрута и небольшой команды. Каждый год — новое кольцо: новые маршруты, гиды и люди, которые возвращаются к нам снова.</p>
+ <div class="stats"><div><b class="yrs">13</b><small>лет</small></div><div><b>20 000+</b><small>туристов</small></div><div><b>150+</b><small>маршрутов</small></div></div></div></div></div>
+<div class="bks" id="bks" hidden><div class="bks-box" role="dialog" aria-modal="true"><img class="bks-ivy" src="gear/ivy1.webp" alt="" aria-hidden="true"><button class="bks-x" type="button" id="bksX" aria-label="Закрыть">×</button><p class="lbl">Заявка</p><h2>Осталось выбрать даты</h2><p class="bks-s">Оставьте имя и телефон — мы свяжемся с вами и всё подберём.</p><div class="bks-tour" id="bksTour" hidden></div><div id="bksIn"></div></div></div>
+<div class="bks pks" id="pks" hidden><div class="bks-box" role="dialog" aria-modal="true" aria-label="Подбор тура"><img class="bks-ivy" src="gear/ivy1.webp" alt="" aria-hidden="true"><button class="bks-x" type="button" id="pksX" aria-label="Закрыть">×</button><p class="lbl">Подбор тура</p><h2>МАГТУР соберёт тур для вас</h2><p class="bks-s">Отметьте, что хочется, — остальное подберём и свяжемся с вами.</p>
+<form id="pform" class="pform"><p class="pl">Что хотите</p><div class="pcs" id="pWhat"></div>
+<p class="pl">Куда <small>можно несколько</small></p><div class="pcs" id="pWhere"></div><input id="pWhere2" placeholder="Или напишите своё место" enterkeyhint="next">
+<p class="pl">Откуда едете</p><input id="pFrom" placeholder="Город, например Москва" autocomplete="address-level2" enterkeyhint="next">
+<p class="pl">Когда</p><input id="pWhen" placeholder="Даты или месяц, например 3–10 января" enterkeyhint="next">
+<p class="pl">Сколько человек</p><div class="pcs" id="pPpl"></div>
+<p class="pl">Как с вами связаться</p><input id="pName" required placeholder="Имя" autocomplete="name" autocapitalize="words" enterkeyhint="next"><input id="pPhone" type="tel" inputmode="tel" required placeholder="Телефон" autocomplete="tel" enterkeyhint="send">
+<button class="btn2" type="submit">Отправить заявку</button></form></div></div>
+<div class="scrim" id="scrim" aria-hidden="true"></div>
+<div class="md" id="md" hidden><div class="md-box" role="dialog" aria-modal="true"><button class="md-x" type="button" id="mdX" aria-label="Закрыть">×</button><div id="mdIn"></div></div></div>
+<script src="js/data.js?v=a5ea16c6"></script>
+<script src="js/programs.js?v=54229804"></script>
+<script src="js/ski.js?v=17bc142c"></script>
+<script src="js/app.js?v=728e78a0"></script>
+<script src="js/simple.js?v=1"></script>
+</body>
+</html>
