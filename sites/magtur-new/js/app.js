@@ -454,9 +454,9 @@ const VID={};
   v.setAttribute('controlsList','nodownload');v.setAttribute('disablePictureInPicture','');
   v.innerHTML=`<source src="gear/${n}.mp4" type="video/mp4"><source src="gear/${n}.webm" type="video/webm">`;let nx=false;const nextOne=()=>{if(nx)return;nx=true;idle(one)};v.addEventListener('canplaythrough',nextOne,{once:true});v.addEventListener('error',nextOne,{once:true});setTimeout(nextOne,8000);v.load();VID[n]=v};one()}
  function imgs(){const U=new Set();T.forEach(t=>U.add(t.img));Object.keys(CATX).forEach(k=>U.add('img/cat/'+(k==='all:'?'all':k.replace(':','-'))+'.webp'));
-  const L=[...U];let i=0;const next=()=>{if(i>=L.length)return;const im=new Image();im.decoding='async';im.onload=im.onerror=next;im.src=L[i++]};next();next();next()}
+  const L=[...U];let i=0;const next=()=>{if(i>=L.length)return;const im=new Image();im.decoding='async';im.onload=im.onerror=next;im.src=L[i++]};next();next()}
  function go(){if(done)return;done=true;idle(videos);setTimeout(()=>imgs1(),1500)}
- let im0=false;const imgs1=()=>{if(im0)return;im0=true;imgs()};const b=$('inGo');if(b)b.addEventListener('click',()=>{setTimeout(imgs1,300);setTimeout(go,2500)});setTimeout(go,12000)})();
+ let im0=false;const imgs1=()=>{if(im0)return;im0=true;imgs()};const b=$('inGo');if(b)b.addEventListener('click',()=>{setTimeout(imgs1,2600);setTimeout(go,2500)});setTimeout(go,12000)})();
 /* окно раздела: вместо нового видео ставим уже загруженное — играет сразу, без «фото, потом видео» */
 function useReadyVideo(p,k){const st=STILL[k];if(!st)return;const old=p.querySelector('.ch-still video');if(!old)return;
  const c=VID[st[0]];let v=old;
