@@ -1,7 +1,7 @@
 /* МАГТУР — страницы для поисковиков (Яндекс, Google).
    Собирает из js/data.js и js/programs.js обычные HTML-страницы, которые поисковик читает сразу, без скриптов:
    tours/ — каталог; tours/<тур>/ — страница каждого тура; tours/<вид>/ и tours/<регион>/ — подборки; sitemap.xml, robots.txt.
-   С каждой страницы человек одной кнопкой попадает на основной сайт сразу в нужный тур (index.html?tour=ID).
+   Каждая страница — это сам сайт МАГТУР (копия simple.html): после «Войти» сразу открывается этот тур / раздел.
    Запуск:  node tools/seo.js                                   — демо на vizkod.ru (noindex, поисковики не индексируют)
             node tools/seo.js --base https://адрес-магтура --index  — на своём домене: открыть для поиска */
 const fs=require('fs'),path=require('path'),vm=require('vm');
@@ -43,48 +43,31 @@ const REV=[];{const h=fs.readFileSync(ROOT+'/simple.html','utf8');const re=/<art
  while(m=re.exec(h))REV.push({text:m[1],who:m[2],what:m[3],url:m[4]});}
 const revOf=t=>REV.filter(r=>r.what.includes('«'+title(t)+'»'));
 
-/* ——— общий каркас страницы ——— */
-const CSS='seo.css?v='+require('crypto').createHash('md5').update(fs.readFileSync(ROOT+'/tours/seo.css')).digest('hex').slice(0,8);
+/* ——— каждая страница = сам сайт МАГТУР (копия simple.html) ———
+   Человек из поиска видит наше дерево, жмёт «Войти» — и сразу открывается карточка тура (или нужный раздел).
+   Текст для поисковика лежит в той же карточке/окне, которое человек и так увидит: ничего не прячем и не подменяем. */
+const TPL=fs.readFileSync(ROOT+'/simple.html','utf8');
 const ORG={'@type':'TravelAgency','@id':BASE+'/#org',name:'МАГТУР',legalName:'ООО «МАГТУР»',url:BASE+'/',logo:BASE+'/icon.png',telephone:'+7 905 492-88-41',email:'cool.magtour@yandex.ru',
  address:{'@type':'PostalAddress',addressRegion:'Карачаево-Черкесская Республика',addressCountry:'RU'},sameAs:['https://t.me/MAGTOURsales'],foundingDate:'2013'};
-function page({rel,url,ttl,desc,img,h1,body,ld,crumbs}){
- const up='../'.repeat(rel),canon=BASE+'/'+url;
+const must=(h,x)=>{if(!h.includes(x))throw 'в simple.html не найдено: '+x;return x};
+function page({url,ttl,desc,img,h1,ld,crumbs,md,pre,open}){
+ const canon=BASE+'/'+url,up='../'.repeat(url.split('/').filter(Boolean).length);
  const bc={'@type':'BreadcrumbList',itemListElement:crumbs.map((x,i)=>({'@type':'ListItem',position:i+1,name:x[0],item:BASE+'/'+x[1]}))};
- return `<!doctype html>
-<html lang="ru">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>${esc(ttl)}</title>
+ let h=TPL.replace(/<meta name="description"[^>]*>\n?/,"");
+ h=h.replace(must(h,'<meta charset="utf-8">'),`<meta charset="utf-8">\n<base href="${up}">`);
+ h=h.replace(/<title>[^<]*<\/title>/,`<title>${esc(ttl)}</title>`);
+ h=h.replace(/<meta name="robots"[^>]*>(\n<meta name="description"[^>]*>)?/,`<meta name="robots" content="${INDEX?'index,follow,max-image-preview:large':'noindex,nofollow'}">
 <meta name="description" content="${esc(desc)}">
-<meta name="robots" content="${INDEX?'index,follow,max-image-preview:large':'noindex,nofollow'}">
 <link rel="canonical" href="${canon}">
 <meta property="og:type" content="website"><meta property="og:site_name" content="МАГТУР"><meta property="og:locale" content="ru_RU">
 <meta property="og:title" content="${esc(h1)}"><meta property="og:description" content="${esc(desc)}">
-<meta property="og:url" content="${canon}"><meta property="og:image" content="${BASE}/${img}">
-<meta name="twitter:card" content="summary_large_image">
-<link rel="icon" href="${up}favicon.png" type="image/png"><link rel="apple-touch-icon" href="${up}icon.png">
-<link rel="preload" href="${up}fonts/Onest-400-cyrillic.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="${up}fonts/fonts.css"><link rel="stylesheet" href="${up}tours/${CSS}">
-<script type="application/ld+json">${JSON.stringify({'@context':'https://schema.org','@graph':[ORG,bc,...ld]}).replace(/</g,'\\u003c')}</script>
-</head>
-<body>
-<header class="top"><a class="logo" href="${up}index.html">МАГТУР</a><span class="tag">Авторские туры по Кавказу · с 2013</span><a class="tg" href="https://t.me/MAGTOURsales" rel="noopener">Написать</a></header>
-<nav class="crumbs" aria-label="Навигация">${crumbs.map((x,i)=>i<crumbs.length-1?`<a href="${up}${x[1]}">${esc(x[0])}</a><i>›</i>`:`<span>${esc(x[0])}</span>`).join('')}</nav>
-<main>
-${body(up)}
-</main>
-<footer class="ft">
- <nav class="ft-n"><b>Виды туров</b>${Object.entries(TYPE).filter(([k])=>T.some(t=>t.type===k)).map(([k,v])=>`<a href="${up}tours/${v[0]}/">${esc(v[1].replace(/ (по Кавказу|на Кавказе|в горах Кавказа)$/,''))}</a>`).join('')}</nav>
- <nav class="ft-n"><b>Регионы</b>${Object.entries(REGN).map(([k,v])=>`<a href="${up}tours/${v[0]}/">${esc(v[1].replace(/^Туры (в|на) /,'').replace(/^Кавказские/,'Кавказские'))}</a>`).join('')}</nav>
- <div class="ft-c"><b>МАГТУР</b><a href="tel:+79054928841">+7 905 492-88-41</a><a href="https://t.me/MAGTOURsales" rel="noopener">Telegram @MAGTOURsales</a><a href="mailto:cool.magtour@yandex.ru">cool.magtour@yandex.ru</a>
- <small>ООО «МАГТУР» · ИНН 0919004040 · ОГРН 1130919000332 · реестр туроператоров РТО В031-00161-77/02027409</small></div>
-</footer>
-</body>
-</html>
-`}
-const card=(t,up)=>`<a class="card" href="${up}tours/${t.slug}/"><img src="${up}${t.img}" alt="${esc(t.name)}" loading="lazy" decoding="async" width="600" height="448"><span class="c-b"><small>${esc(TYPEK[t.type])} · ${esc(t.reg)}</small><b>${esc(title(t))}</b><span class="c-f"><em>${days(t)} · ${season(t)}</em>${t.price?`<strong>от ${rub(t.price)}</strong>`:''}</span></span></a>`;
-const goMain=(t,up,txt)=>`<a class="go" href="${up}index.html${t?'?tour='+t.id:''}">${txt}<span aria-hidden="true">→</span></a>`;
+<meta property="og:url" content="${canon}"><meta property="og:image" content="${BASE}/${img}"><meta name="twitter:card" content="summary_large_image">`);
+ h=h.replace(must(h,'</head>'),`<script type="application/ld+json">${JSON.stringify({'@context':'https://schema.org','@graph':[ORG,bc,...ld]}).replace(/</g,'\\u003c')}</script>\n<script>${open}</script>\n</head>`);
+ if(md)h=h.replace(must(h,'<div id="mdIn"></div>'),`<div id="mdIn">${md}</div>`);
+ if(pre)h=h.replace(must(h,'</body>'),`<section id="seoPre" hidden>${pre}</section>\n</body>`);
+ return h}
+const li=a=>`<ul>${a.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`;
+const tLink=t=>`<li><a href="tours/${t.slug}/">${esc(t.name)}</a> — ${esc(t.reg)}, ${days(t)}, ${season(t)}${t.price?`, от ${rub(t.price)}`:''}.${t.I.d?' '+esc(t.I.d):''}</li>`;
 
 const out=(rel,html)=>{const f=path.join(ROOT,rel);fs.mkdirSync(path.dirname(f),{recursive:true});fs.writeFileSync(f,html)};
 const urls=[];
@@ -92,16 +75,15 @@ const urls=[];
 /* ——— страница тура ——— */
 for(const t of T){
  const I=t.I,D=DET[t.id]||{},P=PROG[t.id]||[],G=(GAL[t.id]||[]).slice(0,6),rv=revOf(t),url=`tours/${t.slug}/`;
- const route=(I.r||'').split('➔').map(s=>s.trim()).filter(Boolean);
+ const route=(I.r||'').split('➔').map(s=>s.trim()).filter(Boolean),where=t.reg;
  const near=T.filter(x=>x!==t&&(x.type===t.type||x.rg.some(r=>t.rg.includes(r)))).sort((a,b)=>(b.type===t.type)-(a.type===t.type)).slice(0,3);
- const where=t.reg;
  const ttl=`${title(t)} — ${TYPEK[t.type].toLowerCase()}, ${where}, ${days(t)} ${YEAR} | МАГТУР`;
- const desc=((I.d||'')+'').replace(/\s+/g,' ').slice(0,1000);
+ const desc=String(I.d||'').replace(/\s+/g,' ');
  const d160=(`${TYPEK[t.type]} «${title(t)}»: ${where}, ${days(t)}, ${season(t)}.${t.price?` От ${rub(t.price).replace(/\u00a0/g,' ')}.`:''} `+desc).slice(0,200).replace(/\s+\S*$/,'')+'…';
  const months=t.m&&t.m.length<12?t.m.map(m=>MP[m-1]):null;
  const faq=[
-  [`Сколько стоит тур «${title(t)}»?`, t.price?`Стоимость — от ${rub(t.price)} за человека${t.old&&t.old>t.price?` (обычная цена ${rub(t.old)})`:''}. Что входит в цену — смотрите список выше.`:'Стоимость уточняйте у менеджера МАГТУР.'],
-  [`Когда можно поехать?`, months?`Тур проходит в ${months.length>1?months.slice(0,-1).join(', ')+' и '+months[months.length-1]:months[0]}. Точные даты заездов ${YEAR} года — на сайте МАГТУР или у менеджера.`:`Круглый год, в удобные вам даты.`],
+  [`Сколько стоит тур «${title(t)}»?`, t.price?`Стоимость — от ${rub(t.price)} за человека${t.old&&t.old>t.price?` (обычная цена ${rub(t.old)})`:''}.`:'Стоимость уточняйте у менеджера МАГТУР.'],
+  [`Когда можно поехать?`, months?`Тур проходит в ${months.length>1?months.slice(0,-1).join(', ')+' и '+months[months.length-1]:months[0]}. Точные даты заездов ${YEAR} года — у менеджера МАГТУР.`:`Круглый год, в удобные вам даты.`],
   [`Насколько это сложно?`, I.s?`Сложность ${I.s} из 10${c.DIFF[t.diff]?`, нагрузка ${c.DIFF[t.diff]}`:''}. Возраст — от ${I.a||t.age} лет.`:`Нагрузка — ${c.DIFF[t.diff]||'для всех'}. Возраст — от ${I.a||t.age} лет.`],
   ...(I.g?[[`Сколько человек в группе?`,`До ${I.g} ${plural(I.g,'человека','человек','человек')}. С группой едет гид МАГТУР.`]]:[])];
  const trip={'@type':'TouristTrip','@id':BASE+'/'+url+'#trip',name:t.name,description:desc||d160,image:[BASE+'/'+t.img,...G.map(g=>BASE+'/img/gal/'+g)],
@@ -109,41 +91,34 @@ for(const t of T){
   ...(route.length?{itinerary:{'@type':'ItemList',numberOfItems:route.length,itemListElement:route.map((r,i)=>({'@type':'ListItem',position:i+1,item:{'@type':'Place',name:r}}))}}:{}),
   ...(t.price?{offers:{'@type':'Offer',price:t.price,priceCurrency:'RUB',availability:'https://schema.org/InStock',url:BASE+'/'+url,seller:{'@id':BASE+'/#org'}}}:{})};
  const faqLd={'@type':'FAQPage',mainEntity:faq.map(([q,a])=>({'@type':'Question',name:q,acceptedAnswer:{'@type':'Answer',text:a.replace(/\u00a0/g,' ')}}))};
- const li=a=>`<ul>${a.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`;
- out(url+'index.html',page({rel:2,url,ttl,desc:d160,img:t.img,h1:t.name,ld:[trip,faqLd],
-  crumbs:[['МАГТУР','index.html'],['Туры','tours/'],[TYPE[t.type][1].replace(/ (по Кавказу|на Кавказе|в горах Кавказа|в Домбай и Архыз)$/,''),`tours/${TYPE[t.type][0]}/`],[title(t),url]],
-  body:up=>`<article class="tour">
-<section class="hero"><img src="${up}${t.img}" alt="${esc(t.name)} — ${esc(where)}" width="1200" height="896" fetchpriority="high">
- <div class="h-t"><small>${esc(TYPEK[t.type])} · ${esc(where)}</small><h1>${esc(t.name)}</h1>
- <p class="facts"><span>${days(t)}${t.n?` / ${t.n} ${plural(t.n,'ночь','ночи','ночей')}`:''}</span><span>${season(t)}</span><span>от ${I.a||t.age} лет</span>${I.g?`<span>группа до ${I.g}</span>`:''}${I.s?`<span>сложность ${I.s}/10</span>`:''}</p>
- ${t.price?`<p class="price">от <b>${rub(t.price)}</b>${t.old&&t.old>t.price?` <s>${rub(t.old)}</s>`:''} <small>за человека</small></p>`:''}
- ${goMain(t,up,'Смотреть тур на сайте МАГТУР')}</div></section>
-${desc?`<section class="lead"><p>${esc(desc)}</p>${I.n?`<p class="note">${esc(I.n)}</p>`:''}</section>`:''}
-${route.length?`<section><h2>Маршрут</h2><ol class="route">${route.map(r=>`<li>${esc(r)}</li>`).join('')}</ol></section>`:''}
-${P.length?`<section><h2>Программа тура по дням</h2><div class="days">${P.map(d=>`<div class="day"><h3><em>${esc(d[0])}</em> ${esc(cap(d[1]))}</h3><p>${esc(d[2]).replace(/\n/g,'<br>')}</p></div>`).join('')}</div></section>`:''}
-${G.length?`<section><h2>Фото с маршрута</h2><div class="gal">${G.map((g,i)=>`<img src="${up}img/gal/${g}" alt="${esc(title(t))} — фото ${i+1}" loading="lazy" decoding="async" width="900" height="672">`).join('')}</div></section>`:''}
-${D.inc||D.exc?`<section class="incl">${D.inc?`<div><h2>Входит в стоимость</h2>${li(D.inc)}</div>`:''}${D.exc?`<div><h2>Не входит</h2>${li(D.exc)}</div>`:''}${D.extra?`<div><h2>Доплаты по желанию</h2>${li(D.extra)}</div>`:''}${D.bring?`<div><h2>Что взять с собой</h2>${li(D.bring)}</div>`:''}</section>`:''}
-${rv.length?`<section><h2>Отзывы туристов</h2>${rv.map(r=>`<blockquote class="rv"><p>«${esc(r.text)}»</p><footer>${esc(r.who)} · ${esc(r.what)} · <a href="${esc(r.url)}" rel="noopener nofollow">Отзовик</a></footer></blockquote>`).join('')}</section>`:''}
-<section class="faq"><h2>Частые вопросы</h2>${faq.map(([q,a])=>`<details><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join('')}</section>
-<section class="cta"><h2>Хотите в этот тур?</h2><p>Выберите даты и оставьте заявку на сайте — или напишите менеджеру, он ответит на вопросы.</p>
- ${goMain(t,up,'Выбрать даты и записаться')}<a class="go2" href="https://t.me/MAGTOURsales" rel="noopener">Написать в Telegram</a><a class="go2" href="tel:+79054928841">+7 905 492-88-41</a></section>
-${near.length?`<section><h2>Похожие туры</h2><div class="cards">${near.map(x=>card(x,up)).join('')}</div></section>`:''}
-</article>`}));
+ /* текст карточки тура — то же, что человек видит в карточке после «Войти» (её потом заменяет красивая версия) */
+ const md=`<article class="seo-tour"><img src="${t.img}" alt="${esc(t.name)} — ${esc(where)}"><h1>${esc(t.name)}</h1>
+<p>${esc(TYPEK[t.type])} · ${esc(where)} · ${days(t)}${t.n?` / ${t.n} ${plural(t.n,'ночь','ночи','ночей')}`:''} · ${season(t)} · от ${I.a||t.age} лет${I.g?` · группа до ${I.g}`:''}${t.price?` · от ${rub(t.price)}`:''}</p>
+${desc?`<p>${esc(desc)}</p>`:''}${I.n?`<p>${esc(I.n)}</p>`:''}
+${route.length?`<h2>Маршрут</h2><p>${route.map(esc).join(' → ')}</p>`:''}
+${P.length?`<h2>Программа тура по дням</h2>${P.map(d=>`<h3>${esc(d[0])}: ${esc(cap(d[1]))}</h3><p>${esc(d[2]).replace(/\n/g,'<br>')}</p>`).join('')}`:''}
+${D.inc?`<h2>Входит в стоимость</h2>${li(D.inc)}`:''}${D.exc?`<h2>Не входит</h2>${li(D.exc)}`:''}${D.extra?`<h2>Доплаты</h2>${li(D.extra)}`:''}${D.bring?`<h2>Что взять с собой</h2>${li(D.bring)}`:''}
+${rv.length?`<h2>Отзывы</h2>${rv.map(r=>`<blockquote>«${esc(r.text)}» — ${esc(r.who)}, ${esc(r.what)}</blockquote>`).join('')}`:''}
+<h2>Частые вопросы</h2>${faq.map(([q,a])=>`<h3>${esc(q)}</h3><p>${esc(a)}</p>`).join('')}
+${near.length?`<h2>Похожие туры</h2><ul>${near.map(tLink).join('')}</ul>`:''}</article>`;
+ out(url+'index.html',page({url,ttl,desc:d160,img:t.img,h1:t.name,ld:[trip,faqLd],md,open:`window.OPEN_TOUR=${t.id}`,
+  crumbs:[['МАГТУР',''],['Туры','tours/'],[TYPE[t.type][1].replace(/ (по Кавказу|на Кавказе|в горах Кавказа|в Домбай и Архыз)$/,''),`tours/${TYPE[t.type][0]}/`],[title(t),url]]}));
  urls.push([url,0.8]);
 }
 
-/* ——— подборки ——— */
-function list(url,h1,intro,L,crumbs,ttl){
- out(url+'index.html',page({rel:url.split('/').filter(Boolean).length,url,ttl,desc:(intro+` ${L.length} ${plural(L.length,'программа','программы','программ')} на ${YEAR} год — цены, даты и маршруты.`).slice(0,200),img:L[0].img,h1,crumbs,
+/* ——— подборки: сайт сразу открывает окно «Выбрать тур» на нужном разделе ——— */
+function list(url,h1,intro,L,crumbs,ttl,sec){
+ out(url+'index.html',page({url,ttl,desc:(intro+` ${L.length} ${plural(L.length,'программа','программы','программ')} на ${YEAR} год — цены, даты и маршруты.`).slice(0,200),img:L[0].img,h1,crumbs,open:`window.SP_OPEN=${JSON.stringify(sec)}`,
   ld:[{'@type':'ItemList',name:h1,numberOfItems:L.length,itemListElement:L.map((t,i)=>({'@type':'ListItem',position:i+1,url:BASE+'/tours/'+t.slug+'/',name:t.name}))}],
-  body:up=>`<section class="lst"><h1>${esc(h1)}</h1><p class="lead1">${esc(intro)}</p>
-<div class="cards">${L.map(t=>card(t,up)).join('')}</div>
-<p class="more">${goMain(null,up,'Открыть сайт МАГТУР')}</p></section>`}));
+  pre:`<h1>${esc(h1)}</h1><p>${esc(intro)}</p><ul>${L.map(tLink).join('')}</ul>`}));
  urls.push([url,0.7]);
 }
-list('tours/',`Авторские туры по Кавказу ${YEAR}`,'МАГТУР с 2013 года возит людей в горы Кавказа: пешие маршруты, экскурсии, конные и горнолыжные туры, ретриты. Небольшие группы, свои гиды, проживание и трансфер включены.',T,[['МАГТУР','index.html'],['Туры','tours/']],`Туры по Кавказу ${YEAR} — авторские туры от МАГТУР, цены и программы`);
-for(const [k,v] of Object.entries(TYPE)){const L=T.filter(t=>t.type===k);if(L.length)list(`tours/${v[0]}/`,`${v[1]} ${YEAR}`,v[2],L,[['МАГТУР','index.html'],['Туры','tours/'],[v[1],`tours/${v[0]}/`]],`${v[1]} ${YEAR} — цены и программы | МАГТУР`)}
-for(const [k,v] of Object.entries(REGN)){const L=T.filter(t=>t.rg.includes(k));if(L.length)list(`tours/${v[0]}/`,`${v[1]} ${YEAR}`,v[2],L,[['МАГТУР','index.html'],['Туры','tours/'],[v[1],`tours/${v[0]}/`]],`${v[1]} ${YEAR} — цены и программы | МАГТУР`)}
+list('tours/',`Авторские туры по Кавказу ${YEAR}`,'МАГТУР с 2013 года возит людей в горы Кавказа: пешие маршруты, экскурсии, конные и горнолыжные туры, ретриты. Небольшие группы, свои гиды, проживание и трансфер включены.',T,[['МАГТУР',''],['Туры','tours/']],`Туры по Кавказу ${YEAR} — авторские туры от МАГТУР, цены и программы`,'menu');
+for(const [k,v] of Object.entries(TYPE)){const L=T.filter(t=>t.type===k);if(L.length)list(`tours/${v[0]}/`,`${v[1]} ${YEAR}`,v[2],L,[['МАГТУР',''],['Туры','tours/'],[v[1],`tours/${v[0]}/`]],`${v[1]} ${YEAR} — цены и программы | МАГТУР`,'t:'+k)}
+for(const [k,v] of Object.entries(REGN)){const L=T.filter(t=>t.rg.includes(k));if(L.length)list(`tours/${v[0]}/`,`${v[1]} ${YEAR}`,v[2],L,[['МАГТУР',''],['Туры','tours/'],[v[1],`tours/${v[0]}/`]],`${v[1]} ${YEAR} — цены и программы | МАГТУР`,'all:')}
+
+/* главная: открыть/закрыть для поиска вместе со всеми */
+for(const f of ['simple.html','index.html']){const p=ROOT+'/'+f;if(fs.existsSync(p))fs.writeFileSync(p,fs.readFileSync(p,'utf8').replace(/<meta name="robots" content="[^"]*">/,`<meta name="robots" content="${INDEX?'index,follow,max-image-preview:large':'noindex,nofollow'}">`))}
 
 /* ——— карта сайта и правила для роботов ——— */
 fs.writeFileSync(ROOT+'/sitemap.xml',`<?xml version="1.0" encoding="UTF-8"?>

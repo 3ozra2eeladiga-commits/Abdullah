@@ -70,8 +70,15 @@
  /* сайт сохраняется в телефоне: повторный заход — мгновенно, даже без интернета */
  if('serviceWorker' in navigator&&location.protocol==='https:'&&/vizkod\.ru$/.test(location.hostname))addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
 })();
-/* вход со страницы тура (tours/…): index.html?tour=ID — после «Войти» сразу открывается карточка этого тура */
-(function(){const id=new URLSearchParams(location.search).get('tour');if(!id||!/^\d+$/.test(id)||!T.some(t=>t.id==id))return;
- const open=()=>{const b=document.createElement('button');b.className='tr';b.dataset.id=id;b.hidden=true;document.body.appendChild(b);b.click();b.remove()};
- const wait=()=>{if(document.documentElement.classList.contains('locked'))return setTimeout(wait,200);setTimeout(open,700)};
+/* вход из поиска: страница тура (tours/<тур>/) или ?tour=ID — после «Войти» сразу открывается карточка тура;
+   подборка (tours/<вид>/) — окно «Выбрать тур» сразу на нужном разделе. Это тот же сайт, просто открытый «на месте» */
+(function(){const q=new URLSearchParams(location.search).get('tour'),id=String(window.OPEN_TOUR||q||''),sec=window.SP_OPEN;
+ /* у страниц в tours/ адрес основы — корень сайта (<base>), поэтому ссылки-якоря (#tours…) листаем сами */
+ if(document.querySelector('base'))document.addEventListener('click',e=>{const a=e.target.closest('a[href^="#"]');if(!a)return;e.preventDefault();
+  const el=a.getAttribute('href').length>1&&document.getElementById(a.getAttribute('href').slice(1));if(el)el.scrollIntoView({behavior:'smooth'})});
+ const ok=/^\d+$/.test(id)&&T.some(t=>t.id==id);if(!ok&&!sec)return;
+ const run=()=>{const pre=document.getElementById('seoPre');if(pre)pre.remove();
+  if(ok){const b=document.createElement('button');b.className='tr';b.dataset.id=id;b.hidden=true;document.body.appendChild(b);b.click();b.remove()}
+  else{const c=document.querySelector('.sp-cta');if(c)c.click();if(sec!=='menu')setTimeout(()=>{const k=document.querySelector(`.sp-cat[data-k="${sec}"]`);if(k)k.click()},60)}};
+ const wait=()=>{if(document.documentElement.classList.contains('locked'))return setTimeout(wait,200);setTimeout(run,700)};
  const g=document.getElementById('inGo');if(g)g.addEventListener('click',()=>setTimeout(wait,300),{once:true});else addEventListener('load',wait)})();

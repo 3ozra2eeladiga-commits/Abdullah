@@ -377,8 +377,8 @@ end_image = заранее сделанный кадр следующего ме
   поток свободен → тормозит отрисовка; точную причину не нашёл. Нужен замер на реальном компьютере Абдуллы.
 
 ### МАГТУР — SEO-страницы (04.12.2026)
-- `tools/seo.js` собирает из data.js/programs.js статичные страницы: `tours/` (каталог), `tours/<тур>/` ×24, подборки по виду (5) и региону (5), `sitemap.xml`, `robots.txt`. Стиль — `tours/seo.css`. Без JS, всё видно поисковику; title/description/H1/OG, JSON-LD (TouristTrip+Offer, BreadcrumbList, FAQPage, TravelAgency), отзывы с Отзовика к своим турам.
+- `tools/seo.js` собирает из data.js/programs.js статичные страницы: `tours/` (каталог), `tours/<тур>/` ×24, подборки по виду (5) и региону (5), `sitemap.xml`, `robots.txt`. Каждая страница — копия самого сайта (simple.html + `<base href="../../">`): человек из поиска видит дерево, после «Войти» сразу открывается карточка тура (`window.OPEN_TOUR`) или окно «Выбрать тур» на разделе (`window.SP_OPEN`). Текст для поисковика лежит внутри #mdIn (карточка) / #seoPre (подборки) — то же содержимое, что человек увидит. Отдельного «простого» дизайна нет (Абдулла: только красивый сайт). title/description/H1/OG, JSON-LD (TouristTrip+Offer, BreadcrumbList, FAQPage, TravelAgency), отзывы с Отзовика к своим турам.
 - Сейчас демо: `noindex` + robots `Disallow: /`. При переезде на свой домен: `node tools/seo.js --base https://домен --index`, затем Яндекс.Вебмастер + Google Search Console (добавить sitemap).
-- Кнопка со страницы ведёт на `index.html?tour=ID` — после «Войти» сразу открывается карточка тура (конец simple.js). В подвале главной — ссылка «все туры списком» → tours/.
+- `index.html?tour=ID` тоже работает (конец simple.js). stamp.py в vizkod учитывает `<base>`. Генератор берёт simple.html как шаблон — сначала правь simple.html, потом `node tools/seo.js`. В подвале главной — ссылка «все туры списком» → tours/.
 - После правки туров в data.js/programs.js — перезапускать `node tools/seo.js`.
 - Не сделано: английские SEO-страницы (/en/), подбор ключевых запросов по частоте (OpenSEO, платно), заголовок/описание главной.
