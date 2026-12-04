@@ -31,5 +31,5 @@
    if(save)try{localStorage.setItem('mtLang',l)}catch(e){}})}
  btn.addEventListener('click',e=>{e.preventDefault();set(lang==='en'?'ru':'en',true)});
  let saved=null;try{saved=localStorage.getItem('mtLang')}catch(e){}
- if(saved==='en')set('en');else addEventListener('load',()=>setTimeout(get,1500));/* словарь заранее — переключение мгновенное */
+ if(saved==='en')set('en');else addEventListener('load',()=>setTimeout(()=>{if(!(window.LITE&&LITE()))get()},1500));/* словарь заранее — переключение мгновенное */
 })();

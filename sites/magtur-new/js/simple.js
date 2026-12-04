@@ -13,13 +13,16 @@
  const inM=(t,m)=>!m||!t.m||t.m.includes(m);
  const tours=n=>`${n} ${plural(n,'тур','тура','туров')}`;
  /* видео разделов грузятся целиком ещё на заставке («Загрузка …%» ждёт их), потом играют сразу и в полном качестве */
- window.SP_WAIT=true;const BLOB={},size={},got={};const preload=()=>{};
+ window.SP_WAIT=!(window.LITE&&LITE());const BLOB={},size={},got={};const preload=()=>{};
  const pct=()=>{const L=W.length;let s=0;W.forEach(w=>{const f=w[3];s+=size[f]?Math.min(1,(got[f]||0)/size[f]):(BLOB[f]?1:0)});window.SP_PCT=s/L*100};
- Promise.all(W.map(w=>{const f=w[3],u=`gear/${f}.mp4`;return fetch(u).then(async r=>{if(!r.ok)throw 0;size[f]=+r.headers.get('content-length')||0;
+ if(window.onLite)onLite(()=>{window.SP_WAIT=false;window.SP_READY=true;window.SP_PCT=100});
+ /* медленный интернет: если за 5 с видео не догрузились наполовину — лёгкий режим */
+ setTimeout(()=>{if(!window.SP_READY&&(window.SP_PCT||0)<50&&window.goLite)goLite('slow')},5000);
+ if(window.SP_WAIT)Promise.all(W.map(w=>{const f=w[3],u=`gear/${f}.mp4`;return fetch(u).then(async r=>{if(!r.ok)throw 0;size[f]=+r.headers.get('content-length')||0;
    if(!r.body||!size[f]){BLOB[f]=URL.createObjectURL(await r.blob());pct();return}
    const rd=r.body.getReader(),parts=[];for(;;){const {done,value}=await rd.read();if(done)break;parts.push(value);got[f]=(got[f]||0)+value.length;pct()}
    BLOB[f]=URL.createObjectURL(new Blob(parts,{type:'video/mp4'}));pct()}).catch(()=>{BLOB[f]=u;pct()})})).then(()=>{window.SP_PCT=100;window.SP_READY=true});
- function hero(f,alt){const v=`<div class="sp-hd"><img src="gear/${f}_sp.webp" alt="${alt}"><video muted loop playsinline autoplay preload="auto" src="${BLOB[f]||`gear/${f}.mp4`}" aria-hidden="true"></video></div>`;return v}
+ function hero(f,alt){if(window.LITE&&LITE())return `<div class="sp-hd"><img src="gear/${f}_sp.webp" alt="${alt}"></div>`;const v=`<div class="sp-hd"><img src="gear/${f}_sp.webp" alt="${alt}"><video muted loop playsinline autoplay preload="auto" src="${BLOB[f]||`gear/${f}.mp4`}" aria-hidden="true"></video></div>`;return v}
  function startHero(){const v=box.querySelector('.sp-hd video');if(!v)return;const on=()=>v.classList.add('on');v.addEventListener('playing',on,{once:true});if(window.kick)kick(v);else v.play().catch(()=>{});if(!v.paused&&v.readyState>2)on()}
  function cats(){
   box.innerHTML=`<p class="sp-st">МАГТУР · ${tours(T.length)}</p><h3>Как хотите отдыхать?</h3><div class="sp-cats">${W.map(w=>`<button type="button" class="sp-cat" data-k="${w[0]}"><img class="sp-i" src="gear/${w[1]}.webp" alt=""><b>${w[2]}</b><small>${tours(pick(w[0]).length)}</small></button>`).join('')}</div>`;

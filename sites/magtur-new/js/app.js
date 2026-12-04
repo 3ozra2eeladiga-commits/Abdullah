@@ -52,7 +52,7 @@ async function hang(){for(const im of document.querySelectorAll('img.tsg'))await
   const yf=branchFrac(img,A,xfOf(m,seg));if(yf!=null)m.style.setProperty('--y',(yf*100-.2)+'%');m.style.setProperty('--dl',(-((cx0++)*1.3)%6)+'s')}
  const hero=$('hero'),hi=hero.querySelector('img.tsg'),HA=AL.get(hi.src);
  for(const rp of hero.querySelectorAll('.sign .rp')){const r=rp.getBoundingClientRect(),y=branchY(hi,HA,r.left+r.width/2);if(y!=null)rp.style.setProperty('--rl',Math.max(16,Math.round(r.bottom-y))+'px')}}
-addEventListener('load',()=>{const ci=$('cplImg');if(ci){const ld=()=>{const a=new Image();a.onload=()=>{ci.src=a.src};a.src=ci.dataset.anim},g=$('inGo');if(g)g.addEventListener('click',()=>setTimeout(ld,9000),{once:true});else setTimeout(ld,6000)}hang().then(()=>{xmas();fitTags();window.__hw=innerWidth;
+addEventListener('load',()=>{const ci=$('cplImg');if(ci){const ld=()=>{if(window.LITE&&LITE())return;const a=new Image();a.onload=()=>{ci.src=a.src};a.src=ci.dataset.anim},g=$('inGo');if(g)g.addEventListener('click',()=>setTimeout(ld,9000),{once:true});else setTimeout(ld,6000)}hang().then(()=>{xmas();fitTags();window.__hw=innerWidth;
  /* плавность: заранее распаковать все картинки дерева и вещей, пока идёт заставка — иначе телефон делает это в момент входа и подтормаживает */
  const pics=[...document.querySelectorAll('.page img')].filter(i=>i.loading!=='lazy');
  return Promise.race([Promise.all(pics.map(i=>i.decode?i.decode().catch(()=>{}):0)),new Promise(r=>setTimeout(r,6000))])}).then(()=>{window.SITE_READY=true;window.dispatchEvent(new Event('siteready'))})});let rz;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(()=>hang().then(()=>{xmas();}),150)});
@@ -208,7 +208,7 @@ document.querySelectorAll('.side').forEach(el=>{el.classList.add('rv');sideIO.ob
  /* sound: wind at the top of the tree, birds and a faint river lower; distant hawk; music */
  let ctx,G={},on=false,BUF={};const snd=$('snd');
 /* files are downloaded early; the AudioContext itself is created inside the tap (iPhone requires that) */
- const KEYS=['wind','forest','music','river','hawk','drop','birds'],raw={},LATE=['music','river','hawk','birds'],F=k=>fetch('audio/'+(k==='forest'?'forest2':k)+'.mp3').then(r=>r.arrayBuffer()).catch(()=>null);KEYS.forEach(k=>{if(!LATE.includes(k))raw[k]=F(k)});
+ const KEYS=['wind','forest','music','river','hawk','drop','birds'],raw={},LATE=['music','river','hawk','birds'],F=k=>fetch('audio/'+(k==='forest'?'forest2':k)+'.mp3').then(r=>r.arrayBuffer()).catch(()=>null);KEYS.forEach(k=>{if(!LATE.includes(k)&&!(window.LITE&&LITE()))raw[k]=F(k)});
  const ready={};/* звуки распаковываются по очереди, не все сразу: так вход в лес не подтормаживает (сначала лёгкие, музыка — когда заставка уже исчезла) */
  const DELAY={drop:0,wind:0,forest:700,music:1400,river:2000,hawk:2400,birds:2800,silence:0};
  function decodeAll(){KEYS.forEach(k=>ready[k]=(raw[k]=raw[k]||F(k)).then(b=>new Promise(r=>setTimeout(()=>r(b),DELAY[k]||0))).then(b=>b?new Promise((ok,no)=>ctx.decodeAudioData(b.slice(0),ok,no)):null).then(x=>{if(x)BUF[k]=x}).catch(e=>console.warn('audio',k,e)))}
@@ -318,17 +318,17 @@ $('form').onsubmit=e=>{e.preventDefault();try{localStorage.setItem('mt_me',JSON.
  const src=el=>{if(el.src)return;el.src=el.canPlayType('video/mp4; codecs="avc1.4D401F"')?el.dataset.src:el.dataset.src.replace('.mp4','.webm');el.load()};
  const snd=()=>window.__skySound;const R=(a,b)=>a+Math.random()*(b-a);
  let last=-1e9,away=true,armed=false,flyT=0;
- function fly(){if(!armed||document.hidden)return;const now=performance.now();if(now-last<40000)return;last=now;away=false;
+ function fly(){if(!armed||document.hidden||(window.LITE&&LITE()))return;const now=performance.now();if(now-last<40000)return;last=now;away=false;
   box.classList.remove('go');void box.offsetWidth;box.classList.add('go');v.currentTime=0;const p=v.play();if(p&&p.catch)p.catch(()=>{});
   clearTimeout(flyT);setTimeout(()=>snd()&&snd().hawk(),4600);flyT=setTimeout(()=>{v.pause();box.classList.remove('go')},10300)}
  const atTop=()=>scrollY<innerHeight*.7;
  addEventListener('scroll',()=>{if(!armed)return;if(!atTop()){away=true;return}if(away)fly()},{passive:true});
- function flock(){setTimeout(flock,R(9000,21000));if(!armed||document.hidden||!bv)return;
+ function flock(){setTimeout(flock,R(9000,21000));if(!armed||document.hidden||!bv||(window.LITE&&LITE()))return;
   const max=document.documentElement.scrollHeight-innerHeight,p=max>0?scrollY/max:0;if(p>.6)return; /* под землёй птиц нет */
   const flip=Math.random()<.5;const bw=innerWidth<760?R(120,170):R(55,85);bv.style.setProperty('--bw',bw.toFixed(0)+'vw');bv.style.setProperty('--bx',(bw>100?-(bw-100)/2+R(-8,8):R(0,100-bw)).toFixed(0)+'vw');bv.style.setProperty('--by',R(-6,40).toFixed(1)+'vh');
   bv.classList.toggle('flip',flip);bv.currentTime=0;const q=bv.play();if(q&&q.catch)q.catch(()=>{});bv.classList.add('on');setTimeout(()=>snd()&&snd().birds(flip?-1:1),300)}
  if(bv)bv.addEventListener('ended',()=>bv.classList.remove('on'));
- const go=$('inGo');if(go)go.addEventListener('click',()=>{src(v);if(bv)src(bv);setTimeout(()=>{armed=true;if(atTop())fly()},7000);setTimeout(flock,16000)});
+ const go=$('inGo');if(go)go.addEventListener('click',()=>{if(!(window.LITE&&LITE())){src(v);if(bv)src(bv)}setTimeout(()=>{armed=true;if(atTop())fly()},7000);setTimeout(flock,16000)});
 })();
 
 /* человек с лампой: фраза появляется, когда его видно */
@@ -448,12 +448,12 @@ function routeShort(r){const A=r.split(/\s*[➔→]\s*/).filter(Boolean);if(A.le
 const VID={};
 (function(){let done=false;
  const idle=f=>(window.requestIdleCallback?requestIdleCallback(f,{timeout:1500}):setTimeout(f,200));
- function videos(){const Q=Object.entries(STILL).filter(([k])=>document.querySelector(`.gi[data-c="${k}"]`)).map(([,x])=>x);let qi=0;
+ function videos(){if(window.LITE&&LITE())return;const Q=Object.entries(STILL).filter(([k])=>document.querySelector(`.gi[data-c="${k}"]`)).map(([,x])=>x);let qi=0;
   /* по одному: iPhone плохо грузит много видео сразу */
   const one=()=>{if(qi>=Q.length)return;const [n,al]=Q[qi++];if(VID[n]){one();return}const v=document.createElement('video');v.muted=true;v.loop=true;v.playsInline=true;v.setAttribute('playsinline','');v.setAttribute('muted','');v.preload='auto';v.poster='gear/'+n+'.webp';v.setAttribute('aria-label',al);
   v.setAttribute('controlsList','nodownload');v.setAttribute('disablePictureInPicture','');
   v.innerHTML=`<source src="gear/${n}.mp4" type="video/mp4"><source src="gear/${n}.webm" type="video/webm">`;let nx=false;const nextOne=()=>{if(nx)return;nx=true;idle(one)};v.addEventListener('canplaythrough',nextOne,{once:true});v.addEventListener('error',nextOne,{once:true});setTimeout(nextOne,8000);v.load();VID[n]=v};one()}
- function imgs(){const U=new Set();T.forEach(t=>U.add(t.img));Object.keys(CATX).forEach(k=>U.add('img/cat/'+(k==='all:'?'all':k.replace(':','-'))+'.webp'));
+ function imgs(){if(window.LITE&&LITE())return;const U=new Set();T.forEach(t=>U.add(t.img));Object.keys(CATX).forEach(k=>U.add('img/cat/'+(k==='all:'?'all':k.replace(':','-'))+'.webp'));
   const L=[...U];let i=0;const next=()=>{if(i>=L.length)return;const im=new Image();im.decoding='async';im.onload=im.onerror=next;im.src=L[i++]};next();next()}
  function go(){if(done)return;done=true;idle(videos);setTimeout(()=>imgs1(),1500)}
  let im0=false;const imgs1=()=>{if(im0)return;im0=true;imgs()};const b=$('inGo');if(b)b.addEventListener('click',()=>{setTimeout(imgs1,2600);setTimeout(go,2500)});setTimeout(go,12000)})();

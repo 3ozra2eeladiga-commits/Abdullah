@@ -127,3 +127,7 @@
 .md{background:rgba(3,8,12,.78)}
 .panel,body .panel.on{background:rgba(246,240,230,.97)!important;transition:opacity .3s,transform .3s!important}
 .t3-rg{background:rgba(30,22,14,.74)}
+/* ЛЁГКИЙ РЕЖИМ (js/lite.js): без снега, птиц, гирлянд и качания вещей — дерево и туры те же */
+html.lite .snow,html.lite #sky,html.lite #birds,html.lite .birds,html.lite .sky{display:none!important}
+html.lite #tree *,html.lite #tree *::before,html.lite #tree *::after,html.lite .fl,html.lite .bb{animation:none!important}
+html.lite .sp-hd video{display:none!important}
