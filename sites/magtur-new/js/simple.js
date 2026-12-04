@@ -70,3 +70,8 @@
  /* сайт сохраняется в телефоне: повторный заход — мгновенно, даже без интернета */
  if('serviceWorker' in navigator&&location.protocol==='https:'&&/vizkod\.ru$/.test(location.hostname))addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
 })();
+/* вход со страницы тура (tours/…): index.html?tour=ID — после «Войти» сразу открывается карточка этого тура */
+(function(){const id=new URLSearchParams(location.search).get('tour');if(!id||!/^\d+$/.test(id)||!T.some(t=>t.id==id))return;
+ const open=()=>{const b=document.createElement('button');b.className='tr';b.dataset.id=id;b.hidden=true;document.body.appendChild(b);b.click();b.remove()};
+ const wait=()=>{if(document.documentElement.classList.contains('locked'))return setTimeout(wait,200);setTimeout(open,700)};
+ const g=document.getElementById('inGo');if(g)g.addEventListener('click',()=>setTimeout(wait,300),{once:true});else addEventListener('load',wait)})();

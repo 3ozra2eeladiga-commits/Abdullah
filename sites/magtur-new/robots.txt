@@ -1,0 +1,3 @@
+# демо-версия: поисковикам закрыто. На своём домене: node tools/seo.js --base https://адрес --index
+User-agent: *
+Disallow: /
