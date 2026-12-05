@@ -87,17 +87,15 @@
       play('swoop', at((TL.swoop0 + TL.swoop1) / 2, 'swoop'), 0.7);   // камера пролетает к башне
       play('rise', at(TL.draw1, 'rise'), 0.55);                        // карандаш дорисовывает дом
       play('impact', at(TL.logo, 'impact'), 0.6);                      // появляется знак
-      // щелчки клавиатуры: только у крупных надписей (мелкие подписи печатаются молча),
-      // все щелчки в одну очередь и не чаще одного в 90 мс — когда пишется несколько надписей сразу, не трещит
-      var ticks = [];
+      // звук надписей: главный заголовок печатается с клавиатурой (щелчок на букву),
+      // остальные надписи — один «тик» в момент появления; мелкие вторые строки — без звука
       [].forEach.call(document.querySelectorAll('#ink text[data-a]'), function (el) {
-        if (+el.getAttribute('font-size') < 15) return;
-        var txt = el.getAttribute('data-full') || el.textContent, n = txt.length, a = +el.getAttribute('data-a'), d = +(el.getAttribute('data-d') || 0.8);
-        for (var i = 0; i < n; i++) if (txt[i] !== ' ') ticks.push(t0 + (a + d * (i + 1) / n) * SP - 0.02);
+        var fs = +el.getAttribute('font-size'), a = +el.getAttribute('data-a'), d = +(el.getAttribute('data-d') || 0.8);
+        if (fs >= 30) {
+          var txt = el.getAttribute('data-full') || el.textContent, n = txt.length;
+          for (var i = 0; i < n; i++) if (txt[i] !== ' ') key(t0 + (a + d * (i + 1) / n) * SP - 0.02, 0.28);
+        } else if (fs >= 13) key(t0 + (a + d / Math.max(1, (el.getAttribute('data-full') || el.textContent).length)) * SP - 0.02, 0.4);
       });
-      ticks.sort(function (x, y) { return x - y; });
-      var lastTick = -1;
-      ticks.forEach(function (tt) { if (tt - lastTick >= 0.09) { key(tt, 0.2); lastTick = tt; } });
       if (has3d) I.start(clock, t0, showBrand); else later(showBrand, 600);
     });
   }
