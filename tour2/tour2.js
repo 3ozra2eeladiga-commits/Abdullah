@@ -188,7 +188,7 @@
       next: { to: 4, via: ['go4'], l: 'Весь фасад' }, back: { to: 2, via: ['b3'] } },
     4: { hud: 4, k: 'ФАСАД', t: 'Стеклянная башня', s: '8 этажей · сдача I кв. 2028', idle: 'idle4',
       back: { to: 3, via: ['b4'] }, apts: true,
-      pins: [{ x: 50, y: 93, t: 'Подземный паркинг', go: { to: 'p', via: ['fpin'] } }] },
+      pins: [{ x: 50, y: 93, t: 'Подземный паркинг 360°', pano: 'park' }] },
     y: { hud: 1, k: 'ДВОР', t: 'Двор без машин', s: 'Скамейки · качели · горка', idle: 'idley',
       back: { to: 1, via: ['yout'] },
       panel: { t: 'Двор без машин', rows: [['Машины', 'только под землёй'], ['Для детей', 'качели, горка'], ['Для взрослых', 'скамейки в тени'], ['Безопасность', 'закрытый двор']] } },
@@ -196,7 +196,7 @@
       back: { to: 4, via: ['pout'] }, pins: [],
       panel: { t: 'Паркинг', rows: [['Тип', 'подземный, тёплый'], ['Въезд', 'из-под двора'], ['Лифт', 'с паркинга на этаж'], ['Двор', 'остаётся без машин']] } }
   };
-  var FV = '?v=50';
+  var FV = '?v=51';
   var Fly = (function () {
     // Два видео-слоя (А/Б): следующий кусок грузится в скрытый слой и показывается, только когда его кадр реально нарисован.
     // Все куски заранее скачиваются в память по очереди (iPhone сам заранее не грузит) — поэтому нажатие срабатывает сразу.
@@ -348,12 +348,13 @@
       pinsEl.innerHTML = ''; tip.classList.remove('on');
       list.forEach(function (pn, j) {
         var b = document.createElement('button');
-        b.className = 'pin' + (pn.go ? ' go' : ''); b._x = pn.x; b._y = pn.y;
-        b.innerHTML = '<i></i><span>' + pn.t + (pn.go ? ' <b>›</b>' : '') + '</span>';
+        b.className = 'pin' + (pn.go || pn.pano ? ' go' : ''); b._x = pn.x; b._y = pn.y;
+        b.innerHTML = '<i></i><span>' + pn.t + (pn.go || pn.pano ? ' <b>›</b>' : '') + '</span>';
         b.style.transitionDelay = (0.3 + j * 0.12) + 's';
         b.addEventListener('click', function (e) {
           e.stopPropagation();
           if (pn.go) { travel(pn.go); return; }
+          if (pn.pano) { openPano(pn.pano); return; }
           play('blip', 0, 0.35);
           tip.innerHTML = '<b>' + pn.t + '</b>' + pn.d; tip.classList.add('on');
           var r = b.getBoundingClientRect(), W = box.clientWidth;
@@ -364,6 +365,13 @@
         pinsEl.appendChild(b);
       });
       placePins();
+    }
+    // паркинг 360°: панорама поверх тура (плавно), «Назад» — обратно на ту же точку, видео продолжает плыть
+    function openPano(id) {
+      if (!window.NKPano || !window.THREE) return;
+      play('click', 0, 1); clearTimeout(nudgeT); ui(false);
+      if (window.NKHud) NKHud.fly(NODES[cur].hud, NODES[cur].hud, 'подземный паркинг');
+      NKPano.open(id, { root: sky, onBack: function () { ui(true); if (window.NKHud) NKHud.arrive(NODES[cur].hud, NODES[cur].panel); } });
     }
     function has(e) { return !!e && e.via.every(function (k) { return k in SIZE; }); }   // переход есть, только если его видео уже на месте
     function ui(on) {                          // кнопки точки: показать / спрятать
@@ -442,6 +450,7 @@
       }
     }
     function stop() {
+      if (window.NKPano) NKPano.close();
       clearTimeout(nudgeT); if (window.NKHud) NKHud.stop();
       epoch++; gen++; ivs.forEach(clearInterval); ivs = [];
       [A, B].forEach(function (v) { try { v.pause(); v.onended = null; v.classList.remove('on'); } catch (e) {} });

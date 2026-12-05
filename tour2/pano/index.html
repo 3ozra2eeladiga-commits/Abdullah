@@ -5,82 +5,14 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <meta name="robots" content="noindex">
 <title>Паркинг 360°</title>
-<style>
-  :root{--ap-f:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",sans-serif;--ap-bg:rgba(250,250,252,.86);--ap-tx:#1d1d1f;--ap-mu:#6e6e73;--ap-bl:#0071e3}
-  html,body{margin:0;height:100%;background:#111;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none}
-  canvas{display:block;width:100%;height:100%;cursor:grab}
-  canvas:active{cursor:grabbing}
-  .top{position:fixed;left:max(16px,env(safe-area-inset-left));top:max(14px,env(safe-area-inset-top));display:flex;gap:8px;align-items:center}
-  .chip{background:var(--ap-bg);color:var(--ap-tx);border:0;border-radius:999px;padding:10px 16px;font:500 14px/1 var(--ap-f);letter-spacing:-.01em;
-    box-shadow:0 4px 18px rgba(0,0,0,.18);cursor:pointer}
-  .chip b{color:var(--ap-bl);font-weight:500}
-  .hint{position:fixed;left:50%;bottom:max(22px,env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ap-bg);color:var(--ap-mu);
-    border-radius:999px;padding:10px 18px;font:400 13px/1 var(--ap-f);box-shadow:0 4px 18px rgba(0,0,0,.18);transition:opacity .8s;white-space:nowrap}
-  .load{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;color:#ddd;font:400 14px var(--ap-f);background:#111;transition:opacity .6s}
-</style>
+<style>html,body{margin:0;height:100%;background:#0d0d0f;overflow:hidden}</style>
 </head>
 <body>
-<canvas id="c"></canvas>
-<div class="top"><span class="chip">Паркинг · 360°</span><button class="chip" id="gyro">Поворачивать телефоном <b>›</b></button></div>
-<div class="hint" id="hint">Ведите пальцем, чтобы осмотреться</div>
-<div class="load" id="load">Загружаем панораму…</div>
-<script src="../js/three.min.js?v=50"></script>
+<script src="../js/three.min.js?v=51"></script>
+<script src="../js/pano.js?v=51"></script>
 <script>
-(function () {
-  'use strict';
-  // круговая панорама 4:1 на внутренней стороне цилиндра; смотрим из центра.
-  var IMG = 'p1.jpg?v=1';
-  var cv = document.getElementById('c');
-  var R = new THREE.WebGLRenderer({ canvas: cv, antialias: true });
-  R.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
-  var scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(62, 1, 0.1, 100);
-  var r = 10, H = 2 * Math.PI * r / 4;                 // высота цилиндра = окружность / 4 (кадр 4:1, без растяжения)
-  var tex = new THREE.TextureLoader().load(IMG, function () { document.getElementById('load').style.opacity = 0; setTimeout(function () { document.getElementById('load').remove(); }, 700); });
-  tex.wrapS = THREE.RepeatWrapping; tex.repeat.x = -1;  // изнутри картинка не зеркальная
-  if ('colorSpace' in tex) tex.colorSpace = 'srgb'; else tex.encoding = THREE.sRGBEncoding;
-  tex.anisotropy = R.capabilities.getMaxAnisotropy();
-  if (R.outputEncoding !== undefined) R.outputEncoding = THREE.sRGBEncoding;
-  var cyl = new THREE.Mesh(new THREE.CylinderGeometry(r, r, H, 128, 1, true), new THREE.MeshBasicMaterial({ map: tex, side: THREE.BackSide }));
-  scene.add(cyl);
-  var yaw = 0, pitch = 0, vYaw = 0.0006, maxP = 0;   // медленно сам поворачивается, пока не трогают
-  function size() {
-    var w = innerWidth, h = innerHeight; R.setSize(w, h, false); cam.aspect = w / h;
-    cam.fov = w < h ? 75 : 62; cam.updateProjectionMatrix();
-    maxP = Math.max(0, Math.atan(H / 2 / r) - cam.fov / 2 * Math.PI / 180);   // не заглядываем за край картинки
-  }
-  addEventListener('resize', size); size();
-  // палец / мышь
-  var down = false, lx = 0, ly = 0, touched = false, hint = document.getElementById('hint');
-  function k() { return cam.fov * Math.PI / 180 / innerHeight; }
-  cv.addEventListener('pointerdown', function (e) { down = true; lx = e.clientX; ly = e.clientY; vYaw = 0; cv.setPointerCapture(e.pointerId);
-    if (!touched) { touched = true; hint.style.opacity = 0; } });
-  cv.addEventListener('pointermove', function (e) { if (!down) return;
-    var dx = e.clientX - lx, dy = e.clientY - ly; lx = e.clientX; ly = e.clientY;
-    yaw += dx * k(); pitch += dy * k(); vYaw = dx * k() * 0.25; });
-  ['pointerup', 'pointercancel'].forEach(function (t) { cv.addEventListener(t, function () { down = false; }); });
-  // поворот телефона (на iPhone нужно разрешение — по нажатию кнопки)
-  var gyroOn = false, g0 = null, gYaw = 0, gPitch = 0;
-  function onOri(e) {
-    if (e.alpha == null) return;
-    var land = Math.abs(window.orientation || (screen.orientation && screen.orientation.angle) || 0) === 90;
-    var a = e.alpha * Math.PI / 180, p = (land ? (e.gamma < 0 ? -1 : 1) * (90 - Math.abs(e.gamma)) : e.beta - 90) * Math.PI / 180;
-    if (!g0) g0 = { a: a, y: yaw };
-    gYaw = g0.y + (a - g0.a); gPitch = -p; gyroOn = true;
-  }
-  document.getElementById('gyro').addEventListener('click', function () {
-    var start = function () { addEventListener('deviceorientation', onOri); document.getElementById('gyro').innerHTML = 'Телефон ✓'; };
-    if (window.DeviceOrientationEvent && DeviceOrientationEvent.requestPermission) DeviceOrientationEvent.requestPermission().then(function (s) { if (s === 'granted') start(); }).catch(function () {});
-    else start();
-  });
-  (function loop() {
-    requestAnimationFrame(loop);
-    if (gyroOn && !down) { yaw += ((gYaw - yaw + Math.PI * 3) % (Math.PI * 2) - Math.PI) * 0.15; pitch += (gPitch - pitch) * 0.15; }
-    else if (!down) { yaw += vYaw; vYaw = vYaw * 0.95 + (touched ? 0 : 0.0006) * 0.05; }
-    pitch = Math.max(-maxP, Math.min(maxP, pitch));
-    cam.rotation.set(0, 0, 0); cam.rotateY(yaw); cam.rotateX(pitch);
-    R.render(scene, cam);
-  })();
-})();
+  // отдельная страница для проверки панорам; в туре панорамы открываются с фасада кнопкой «Подземный паркинг»
+  NKPano.open(new URLSearchParams(location.search).get('s') || 'park', { onBack: function () { location.href = '../'; } });
 </script>
 </body>
 </html>
