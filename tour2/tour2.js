@@ -86,7 +86,7 @@
   function lock() { try { screen.orientation.lock('landscape').catch(function () {}); } catch (e) {} }
 
   function start() {
-    if (running) return; running = true;
+    if (running || !gate.classList.contains('ready')) return; running = true;
     full();
     show(intro);
     audio().then(function () {
@@ -159,7 +159,7 @@
     { k: 'КРОВЛЯ', t: 'Вечера на крыше', s: 'Кино под открытым небом', go: ['go3'] },
     { k: 'ФАСАД', t: 'Стеклянная башня', s: '8 этажей · сдача I кв. 2028', go: ['go4'] }
   ];
-  var FV = '?v=41';
+  var FV = '?v=42';
   var Fly = (function () {
     // Два видео-слоя (А/Б): следующий кусок грузится в скрытый слой и показывается, только когда его кадр реально нарисован.
     // Все куски заранее скачиваются в память по очереди (iPhone сам заранее не грузит) — поэтому нажатие срабатывает сразу.
@@ -185,7 +185,8 @@
       var sum = 0; for (var k in got) sum += Math.min(got[k], SIZE[k]);
       var p = Math.min(100, Math.floor(sum / TOTAL * 100));
       if (allDone) p = 100;
-      $('loadPct').textContent = p + '%';
+      $('loadPct').textContent = p + '%'; $('gPct').textContent = p + '%'; $('gBar').style.width = p + '%';
+      $('rotLoad').textContent = p < 100 ? 'Пока загружаем тур: ' + p + '%' : 'Тур загружен ✓';
       $('loadArc').style.strokeDashoffset = (1 - p / 100).toFixed(4);
     }
     function download(n, cache) {              // с подсчётом байтов — для процентов
@@ -218,7 +219,7 @@
     }
     function pump() {                          // скачиваем по одному, по порядку полёта
       if (qOn) return;
-      if (qi >= ORDER.length) { if (!allDone) { allDone = true; progress(); var f = onAll; onAll = []; f.forEach(function (fn) { fn(); }); } return; }
+      if (qi >= ORDER.length) { if (!allDone) { allDone = true; progress(); gate.classList.add('ready'); var f = onAll; onAll = []; f.forEach(function (fn) { fn(); }); } return; }
       qOn = true;
       get(ORDER[qi]).then(function () { qi++; qOn = false; pump(); });
     }
@@ -300,6 +301,7 @@
     }
     function start() {
       poster.classList.add('on'); if (window.NKHud) NKHud.start();
+      if (A.paused) run(A);
       var my = gen; frame(A, function () { if (my === gen && !front) swap(A); });
       ready(0);
     }

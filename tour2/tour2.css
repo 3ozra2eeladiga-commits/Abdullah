@@ -237,3 +237,13 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .load small{display:block;font-size:10.5px;line-height:1.5;letter-spacing:.06em;color:rgba(255,255,255,.82)}
 .load::before{content:"";position:absolute;left:50%;top:50%;width:150%;height:170%;transform:translate(-50%,-50%);z-index:-1;
   background:radial-gradient(ellipse at center,rgba(16,14,12,.5) 0%,rgba(16,14,12,.28) 45%,rgba(16,14,12,0) 70%)}
+/* первый экран: сначала загрузка 0–100%, кнопка «начать» — только когда всё скачано */
+#gate:not(.ready) .gate,#gate:not(.ready) .gate-t{display:none}
+#gate.ready .gload{display:none}
+.gload{display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center;color:#2e2c29}
+.gload b{font:400 clamp(30px,8vh,46px) ui-monospace,Menlo,monospace;letter-spacing:.02em}
+.gbar{width:min(300px,60vw);height:3px;border-radius:3px;background:rgba(46,44,41,.12);overflow:hidden}
+.gbar i{display:block;height:100%;width:0;background:#e8692a;transition:width .3s linear}
+.gload p{margin:6px 0 0;font-size:13px;letter-spacing:.3em;text-transform:uppercase}
+.gload small{font-size:11px;line-height:1.6;letter-spacing:.06em;color:#8a847a}
+.rotate .rot-load{margin-top:14px;color:#e8692a;letter-spacing:.14em;animation:none}

@@ -6,7 +6,7 @@
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#f3f0e9">
 <title>Новый Квартал — тур</title>
-<link rel="stylesheet" href="tour2.css?v=41">
+<link rel="stylesheet" href="tour2.css?v=42">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="m/icon-180.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -23,6 +23,12 @@
       <span class="ring"></span><span class="ring r2"></span><span class="dot"></span>
     </button>
     <p class="gate-t">Коснитесь, чтобы начать</p>
+    <div class="gload" id="gload">
+      <b id="gPct">0%</b>
+      <div class="gbar"><i id="gBar"></i></div>
+      <p>Загружаем тур</p>
+      <small>11 видео в высоком качестве · 42 МБ<br>Загружается один раз — потом тур открывается сразу</small>
+    </div>
         <p class="gate-ios" id="gateIos">на весь экран: <b>Поделиться</b> → <b>На экран «Домой»</b></p>
 
   </section>
@@ -88,7 +94,7 @@
   <!-- 3. полёт дрона: остановки, на каждой кадр медленно плывёт; кнопка — полёт к следующей -->
   <section id="sky" class="scr">
     <div class="fly" id="fly">
-      <img class="fv on" id="flyPoster" src="f/p0.jpg?v=41" alt="ЖК «Новый Квартал» среди облаков">
+      <img class="fv on" id="flyPoster" src="f/p0.jpg?v=42" alt="ЖК «Новый Квартал» среди облаков">
     </div>
     <div class="veil"></div>
     <!-- интерфейс «программы полёта»: вкладки-точки, данные дома, телеметрия дрона -->
@@ -134,12 +140,13 @@
     </div>
     <p>Поверните устройство</p>
     <small>Работает только горизонтально</small>
+    <small class="rot-load" id="rotLoad">Пока загружаем тур: 0%</small>
   </section>
 </div>
 <script src="js/three.min.js"></script>
-<script src="js/house.js?v=41"></script>
-<script src="js/intro3d.js?v=41"></script>
-<script src="js/hud.js?v=41"></script>
-<script src="tour2.js?v=41"></script>
+<script src="js/house.js?v=42"></script>
+<script src="js/intro3d.js?v=42"></script>
+<script src="js/hud.js?v=42"></script>
+<script src="tour2.js?v=42"></script>
 </body>
 </html>
