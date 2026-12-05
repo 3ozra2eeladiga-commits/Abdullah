@@ -68,7 +68,7 @@
       var I = window.NKIntro, TL = I.TL;
       var clock = ac ? function () { return ac.currentTime; } : function () { return performance.now() / 1000; };
       var t0 = clock() + 0.15;
-      // бодрая музыка (фортепиано с ритмом) — сразу с касания; сцена идёт под неё, знак — на её финальном ударе
+      // серьёзная музыка (струнные в ритме, как движение стройки) — сразу с касания; сцена идёт под неё, знак — на её финальном ударе
       music = play('music', t0, 0.9);
       if (has3d) I.start(clock, t0, showBrand); else later(showBrand, 600);
     });
