@@ -1,0 +1,33 @@
+// Офлайн: при первом открытии всё скачивается в память, дальше тур работает без интернета.
+var V = 'nk-tour-1';
+var FILES = ['./', 'index.html', 'tour2.css?v=1', 'tour2.js?v=1', 'manifest.webmanifest',
+  'fonts/forum-400-cyrillic.woff2', 'fonts/onest-300-cyrillic.woff2', 'fonts/onest-500-cyrillic.woff2',
+  'm/intro.mp4', 'm/intro.webm', 'm/sky.webp', 'm/click.mp3', 'm/clouds.mp3', 'm/zoom.mp3',
+  'm/icon-192.png', 'm/icon-512.png', 'm/icon-180.png'];
+self.addEventListener('install', function (e) {
+  e.waitUntil(caches.open(V).then(function (c) { return c.addAll(FILES); }).then(function () { return self.skipWaiting(); }));
+});
+self.addEventListener('activate', function (e) {
+  e.waitUntil(caches.keys().then(function (ks) {
+    return Promise.all(ks.filter(function (k) { return k !== V; }).map(function (k) { return caches.delete(k); }));
+  }).then(function () { return self.clients.claim(); }));
+});
+self.addEventListener('fetch', function (e) {
+  var req = e.request;
+  if (req.method !== 'GET') return;
+  var range = req.headers.get('range');
+  e.respondWith(caches.match(req.url.split('#')[0], { ignoreSearch: false }).then(function (hit) {
+    if (!hit) hit = null;
+    if (hit && range) {             // видео на iPad просит кусками — отдаём кусок из памяти
+      return hit.arrayBuffer().then(function (buf) {
+        var m = /bytes=(\d*)-(\d*)/.exec(range), size = buf.byteLength;
+        var start = m && m[1] ? +m[1] : 0, end = m && m[2] ? +m[2] : size - 1;
+        end = Math.min(end, size - 1);
+        return new Response(buf.slice(start, end + 1), { status: 206, headers: {
+          'Content-Type': hit.headers.get('Content-Type') || 'video/mp4',
+          'Content-Range': 'bytes ' + start + '-' + end + '/' + size, 'Content-Length': String(end - start + 1), 'Accept-Ranges': 'bytes' } });
+      });
+    }
+    return hit || fetch(req).catch(function () { return caches.match('index.html'); });
+  }));
+});

@@ -1672,7 +1672,7 @@ def image(code):
 
 # Предпросмотр сайтов-проектов, которые лежат в репозитории отдельными папками (к боту не относятся).
 # Открываются по адресу /preview/<папка>/ — так сайт можно смотреть до переезда на свой хостинг.
-PREVIEW_SITES = {"gradosfera", "gradosfera-demo", "gk-tour"}   # gk-tour — черновик 3D-модели, только закрытый просмотр
+PREVIEW_SITES = {"gradosfera", "gradosfera-demo", "gk-tour", "tour2"}   # gk-tour — черновик 3D-модели; tour2 — заставка тура ЖК для планшетов офиса (не для сайта)
 # демо-копия gradosfera-demo удалена 17.11 — её адрес ведёт на gradosfera.com
 PREVIEW_FALLBACK = {}
 _REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
