@@ -6,7 +6,7 @@
   var timers = [], skipped = false, running = false;
 
   /* ---------- звук: Web Audio, всё по одним часам со сценой ---------- */
-  var FILES = { boom: 's/boom.mp3', whoosh: 's/whoosh.mp3', thud: 's/thud.mp3', strings: 's/strings.mp3', grand: 's/grand.mp3',
+  var FILES = { pencil: 's/pencil.mp3', shimmer: 's/shimmer.mp3', piano: 's/piano.mp3',
     click: 's/click.mp3', clouds: 's/clouds.mp3', zoom: 's/zoom.mp3' };
   var raw = {}, buf = {}, ac = null, master = null, live = [];
   Object.keys(FILES).forEach(function (k) {
@@ -45,7 +45,7 @@
   function reset() {
     timers.forEach(clearTimeout); timers = []; stopAll(); running = false;
     if (window.NKIntro) window.NKIntro.stop();
-    brand.classList.remove('on'); enter.classList.remove('on', 'press');
+    brand.classList.remove('on'); intro.classList.remove('branded'); enter.classList.remove('on', 'press');
     sky.classList.remove('in', 'zoom'); soon.classList.remove('on');
     show(ios && !standalone && !skipped ? install : gate);
   }
@@ -66,17 +66,15 @@
       var I = window.NKIntro, TL = I.TL;
       var clock = ac ? function () { return ac.currentTime; } : function () { return performance.now() / 1000; };
       var t0 = clock() + 0.15;
-      // звуки точно на действия: удар на старте, «вжух» на облёте, удар на каждом этаже, оркестр на свете в окнах, большой удар на знаке
-      play('boom', t0, 0.9);
-      play('whoosh', t0 + (TL.swoop0 + TL.swoop1) / 2 - 1.6, 0.85);
-      TL.floorsAt.forEach(function (ft, i) { play('thud', t0 + ft - 0.06, 0.55 + i * 0.04); });
-      play('strings', t0 + TL.lights - 2.85, 1.0);
-      play('grand', t0 + TL.logo - 1.85, 0.6);
+      // звуки точно на действия: карандаш — пока рисуется план и дом, сияние — когда дом оживает в цвете, фортепиано — на знак
+      play('pencil', t0 + TL.plan0 - 0.05, 0.9);
+      play('shimmer', t0 + (TL.color0 + TL.color1) / 2 - 2.9, 0.7);
+      play('piano', t0 + TL.logo - 0.85, 0.85);
       if (has3d) I.start(clock, t0, showBrand); else later(showBrand, 600);
     });
   }
   function showBrand() {
-    brand.classList.add('on');
+    brand.classList.add('on'); intro.classList.add('branded');
     later(function () { enter.classList.add('on'); }, 1300);
   }
 

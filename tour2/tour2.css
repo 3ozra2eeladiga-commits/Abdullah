@@ -12,14 +12,14 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 
 /* 1. старт */
 #gate{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;
-  background:radial-gradient(60% 60% at 50% 50%,#1d1a1c 0%,var(--bg) 70%)}
+  background:radial-gradient(60% 60% at 50% 50%,#fbf9f4 0%,#f3f0e9 70%)}
 .gate{position:relative;width:96px;height:96px}
-.gate .dot{position:absolute;inset:38px;border-radius:50%;background:var(--or);box-shadow:0 0 24px 6px rgba(255,122,46,.6)}
+.gate .dot{position:absolute;inset:38px;border-radius:50%;background:var(--or);box-shadow:0 0 18px 4px rgba(232,105,42,.45)}
 .gate .ring{position:absolute;inset:0;border-radius:50%;border:1.5px solid var(--or);opacity:0;animation:ring 2.4s ease-out infinite}
 .gate .r2{animation-delay:1.2s}
 @keyframes ring{0%{transform:scale(.35);opacity:.9}100%{transform:scale(1.25);opacity:0}}
-.gate-t{font-size:15px;letter-spacing:.18em;text-transform:uppercase;color:#e9e3da}
-.gate-s{font-size:12px;letter-spacing:.12em;color:#8a8580;margin-top:-10px}
+.gate-t{font-size:15px;letter-spacing:.18em;text-transform:uppercase;color:#2e2c29}
+.gate-s{font-size:12px;letter-spacing:.12em;color:#8a847a;margin-top:-10px}
 
 /* 2. заставка */
 #intro{background:var(--bg)}
@@ -135,17 +135,30 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
   @keyframes down{50%{transform:rotate(180deg) translateY(-8px)}}}
 
 /* 3D-начало */
-#intro{background:#0a0a0c}
+#intro{background:#f3f0e9}
 .gl3d{position:absolute;inset:0;width:100%;height:100%;display:block}
-.brand{position:absolute;left:0;top:0;bottom:0;width:46%;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none;
-  background:linear-gradient(90deg,rgba(8,8,10,.86) 0%,rgba(8,8,10,.6) 55%,rgba(8,8,10,0) 100%);padding:0 6% 0 max(3vw,env(safe-area-inset-left));opacity:0;transition:opacity 1.4s ease}
+.ink{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;transition:opacity 1.6s ease}
+.ink *{vector-effect:non-scaling-stroke}
+.ink .ln{fill:none;stroke:#2e2c29;stroke-width:1.1;stroke-linecap:round}
+.ink .fa{fill:none;stroke:#2e2c29;stroke-width:.7;opacity:.45}
+.ink .or{fill:none;stroke:#e8692a;stroke-width:1.4}
+.ink text{fill:#2e2c29;font-family:Onest,sans-serif;font-weight:300;letter-spacing:.14em}
+.ink .tt{font-family:Forum,serif;letter-spacing:.12em}
+#intro.branded .ink{opacity:.28}
+.brand{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none;
+  background:radial-gradient(ellipse 46% 58% at 50% 50%,rgba(243,240,233,.93) 0%,rgba(243,240,233,.82) 45%,rgba(243,240,233,.5) 100%);
+  opacity:0;transition:opacity 1.4s ease}
 .brand.on{opacity:1}
-.brand-logo{width:clamp(110px,15vw,220px);height:auto;filter:drop-shadow(0 0 18px rgba(255,122,46,.35));transform:scale(1.08);transition:transform 2.4s cubic-bezier(.2,.8,.2,1)}
+.brand-logo{width:clamp(110px,15vw,220px);height:auto;transform:scale(1.06);transition:transform 2.4s cubic-bezier(.2,.8,.2,1)}
 .brand.on .brand-logo{transform:none}
-.brand-name{font-family:Forum,serif;font-size:clamp(22px,3.2vw,46px);letter-spacing:.24em;padding-left:.24em;margin-top:.25em;color:#f4efe7;
-  opacity:0;transform:translateY(8px);transition:opacity 1.2s ease .5s,transform 1.2s ease .5s;text-shadow:0 2px 20px rgba(0,0,0,.6)}
+.brand-name{font-family:Forum,serif;font-size:clamp(22px,3.2vw,46px);letter-spacing:.24em;padding-left:.24em;margin-top:.25em;color:#2e2c29;
+  opacity:0;transform:translateY(8px);transition:opacity 1.2s ease .5s,transform 1.2s ease .5s}
 .brand.on .brand-name{opacity:1;transform:none}
 .brand .enter{position:relative;left:auto;top:auto;width:auto;height:auto;min-width:0;min-height:0;margin-top:clamp(14px,3vh,28px);
-  padding:clamp(10px,1.6vh,16px) clamp(34px,4vw,56px);transform:scale(.9)}
-.brand .enter.on{transform:none;pointer-events:auto}
-.brand .enter.press{transform:scale(.93)}
+  padding:clamp(10px,1.6vh,16px) clamp(34px,4vw,56px);transform:scale(.9);background:#2e2c29;border:1.5px solid #e8692a;box-shadow:none}
+.brand .enter span{color:#f6efe6;font-weight:400}
+.brand .enter.on{transform:none;pointer-events:auto;animation:blinkL 1.6s ease-in-out .7s infinite}
+@keyframes blinkL{0%,100%{box-shadow:0 0 0 0 rgba(232,105,42,0),0 6px 18px rgba(46,44,41,.25);border-color:rgba(232,105,42,.5)}
+50%{box-shadow:0 0 0 7px rgba(232,105,42,.22),0 0 26px 4px rgba(232,105,42,.55);border-color:#ff8a45}}
+.brand .enter:hover{background:#3a3733}
+.brand .enter.press{transform:scale(.93);animation:none;background:#e8692a;box-shadow:0 0 40px 8px rgba(232,105,42,.6)}
