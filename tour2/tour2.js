@@ -200,7 +200,7 @@
   // хостинг сайта они не нагружают; один раз скачались — дальше лежат в памяти телефона
   var CDN = /(^|\.)gradosfera\.com$/.test(location.hostname) ? 'https://186-246-61-173.sslip.io/preview/tour2/' : '';
   window.NK_CDN = CDN;
-  var FV = '?v=58';
+  var FV = '?v=59';
   var Fly = (function () {
     // Два видео-слоя (А/Б): следующий кусок грузится в скрытый слой и показывается, только когда его кадр реально нарисован.
     // Все куски заранее скачиваются в память по очереди (iPhone сам заранее не грузит) — поэтому нажатие срабатывает сразу.
@@ -269,7 +269,7 @@
         .catch(function () { delete loading[n]; count(n); return url(n); }));
     }
     // панорамы паркинга — тоже до старта (в кэш браузера), чтобы паркинг открывался сразу
-    var PANO = { 'pano/p1.jpg?v=1': 1292062, 'pano/p2.jpg?v=2': 1593677, 'pano/p3.jpg?v=1': 1358328, 'pano/y1.jpg?v=1': 2204361, 'pano/y2.jpg?v=1': 2378717 }, panoDone = false;
+    var PANO = { 'pano/p1.jpg?v=2': 1046136, 'pano/p4.jpg?v=1': 1023649, 'pano/p5.jpg?v=1': 1069632, 'pano/p2.jpg?v=2': 1593677, 'pano/p3.jpg?v=1': 1358328, 'pano/y1.jpg?v=1': 2204361, 'pano/y2.jpg?v=1': 2378717 }, panoDone = false;
     Object.keys(PANO).forEach(function (k) { TOTAL += PANO[k]; got[k] = 0; SIZE[k] = PANO[k]; });
     function loadPano(cb) {
       var ks = Object.keys(PANO), i = 0;
@@ -290,7 +290,7 @@
     function whenAll(fn) { if (allDone) fn(); else onAll.push(fn); }
     (function () {                             // подпись на экране загрузки: сколько видео и мегабайт
       var mb = Math.round(TOTAL / 1048576);
-      [].forEach.call(document.querySelectorAll('.vsum'), function (e) { e.textContent = MAIN.length + ' видео и 5 панорам 360° · ' + mb + ' МБ'; });
+      [].forEach.call(document.querySelectorAll('.vsum'), function (e) { e.textContent = MAIN.length + ' видео и 7 панорам 360° · ' + mb + ' МБ'; });
     })();
     function load() {                          // старт загрузки — сразу при открытии страницы
       try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}

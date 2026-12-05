@@ -7,17 +7,32 @@ window.NKPano = (function () {
   var BASE = (document.currentScript && document.currentScript.src || '').replace(/js\/pano\.js.*$/, '');
   // f — место по ширине кадра (0…1, слева направо), v — по высоте (0 верх … 1 низ)
   var SCENES = {
-    park: { img: 'pano/p1.jpg?v=1', t: 'Подземный паркинг', start: 0.69, spots: [
+    park: { img: 'pano/p1.jpg?v=2', t: 'Подземный паркинг', start: 0.69, spots: [
       { f: 0.69, v: 0.50, t: 'Лифт на этаж', go: 'lift' },
       { f: 0.255, v: 0.36, t: 'Ваше место 27', go: 'spot' },
       { f: 0.126, v: 0.50, t: 'Зарядка', d: 'Зарядные станции для электромобилей у мест' },
-      { f: 0.58, v: 0.66, t: 'Проезд', d: 'Широкий проезд, разметка, светлый пол' },
+      { f: 0.6, v: 0.66, t: 'Центральный проезд', go: 'aisle' },
+      { f: 0.775, v: 0.56, t: 'Въезд в паркинг', go: 'ramp' },
       { f: 0.03, v: 0.30, t: 'Свет', d: 'Яркие линейные светильники по всему паркингу' }
     ] },
     spot: { img: 'pano/p2.jpg?v=2', t: 'Ваше место', start: 0.45, spots: [
       { f: 0.377, v: 0.30, t: 'Место 27', d: 'Своё машино-место у колонны — широкое, с разметкой' },
       { f: 0.517, v: 0.50, t: 'Своя зарядка', d: 'Зарядная станция для электромобиля прямо у места' },
       { f: 0.79, v: 0.47, t: 'Лифт на этаж', go: 'lift' }
+    ] },
+    ramp: { img: 'pano/p4.jpg?v=1', t: 'Въезд в паркинг', start: 0.55, spots: [
+      { f: 0.56, v: 0.52, t: 'Въезд с улицы', d: 'Пандус с улицы и автоматические ворота — машина заезжает прямо под дом' },
+      { f: 0.5, v: 0.24, t: 'Ворота', d: 'Автоматические секционные ворота, внутри светло и сухо в любую погоду' },
+      { f: 0.26, v: 0.5, t: 'Лифт на этаж', go: 'lift' },
+      { f: 0.79, v: 0.56, t: 'Центральный проезд', go: 'aisle' },
+      { f: 0.16, v: 0.56, t: 'Паркинг', go: 'park' }
+    ] },
+    aisle: { img: 'pano/p5.jpg?v=1', t: 'Центральный проезд', start: 0.76, spots: [
+      { f: 0.5, v: 0.5, t: 'Лифт на этаж', go: 'lift' },
+      { f: 0.705, v: 0.37, t: 'Ваше место 27', go: 'spot' },
+      { f: 0.355, v: 0.52, t: 'Зарядка', d: 'Зарядные станции для электромобилей прямо у мест' },
+      { f: 0.8, v: 0.6, t: 'Машино-места', d: 'Ряды мест с разметкой по обе стороны широкого проезда' },
+      { f: 0.11, v: 0.52, t: 'К въезду', go: 'ramp' }
     ] },
     yard1: { img: 'pano/y1.jpg?v=1', t: 'Двор без машин', start: 0.5, spots: [
       { f: 0.515, v: 0.68, t: 'Детская площадка', d: 'Мягкое покрытие, горка, качели — прямо под окнами' },
@@ -172,7 +187,7 @@ window.NKPano = (function () {
     });
   }
   function show(id) {
-    cur = id; var sc = SCENES[id];
+    cur = id; var sc = SCENES[id]; prep(id);
     root.querySelector('.pano-title').textContent = sc.t + ' · 360°';
     root.classList.add('loading'); ui.innerHTML = '';
     tex(sc.img, function (t) {
@@ -215,13 +230,17 @@ window.NKPano = (function () {
     root.classList.add('on'); size();
     cancelAnimationFrame(raf); raf = requestAnimationFrame(loop);
     show(id || 'park');
-    // соседние панорамы своей группы — заранее; панорамы другой группы выгружаем из видеопамяти (телефону легче, не подвисает)
-    var grp = function (k) { return /^yard/.test(k) ? 'y' : 'p'; }, g0 = grp(id || 'park');
-    Object.keys(SCENES).forEach(function (k) {
-      var src = SCENES[k].img;
-      if (grp(k) === g0) tex(src, function () {});
-      else if (texCache[src] && texCache[src].ok) { try { var tt = texCache[src].t, cp = tt._caps; tt.dispose(); if (cp && cp.forEach) cp.forEach(function (c) { c.dispose(); }); } catch (e) {} delete texCache[src]; }
+  }
+  // держим в памяти только текущую панораму и те, куда из неё есть кнопки; остальные выгружаем — телефону легче, не вылетает
+  function prep(id) {
+    var keep = {}; keep[SCENES[id].img] = 1;
+    SCENES[id].spots.forEach(function (s) { if (s.go && SCENES[s.go]) keep[SCENES[s.go].img] = 1; });
+    Object.keys(texCache).forEach(function (src) {
+      if (keep[src] || !texCache[src].ok) return;
+      try { var tt = texCache[src].t, cp = tt._caps; tt.dispose(); if (cp && cp.forEach) cp.forEach(function (c) { c.dispose(); }); } catch (e) {}
+      delete texCache[src];
     });
+    Object.keys(keep).forEach(function (src) { tex(src, function () {}); });
   }
   function close() {
     if (!root) return;
