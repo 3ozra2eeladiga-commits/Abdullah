@@ -164,3 +164,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .gate-ios.on{display:block}
 .gate-ios b{font-weight:500;color:#5a554e}
 .ink .axc{fill:#f3f0e9}
+/* «Войти» никто не нажал — две вспышки (вместе со звуком) */
+.brand .enter.on.nudge{animation:nudge 1s ease-in-out 1}
+@keyframes nudge{0%,45%,100%{transform:scale(1);box-shadow:0 0 0 0 rgba(232,105,42,0),0 6px 18px rgba(46,44,41,.25)}
+  20%,70%{transform:scale(1.1);background:#e8692a;box-shadow:0 0 0 10px rgba(232,105,42,.25),0 0 36px 6px rgba(232,105,42,.55)}}

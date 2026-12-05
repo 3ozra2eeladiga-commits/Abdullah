@@ -60,7 +60,7 @@
   function reset() {
     timers.forEach(clearTimeout); timers = []; stopAll(); running = false;
     if (window.NKIntro) window.NKIntro.stop();
-    brand.classList.remove('on'); intro.classList.remove('branded'); enter.classList.remove('on', 'press');
+    brand.classList.remove('on'); intro.classList.remove('branded'); enter.classList.remove('on', 'press', 'nudge');
     sky.classList.remove('in', 'zoom'); soon.classList.remove('on');
     show(gate);
   }
@@ -104,7 +104,16 @@
   }
   function showBrand() {
     brand.classList.add('on'); intro.classList.add('branded');
-    later(function () { enter.classList.add('on'); play('appear', 0, 0.45); }, 1300);   // кнопка «Войти» появилась — свой звук
+    later(function () { enter.classList.add('on'); play('appear', 0, 0.45); later(nudge, 15000); }, 1300);   // кнопка «Войти» появилась — свой звук
+  }
+  // никто не нажал «Войти» — каждые 15 с кнопка дважды вспыхивает, на каждую вспышку — звук
+  function nudge() {
+    if (!enter.classList.contains('on') || enter.classList.contains('press')) return;
+    enter.classList.remove('nudge'); void enter.offsetWidth; enter.classList.add('nudge');
+    var n = ac ? ac.currentTime : 0;
+    play('blip', n + 0.12, 0.4); play('blip', n + 0.62, 0.4);
+    later(function () { enter.classList.remove('nudge'); }, 1100);
+    later(nudge, 15000);
   }
 
   $('gateBtn').addEventListener('click', start);
