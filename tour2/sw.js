@@ -1,10 +1,10 @@
 // Офлайн: при первом открытии всё скачивается в память, дальше тур работает без интернета.
-var V = 'nk-tour-15';
-var FILES = ['./', 'index.html', 'tour2.css?v=15', 'tour2.js?v=15', 'manifest.webmanifest',
-  'js/three.min.js', 'js/house.js?v=15', 'js/intro3d.js?v=15',
+var V = 'nk-tour-16';
+var FILES = ['./', 'index.html', 'tour2.css?v=16', 'tour2.js?v=16', 'manifest.webmanifest',
+  'js/three.min.js', 'js/house.js?v=16', 'js/intro3d.js?v=16',
   'fonts/forum-400-cyrillic.woff2', 'fonts/onest-300-cyrillic.woff2', 'fonts/onest-500-cyrillic.woff2',
   'm/logo.png', 'm/logo-ink.png', 'm/sky5.webp', 'm/icon-192.png', 'm/icon-512.png', 'm/icon-180.png',
-  's/click.mp3'];
+  's/music.mp3', 's/enter.mp3', 's/click.mp3'];
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(V).then(function (c) { return c.addAll(FILES.map(function (f) { return new Request(f, { cache: 'reload' }); })); }).then(function () { return self.skipWaiting(); }));
 });

@@ -6,7 +6,7 @@
   var timers = [], running = false;
 
   /* ---------- звук: Web Audio, всё по одним часам со сценой ---------- */
-  var FILES = { click: 's/click.mp3' };   // только щелчок на нажатие; музыку Абдулла выберет сам
+  var FILES = { music: 's/music.mp3', enter: 's/enter.mp3', click: 's/click.mp3' };
   var raw = {}, buf = {}, ac = null, master = null, live = [];
   Object.keys(FILES).forEach(function (k) {
     fetch(FILES[k]).then(function (r) { return r.arrayBuffer(); }).then(function (b) { raw[k] = b; }).catch(function () {});
@@ -68,6 +68,9 @@
       var I = window.NKIntro, TL = I.TL;
       var clock = ac ? function () { return ac.currentTime; } : function () { return performance.now() / 1000; };
       var t0 = clock() + 0.15;
+      // музыка (выбрал Абдулла: тёмное фортепиано и струнные): вступает, когда карандаш начинает рисовать дом,
+      // её пик (5,75 с в файле) — ровно на появление знака
+      music = play('music', t0 + TL.logo - 5.75, 0.9);
       if (has3d) I.start(clock, t0, showBrand); else later(showBrand, 600);
     });
   }
@@ -81,7 +84,7 @@
 
   enter.addEventListener('click', function () {
     if (enter.classList.contains('press')) return;
-    play('click', 0, 1); fadeMusic(0, 0, 0.35);
+    play('enter', 0, 1); fadeMusic(0, 0, 0.5);
     if (navigator.vibrate) navigator.vibrate(12);
     enter.classList.add('press');
     later(doFlash, 220);
