@@ -87,11 +87,17 @@
       play('swoop', at((TL.swoop0 + TL.swoop1) / 2, 'swoop'), 0.7);   // камера пролетает к башне
       play('rise', at(TL.draw1, 'rise'), 0.55);                        // карандаш дорисовывает дом
       play('impact', at(TL.logo, 'impact'), 0.6);                      // появляется знак
-      [].forEach.call(document.querySelectorAll('#ink text[data-a]'), function (el) {   // щелчок на каждую появившуюся букву
+      // щелчки клавиатуры: только у крупных надписей (мелкие подписи печатаются молча),
+      // все щелчки в одну очередь и не чаще одного в 90 мс — когда пишется несколько надписей сразу, не трещит
+      var ticks = [];
+      [].forEach.call(document.querySelectorAll('#ink text[data-a]'), function (el) {
+        if (+el.getAttribute('font-size') < 15) return;
         var txt = el.getAttribute('data-full') || el.textContent, n = txt.length, a = +el.getAttribute('data-a'), d = +(el.getAttribute('data-d') || 0.8);
-        var vol = +el.getAttribute('font-size') >= 15 ? 0.32 : 0.22;
-        for (var i = 0; i < n; i++) if (txt[i] !== ' ') key(t0 + (a + d * (i + 1) / n) * SP - 0.02, vol);
+        for (var i = 0; i < n; i++) if (txt[i] !== ' ') ticks.push(t0 + (a + d * (i + 1) / n) * SP - 0.02);
       });
+      ticks.sort(function (x, y) { return x - y; });
+      var lastTick = -1;
+      ticks.forEach(function (tt) { if (tt - lastTick >= 0.09) { key(tt, 0.2); lastTick = tt; } });
       if (has3d) I.start(clock, t0, showBrand); else later(showBrand, 600);
     });
   }
