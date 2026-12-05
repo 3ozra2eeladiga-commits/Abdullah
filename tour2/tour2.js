@@ -196,7 +196,7 @@
       back: { to: 4, via: ['pout'] }, pins: [],
       panel: { t: 'Паркинг', rows: [['Тип', 'подземный, тёплый'], ['Въезд', 'из-под двора'], ['Лифт', 'с паркинга на этаж'], ['Двор', 'остаётся без машин']] } }
   };
-  var FV = '?v=52';
+  var FV = '?v=53';
   var Fly = (function () {
     // Два видео-слоя (А/Б): следующий кусок грузится в скрытый слой и показывается, только когда его кадр реально нарисован.
     // Все куски заранее скачиваются в память по очереди (iPhone сам заранее не грузит) — поэтому нажатие срабатывает сразу.
@@ -205,7 +205,8 @@
     var A = mk(), B = mk(), front = null, cur = 0, busy = false, nudgeT = null, gen = 0, epoch = 0, ivs = [];
     var blobs = {}, loading = {}, qi = 0, qOn = false;
     // сначала — основной маршрут (по нему считаются проценты на первом экране), потом тихо в фоне — остальное
-    var MAIN = ['idle0', 'back0', 'go1', 'idle1', 'go2a', 'go2b', 'idle2', 'go3', 'idle3', 'go4', 'idle4'];
+    // всё грузится ДО старта (иначе боковые переходы и «Назад» подгружались бы на ходу и подвисали)
+    var MAIN = ['idle0', 'back0', 'go1', 'idle1', 'yin', 'idley', 'yout', 'b1', 'go2a', 'go2b', 'idle2', 'b2', 'go3', 'idle3', 'b3', 'go4', 'idle4', 'b4'];
     dotsEl.innerHTML = [0, 1, 2, 3, 4].map(function () { return '<i></i>'; }).join('');
     function mk() {
       var v = document.createElement('video');
@@ -260,14 +261,30 @@
       }).then(function (b) { return (blobs[n] = URL.createObjectURL(b)); })
         .catch(function () { delete loading[n]; count(n); return url(n); }));
     }
+    // панорамы паркинга — тоже до старта (в кэш браузера), чтобы паркинг открывался сразу
+    var PANO = { 'pano/p1.jpg?v=1': 1292062, 'pano/p2.jpg?v=1': 1225178, 'pano/p3.jpg?v=1': 1358328 }, panoDone = false;
+    Object.keys(PANO).forEach(function (k) { TOTAL += PANO[k]; got[k] = 0; SIZE[k] = PANO[k]; });
+    function loadPano(cb) {
+      var ks = Object.keys(PANO), i = 0;
+      (function next() {
+        if (i >= ks.length) { panoDone = true; cb(); return; }
+        var k = ks[i++];
+        fetch(k).then(function (r) { return r.blob(); }).then(function () { count(k); next(); }).catch(function () { count(k); next(); });
+      })();
+    }
     function pump() {                          // скачиваем по одному, по порядку полёта
       if (qOn) return;
+      if (qi >= MAIN.length && !panoDone) { qOn = true; loadPano(function () { qOn = false; pump(); }); return; }
       if (qi >= MAIN.length && !allDone) { allDone = true; progress(); gate.classList.add('ready'); var f = onAll; onAll = []; f.forEach(function (fn) { fn(); }); }
       if (qi >= ORDER.length) return;
       qOn = true;
       get(ORDER[qi]).then(function () { qi++; qOn = false; pump(); });
     }
     function whenAll(fn) { if (allDone) fn(); else onAll.push(fn); }
+    (function () {                             // подпись на экране загрузки: сколько видео и мегабайт
+      var mb = Math.round(TOTAL / 1048576);
+      [].forEach.call(document.querySelectorAll('.vsum'), function (e) { e.textContent = MAIN.length + ' видео и 3 панорамы 360° · ' + mb + ' МБ'; });
+    })();
     function load() {                          // старт загрузки — сразу при открытии страницы
       try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
       if (window.caches) {
@@ -350,7 +367,7 @@
         var b = document.createElement('button');
         b.className = 'pin' + (pn.go || pn.pano ? ' go' : ''); b._x = pn.x; b._y = pn.y;
         b.innerHTML = '<i></i><span>' + pn.t + (pn.go || pn.pano ? ' <b>›</b>' : '') + '</span>';
-        b.style.transitionDelay = (0.3 + j * 0.12) + 's';
+        b.style.setProperty('--d', (2.6 + j * 0.35) + 's');
         b.addEventListener('click', function (e) {
           e.stopPropagation();
           if (pn.go) { travel(pn.go); return; }

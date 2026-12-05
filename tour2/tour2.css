@@ -301,3 +301,10 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .h-tabs i{font-family:var(--ap-f);font-weight:500}
 .h-panel{width:clamp(200px,25vw,270px) !important;padding:10px 13px !important}
 .h-row{font-size:11px !important;padding:3px 0 !important}.h-row .k{white-space:nowrap}
+
+/* на точке кнопки появляются по очереди: «Назад» → главная «дальше» → боковые места */
+#sky.in .tower.on{transition-delay:1.5s}
+.nav-back.on{transition-delay:1s}
+.pins.on .pin{transition-duration:.7s}
+.pins.on .pin{transition-delay:var(--d,0s)}
+.pins:not(.on) .pin{transition-delay:0s}
