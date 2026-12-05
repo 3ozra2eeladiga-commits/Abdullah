@@ -225,3 +225,15 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 #sky.wait::after{content:"";position:absolute;left:50%;top:50%;width:34px;height:34px;margin:-17px;border-radius:50%;
   border:2px solid rgba(255,255,255,.25);border-top-color:#fff;animation:spin .8s linear infinite;pointer-events:none}
 @keyframes spin{to{transform:rotate(360deg)}}
+/* загрузка полёта 0–100% по центру */
+.load{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(320px,80vw);text-align:center;color:#fff;
+  text-shadow:0 1px 10px rgba(0,0,0,.5);opacity:0;visibility:hidden;transition:opacity .6s,visibility .6s}
+#sky.in .load.on{opacity:1;visibility:visible;transition-delay:1.6s}
+.load svg{display:block;width:clamp(78px,20vh,112px);height:clamp(78px,20vh,112px);margin:0 auto;transform:rotate(-90deg)}
+.load .l0{fill:rgba(16,14,12,.35);stroke:rgba(255,255,255,.22);stroke-width:3}
+.load .l1{fill:none;stroke:#ff8a45;stroke-width:3.5;stroke-linecap:round;stroke-dasharray:1;stroke-dashoffset:1;transition:stroke-dashoffset .3s linear}
+.load b{position:absolute;left:0;right:0;top:calc(clamp(78px,20vh,112px) / 2);transform:translateY(-50%);font:400 clamp(18px,4vh,24px) ui-monospace,Menlo,monospace}
+.load p{margin:clamp(6px,2vh,12px) 0 4px;font-size:12px;letter-spacing:.3em;text-transform:uppercase}
+.load small{display:block;font-size:10.5px;line-height:1.5;letter-spacing:.06em;color:rgba(255,255,255,.82)}
+.load::before{content:"";position:absolute;left:50%;top:50%;width:150%;height:170%;transform:translate(-50%,-50%);z-index:-1;
+  background:radial-gradient(ellipse at center,rgba(16,14,12,.5) 0%,rgba(16,14,12,.28) 45%,rgba(16,14,12,0) 70%)}

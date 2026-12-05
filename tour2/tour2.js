@@ -159,7 +159,7 @@
     { k: 'КРОВЛЯ', t: 'Вечера на крыше', s: 'Кино под открытым небом', go: ['go3'] },
     { k: 'ФАСАД', t: 'Стеклянная башня', s: '8 этажей · сдача I кв. 2028', go: ['go4'] }
   ];
-  var FV = '?v=40';
+  var FV = '?v=41';
   var Fly = (function () {
     // Два видео-слоя (А/Б): следующий кусок грузится в скрытый слой и показывается, только когда его кадр реально нарисован.
     // Все куски заранее скачиваются в память по очереди (iPhone сам заранее не грузит) — поэтому нажатие срабатывает сразу.
@@ -174,17 +174,59 @@
       v.setAttribute('playsinline', ''); v.setAttribute('muted', ''); v.preload = 'auto';
       box.appendChild(v); return v;
     }
-    function url(n) { return 'f/' + n + '.mp4' + FV; }
-    function get(n) {                          // кусок целиком в память → ссылка blob: (без сети — обычная ссылка)
+    // видео лежат в памяти телефона (Cache Storage): скачиваются один раз, дальше тур открывается сразу.
+    // Если видео поменяются — поднять VV (старый кэш удалится сам).
+    var VV = '1', VC = 'nk-video-' + VV;
+    var SIZE = { idle0: 3816408, back0: 1955455, go1: 3378439, idle1: 2767907, go2a: 5949698, go2b: 6100899, idle2: 2199680, go3: 4482705, idle3: 2719797, go4: 5127345, idle4: 3408018 };
+    var TOTAL = 0, got = {}, allDone = false, onAll = [];
+    Object.keys(SIZE).forEach(function (k) { TOTAL += SIZE[k]; got[k] = 0; });
+    function url(n) { return 'f/' + n + '.mp4?vv=' + VV; }
+    function progress() {
+      var sum = 0; for (var k in got) sum += Math.min(got[k], SIZE[k]);
+      var p = Math.min(100, Math.floor(sum / TOTAL * 100));
+      if (allDone) p = 100;
+      $('loadPct').textContent = p + '%';
+      $('loadArc').style.strokeDashoffset = (1 - p / 100).toFixed(4);
+    }
+    function download(n, cache) {              // с подсчётом байтов — для процентов
+      return fetch(url(n)).then(function (r) {
+        if (!r.ok) throw 0;
+        if (!r.body || !r.body.getReader) return r.blob().then(function (b) { got[n] = SIZE[n]; progress(); return b; });
+        var rd = r.body.getReader(), parts = [];
+        return (function pumpRead() {
+          return rd.read().then(function (x) {
+            if (x.done) return new Blob(parts, { type: 'video/mp4' });
+            parts.push(x.value); got[n] += x.value.byteLength; progress(); return pumpRead();
+          });
+        })();
+      }).then(function (b) {
+        if (cache) cache.put(url(n), new Response(b, { headers: { 'Content-Type': 'video/mp4', 'Content-Length': String(b.size) } })).catch(function () {});
+        return b;
+      });
+    }
+    function get(n) {                          // кусок: из памяти телефона или из сети → ссылка blob:
       if (blobs[n]) return Promise.resolve(blobs[n]);
       if (loading[n]) return loading[n];
-      return (loading[n] = fetch(url(n)).then(function (r) { if (!r.ok) throw 0; return r.blob(); })
-        .then(function (b) { return (blobs[n] = URL.createObjectURL(b)); })
-        .catch(function () { delete loading[n]; return url(n); }));
+      var open = window.caches ? caches.open(VC).catch(function () { return null; }) : Promise.resolve(null);
+      return (loading[n] = open.then(function (c) {
+        return (c ? c.match(url(n)).catch(function () { return null; }) : Promise.resolve(null)).then(function (hit) {
+          if (hit) return hit.blob().then(function (b) { got[n] = SIZE[n]; progress(); return b; });
+          return download(n, c);
+        });
+      }).then(function (b) { return (blobs[n] = URL.createObjectURL(b)); })
+        .catch(function () { delete loading[n]; got[n] = SIZE[n]; progress(); return url(n); }));
     }
     function pump() {                          // скачиваем по одному, по порядку полёта
-      if (qOn || qi >= ORDER.length) return; qOn = true;
+      if (qOn) return;
+      if (qi >= ORDER.length) { if (!allDone) { allDone = true; progress(); var f = onAll; onAll = []; f.forEach(function (fn) { fn(); }); } return; }
+      qOn = true;
       get(ORDER[qi]).then(function () { qi++; qOn = false; pump(); });
+    }
+    function whenAll(fn) { if (allDone) fn(); else onAll.push(fn); }
+    function load() {                          // старт загрузки — сразу при открытии страницы
+      try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
+      if (window.caches) caches.keys().then(function (ks) { ks.forEach(function (k) { if (/^nk-video-/.test(k) && k !== VC) caches.delete(k); }); }).catch(function () {});
+      pump();
     }
     function run(v) { var p = v.play(); if (p && p.catch) p.catch(function () {}); }
     function frame(v, fn) {                    // ждём, пока кадр реально нарисован (без мигания)
@@ -242,7 +284,10 @@
     function ready(i) {                        // на точке i: подпись, данные, кнопка
       cur = i; busy = false;
       caption(i); if (window.NKHud) NKHud.arrive(i);
-      if (STOPS[i + 1]) { tower.classList.add('on'); if (i === 0) hint.classList.add('on'); nudge(); }
+      if (STOPS[i + 1]) {
+        var on = function () { if (cur !== i || busy) return; $('load').classList.remove('on'); tower.classList.add('on'); if (i === 0) hint.classList.add('on'); nudge(); };
+        if (allDone) on(); else { $('load').classList.add('on'); whenAll(function () { later(on, 500); }); }
+      }
       else later(function () { soon.classList.add('on'); }, 3500);
     }
     function arrive(i) { show('idle' + i, { loop: true }); ready(i); }
@@ -286,9 +331,10 @@
       epoch++; gen++; ivs.forEach(clearInterval); ivs = [];
       [A, B].forEach(function (v) { try { v.pause(); v.onended = null; v.classList.remove('on'); } catch (e) {} });
       front = null; busy = false; cur = 0; poster.classList.add('on'); sky.classList.remove('wait');
-      cap.classList.remove('on'); tower.classList.remove('on', 'nudge'); hint.classList.remove('on');
+      cap.classList.remove('on'); tower.classList.remove('on', 'nudge'); hint.classList.remove('on'); $('load').classList.remove('on');
     }
     tower.addEventListener('click', go);
+    load();
     return { prep: prep, start: start, stop: stop };
   })();
   $('again').addEventListener('click', reset);
