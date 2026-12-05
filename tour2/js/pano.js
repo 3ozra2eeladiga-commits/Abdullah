@@ -19,6 +19,18 @@ window.NKPano = (function () {
       { f: 0.517, v: 0.50, t: 'Своя зарядка', d: 'Зарядная станция для электромобиля прямо у места' },
       { f: 0.79, v: 0.47, t: 'Лифт на этаж', go: 'lift' }
     ] },
+    yard1: { img: 'pano/y1.jpg?v=1', t: 'Двор без машин', start: 0.5, spots: [
+      { f: 0.515, v: 0.68, t: 'Детская площадка', d: 'Мягкое покрытие, горка, качели — прямо под окнами' },
+      { f: 0.24, v: 0.7, t: 'Сад и скамейки', go: 'yard2' },
+      { f: 0.66, v: 0.58, t: 'Без машин', d: 'Машины — только в подземном паркинге. Двор — для людей' },
+      { f: 0.965, v: 0.8, t: 'Скамейки', d: 'Места отдыха в тени деревьев, вечером — мягкий свет фонарей' }
+    ] },
+    yard2: { img: 'pano/y2.jpg?v=1', t: 'Сад во дворе', start: 0.42, spots: [
+      { f: 0.35, v: 0.6, t: 'Пергола', d: 'Тень, стол и лавки — для отдыха и встреч с соседями' },
+      { f: 0.515, v: 0.6, t: 'К детской площадке', go: 'yard1' },
+      { f: 0.37, v: 0.79, t: 'Цветники', d: 'Лаванда, злаки, кустарники — настоящий сад во дворе' },
+      { f: 0.16, v: 0.57, t: 'Подъезды', d: 'Входы в дом — прямо из закрытого двора' }
+    ] },
     lift: { img: 'pano/p3.jpg?v=1', t: 'Лифтовый холл', start: 0.47, spots: [
       { f: 0.44, v: 0.48, t: 'Лифт', d: 'С паркинга прямо на свой этаж — без улицы' },
       { f: 0.72, v: 0.55, t: 'В паркинг', go: 'park' }
@@ -203,7 +215,13 @@ window.NKPano = (function () {
     root.classList.add('on'); size();
     cancelAnimationFrame(raf); raf = requestAnimationFrame(loop);
     show(id || 'park');
-    Object.keys(SCENES).forEach(function (k) { tex(SCENES[k].img, function () {}); });   // соседние панорамы — заранее
+    // соседние панорамы своей группы — заранее; панорамы другой группы выгружаем из видеопамяти (телефону легче, не подвисает)
+    var grp = function (k) { return /^yard/.test(k) ? 'y' : 'p'; }, g0 = grp(id || 'park');
+    Object.keys(SCENES).forEach(function (k) {
+      var src = SCENES[k].img;
+      if (grp(k) === g0) tex(src, function () {});
+      else if (texCache[src] && texCache[src].ok) { try { var tt = texCache[src].t, cp = tt._caps; tt.dispose(); if (cp && cp.forEach) cp.forEach(function (c) { c.dispose(); }); } catch (e) {} delete texCache[src]; }
+    });
   }
   function close() {
     if (!root) return;

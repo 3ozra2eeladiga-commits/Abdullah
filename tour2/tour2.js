@@ -181,14 +181,14 @@
       next: { to: 1, via: ['go1'], l: 'Во двор' } },
     1: { hud: 1, k: 'ДВОР', t: 'Без машин', s: 'Детская площадка · сад · свет', idle: 'idle1',
       next: { to: 2, via: ['go2'], l: 'На крышу', x: 36, y: 38 }, back: { to: 0, via: ['b1'] },
-      pins: [{ x: 50, y: 82, t: 'Двор без машин', go: { to: 'y', via: ['yin'] } }] },
+      pins: [{ x: 50, y: 82, t: 'Двор без машин 360°', pano: 'yard1', l: 'двор без машин' }] },
     2: { hud: 2, k: 'КРОВЛЯ', t: 'Терраса', s: 'Лаунж · перголы · закат над городом', idle: 'idle2',
       next: { to: 3, via: ['go3'], l: 'Кино на крыше' }, back: { to: 1, via: ['b2'] } },
     3: { hud: 3, k: 'КРОВЛЯ', t: 'Вечера на крыше', s: 'Кино под открытым небом', idle: 'idle3',
       next: { to: 4, via: ['go4'], l: 'Весь фасад' }, back: { to: 2, via: ['b3'] } },
     4: { hud: 4, k: 'ФАСАД', t: 'Стеклянная башня', s: '8 этажей · сдача I кв. 2028', idle: 'idle4',
       back: { to: 3, via: ['b4'] }, apts: true,
-      pins: [{ x: 50, y: 93, t: 'Подземный паркинг 360°', pano: 'park' }] },
+      pins: [{ x: 50, y: 93, t: 'Подземный паркинг 360°', pano: 'park', l: 'подземный паркинг' }] },
     y: { hud: 1, k: 'ДВОР', t: 'Двор без машин', s: 'Скамейки · качели · горка', idle: 'idley',
       back: { to: 1, via: ['yout'] },
       panel: { t: 'Двор без машин', rows: [['Машины', 'только под землёй'], ['Для детей', 'качели, горка'], ['Для взрослых', 'скамейки в тени'], ['Безопасность', 'закрытый двор']] } },
@@ -200,7 +200,7 @@
   // хостинг сайта они не нагружают; один раз скачались — дальше лежат в памяти телефона
   var CDN = /(^|\.)gradosfera\.com$/.test(location.hostname) ? 'https://186-246-61-173.sslip.io/preview/tour2/' : '';
   window.NK_CDN = CDN;
-  var FV = '?v=56';
+  var FV = '?v=57';
   var Fly = (function () {
     // Два видео-слоя (А/Б): следующий кусок грузится в скрытый слой и показывается, только когда его кадр реально нарисован.
     // Все куски заранее скачиваются в память по очереди (iPhone сам заранее не грузит) — поэтому нажатие срабатывает сразу.
@@ -210,7 +210,7 @@
     var blobs = {}, loading = {}, qi = 0, qOn = false;
     // сначала — основной маршрут (по нему считаются проценты на первом экране), потом тихо в фоне — остальное
     // всё грузится ДО старта (иначе боковые переходы и «Назад» подгружались бы на ходу и подвисали)
-    var MAIN = ['idle0', 'go1', 'idle1', 'yin', 'idley', 'yout', 'b1', 'go2', 'idle2', 'b2', 'go3', 'idle3', 'b3', 'go4', 'idle4', 'b4'];
+    var MAIN = ['idle0', 'go1', 'idle1', 'b1', 'go2', 'idle2', 'b2', 'go3', 'idle3', 'b3', 'go4', 'idle4', 'b4'];
     dotsEl.innerHTML = [0, 1, 2, 3, 4].map(function () { return '<i></i>'; }).join('');
     function mk() {
       var v = document.createElement('video');
@@ -221,12 +221,12 @@
     // видео лежат в памяти телефона (Cache Storage): скачиваются один раз, дальше тур открывается сразу.
     // Если видео поменяются — поднять VV (старый кэш удалится сам).
     var VV = '1', VC = 'nk-video-' + VV;
-    var SIZE = { idle0: 3816408, go1: 3378439, idle1: 2767907, go2: 6621919, idle2: 2336497, go3: 4739056, idle3: 2719797, go4: 4405672, idle4: 3420353, b1: 2530656, b2: 4056548, b3: 3816466, b4: 4113738, yin: 6337177, idley: 5795733, yout: 5900037 };
+    var SIZE = { idle0: 3816408, go1: 3378439, idle1: 2767907, go2: 6621919, idle2: 2336497, go3: 4739056, idle3: 2719797, go4: 4405672, idle4: 3420353, b1: 2530656, b2: 4056548, b3: 3816466, b4: 3925346 };
     var EXTRA = Object.keys(SIZE).filter(function (k) { return MAIN.indexOf(k) < 0; });
     var ORDER = MAIN.concat(EXTRA);
     var TOTAL = 0, got = {}, allDone = false, onAll = [];
     MAIN.forEach(function (k) { TOTAL += SIZE[k]; got[k] = 0; });
-    var VER = { go3: 5, idle2: 3, go4: 2, idle4: 2 };    // поменяли один кусок — поднять его номер здесь (скачается только он)
+    var VER = { b4: 2, go3: 5, idle2: 3, go4: 2, idle4: 2 };    // поменяли один кусок — поднять его номер здесь (скачается только он)
     // перелёты идут быстрее (×1,3), неподвижные кадры в начале/конце куска пропускаем — дрон не «зависает»
     var RATE = 1.3;
     var CUT = { go1: [0.29, 4.19], go2: [0, 3.85], go3: [0, 0], go4: [0, 3.77], b1: [0.12, 3.15], b2: [0.12, 3.44], b3: [0, 3.1], b4: [0, 0], yin: [0, 3.65], yout: [0, 3.27] };
@@ -269,7 +269,7 @@
         .catch(function () { delete loading[n]; count(n); return url(n); }));
     }
     // панорамы паркинга — тоже до старта (в кэш браузера), чтобы паркинг открывался сразу
-    var PANO = { 'pano/p1.jpg?v=1': 1292062, 'pano/p2.jpg?v=2': 1593677, 'pano/p3.jpg?v=1': 1358328 }, panoDone = false;
+    var PANO = { 'pano/p1.jpg?v=1': 1292062, 'pano/p2.jpg?v=2': 1593677, 'pano/p3.jpg?v=1': 1358328, 'pano/y1.jpg?v=1': 2204361, 'pano/y2.jpg?v=1': 2378717 }, panoDone = false;
     Object.keys(PANO).forEach(function (k) { TOTAL += PANO[k]; got[k] = 0; SIZE[k] = PANO[k]; });
     function loadPano(cb) {
       var ks = Object.keys(PANO), i = 0;
@@ -290,7 +290,7 @@
     function whenAll(fn) { if (allDone) fn(); else onAll.push(fn); }
     (function () {                             // подпись на экране загрузки: сколько видео и мегабайт
       var mb = Math.round(TOTAL / 1048576);
-      [].forEach.call(document.querySelectorAll('.vsum'), function (e) { e.textContent = MAIN.length + ' видео и 3 панорамы 360° · ' + mb + ' МБ'; });
+      [].forEach.call(document.querySelectorAll('.vsum'), function (e) { e.textContent = MAIN.length + ' видео и 5 панорам 360° · ' + mb + ' МБ'; });
     })();
     function load() {                          // старт загрузки — сразу при открытии страницы
       try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
@@ -382,7 +382,7 @@
         b.addEventListener('click', function (e) {
           e.stopPropagation();
           if (pn.go) { travel(pn.go); return; }
-          if (pn.pano) { openPano(pn.pano); return; }
+          if (pn.pano) { openPano(pn.pano, pn.l); return; }
           play('blip', 0, 0.35);
           tip.innerHTML = '<b>' + pn.t + '</b>' + pn.d; tip.classList.add('on');
           var r = b.getBoundingClientRect(), W = box.clientWidth;
@@ -395,10 +395,10 @@
       placePins();
     }
     // паркинг 360°: панорама поверх тура (плавно), «Назад» — обратно на ту же точку, видео продолжает плыть
-    function openPano(id) {
+    function openPano(id, label) {
       if (!window.NKPano || !window.THREE) return;
       play('click', 0, 1); clearTimeout(nudgeT); ui(false);
-      if (window.NKHud) NKHud.fly(NODES[cur].hud, NODES[cur].hud, 'подземный паркинг');
+      if (window.NKHud) NKHud.fly(NODES[cur].hud, NODES[cur].hud, label || '360°');
       NKPano.open(id, { root: sky, onBack: function () { ui(true); if (window.NKHud) NKHud.arrive(NODES[cur].hud, NODES[cur].panel); } });
     }
     function has(e) { return !!e && e.via.every(function (k) { return k in SIZE; }); }   // переход есть, только если его видео уже на месте
@@ -427,7 +427,7 @@
       return '<polygon class="r' + fl[1] + '" data-j="' + j + '" style="--ad:' + ((a[0] - 2) * 0.09 + a[1] * 0.025).toFixed(3) + 's" points="' + a[2] + '"/>';
     }).join('');
     function aptClose() { card.classList.remove('on'); if (aptSel) aptSel.classList.remove('sel'); aptSel = null; }
-    function aptsOff() { aptsEl.classList.remove('on'); leg.classList.remove('on'); aptClose(); }
+    function aptsOff() { aptsEl.classList.remove('on'); leg.classList.remove('on'); aptFilter(0); }
     function aptsOn() {                        // контуры проявляются этаж за этажом снизу вверх, на каждый этаж — тихий щелчок
       aptsEl.classList.remove('on'); void aptsEl.offsetWidth; aptsEl.classList.add('on'); leg.classList.add('on');
       if (ac) for (var f = 0; f < 7; f++) key(ac.currentTime + 0.05 + f * 0.09, 0.16);
@@ -436,7 +436,7 @@
       aptR = r; aptsEl.setAttribute('data-r', r); aptClose();
       [].forEach.call(leg.querySelectorAll('button'), function (b) { b.classList.toggle('on', +b.dataset.r === r); });
     }
-    leg.addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b) return; e.stopPropagation(); play('blip', 0, 0.3); aptFilter(+b.dataset.r); });
+    leg.addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b) return; e.stopPropagation(); play('blip', 0, 0.3); aptFilter(+b.dataset.r === aptR ? 0 : +b.dataset.r); });   // второе нажатие — снять
     aptsEl.addEventListener('click', function (e) {
       var p = e.target.closest('polygon'); if (!p) { aptClose(); return; } if (busy) return;
       e.stopPropagation();
@@ -481,7 +481,7 @@
         if (k === 0) [].forEach.call(dotsEl.children, function (d, j) { d.classList.toggle('on', j === NODES[to].hud); });
         var end = c[1] || v.duration || 4, left = Math.max(0.3, (end - v.currentTime) / RATE), last = k + 1 === list.length;
         wind(left);
-        if (last) { clearTimeout(preT); preT = setTimeout(function () { if (tok === trip) ready(to); }, Math.max(0, left - 1.5) * 1000); }
+        if (last) { clearTimeout(preT); preT = setTimeout(function () { if (tok === trip) ready(to); }, Math.max(0, left - Math.min(1.5, left * 0.4)) * 1000); }
         onEnd(v, function () { if (tok !== trip) return; if (!last) chain(list, k + 1, to, false, tok); else arrive(to, cur === to && !busy); }, c[1] || 0);
       });
     }
