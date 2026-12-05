@@ -107,8 +107,8 @@ ${near.length?`<h2>Похожие туры</h2><ul>${near.map(tLink).join('')}</
 }
 
 /* ——— подборки: сайт сразу открывает окно «Выбрать тур» на нужном разделе ——— */
-function list(url,h1,intro,L,crumbs,ttl,sec){
- out(url+'index.html',page({url,ttl,desc:(intro+` ${L.length} ${plural(L.length,'программа','программы','программ')} на ${YEAR} год — цены, даты и маршруты.`).slice(0,200),img:L[0].img,h1,crumbs,open:`window.SP_OPEN=${JSON.stringify(sec)}`,
+function list(url,h1,intro,L,crumbs,ttl,sec,sf){
+ out(url+'index.html',page({url,ttl,desc:(intro+` ${L.length} ${plural(L.length,'программа','программы','программ')} на ${YEAR} год — цены, даты и маршруты.`).slice(0,200),img:L[0].img,h1,crumbs,open:`window.SP_OPEN=${JSON.stringify(sec)}${sf?';window.SP_F='+JSON.stringify(sf):''}`,
   ld:[{'@type':'ItemList',name:h1,numberOfItems:L.length,itemListElement:L.map((t,i)=>({'@type':'ListItem',position:i+1,url:BASE+'/tours/'+t.slug+'/',name:t.name}))}],
   pre:`<h1>${esc(h1)}</h1><p>${esc(intro)}</p><ul>${L.map(tLink).join('')}</ul>`}));
  urls.push([url,0.7]);
@@ -116,6 +116,17 @@ function list(url,h1,intro,L,crumbs,ttl,sec){
 list('tours/',`Авторские туры по Кавказу ${YEAR}`,'МАГТУР с 2013 года возит людей в горы Кавказа: пешие маршруты, экскурсии, конные и горнолыжные туры, ретриты. Небольшие группы, свои гиды, проживание и трансфер включены.',T,[['МАГТУР',''],['Туры','tours/']],`Туры по Кавказу ${YEAR} — авторские туры от МАГТУР, цены и программы`,'menu');
 for(const [k,v] of Object.entries(TYPE)){const L=T.filter(t=>t.type===k);if(L.length)list(`tours/${v[0]}/`,`${v[1]} ${YEAR}`,v[2],L,[['МАГТУР',''],['Туры','tours/'],[v[1],`tours/${v[0]}/`]],`${v[1]} ${YEAR} — цены и программы | МАГТУР`,'t:'+k)}
 for(const [k,v] of Object.entries(REGN)){const L=T.filter(t=>t.rg.includes(k));if(L.length)list(`tours/${v[0]}/`,`${v[1]} ${YEAR}`,v[2],L,[['МАГТУР',''],['Туры','tours/'],[v[1],`tours/${v[0]}/`]],`${v[1]} ${YEAR} — цены и программы | МАГТУР`,'all:')}
+
+/* курорты и сценарии (из анкеты Умара, FOR в data.js) — только где есть хотя бы 2 тура */
+const FO=t=>(c.FOR&&c.FOR[t.id])||{w:[],p:[],j:''};
+const PLACES=[['Архыз','arhyz','Туры в Архыз','Архыз: Софийские озёра, долина Дукки, обсерватория и горнолыжный курорт. Пешие, экскурсионные и горнолыжные туры с гидом.'],
+ ['Домбай','dombay','Туры в Домбай','Домбай и Тебердинский заповедник: ледники, водопады, канатные дороги и горнолыжные склоны.'],
+ ['Эльбрус','elbrus','Туры на Эльбрус и в Приэльбрусье','Приэльбрусье: Чегет, Приют 11, водопады и озёра у подножия самой высокой горы России.']];
+for(const [p,slug,h,intro] of PLACES){const L=T.filter(t=>FO(t).p.includes(p));if(L.length>=2)list(`tours/${slug}/`,`${h} ${YEAR}`,intro,L,[['МАГТУР',''],['Туры','tours/'],[h,`tours/${slug}/`]],`${h} ${YEAR} — цены и программы | МАГТУР`,'all:',{p})}
+const SCEN=[['fam','semeynye-tury','Семейные туры на Кавказ','Туры, в которые можно поехать с детьми: понятная нагрузка, гостиницы с удобствами, гид рядом. Минимальный возраст указан у каждого тура.'],
+ ['corp','korporativnye-tury','Корпоративные туры на Кавказ','Горы для команды: пешие маршруты, экскурсии и конные прогулки для групп от 6 человек. Программу соберём под ваши даты и задачи.'],
+ ['school','shkolnye-tury','Туры для школьников на Кавказ','Экскурсионные программы для школьных групп: главные места Кавказа без сложных подъёмов, с гидом и трансфером.']];
+for(const [w,slug,h,intro] of SCEN){const L=T.filter(t=>FO(t).w.includes(w));if(L.length>=2)list(`tours/${slug}/`,`${h} ${YEAR}`,intro,L,[['МАГТУР',''],['Туры','tours/'],[h,`tours/${slug}/`]],`${h} ${YEAR} — цены и программы | МАГТУР`,'all:',{w})}
 
 /* главная: открыть/закрыть для поиска вместе со всеми */
 for(const f of ['simple.html','index.html']){const p=ROOT+'/'+f;if(fs.existsSync(p))fs.writeFileSync(p,fs.readFileSync(p,'utf8').replace(/<meta name="robots" content="[^"]*">/,`<meta name="robots" content="${INDEX?'index,follow,max-image-preview:large':'noindex,nofollow'}">`))}

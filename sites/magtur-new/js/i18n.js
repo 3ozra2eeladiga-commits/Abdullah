@@ -26,7 +26,7 @@
   mo.observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:ATTR})}
  function toRU(){lang='ru';mo.disconnect();for(const [n,r] of done){if(r.attrs){for(const a in r.attrs)if(n.getAttribute(a)===r.attrs[a].t)n.setAttribute(a,r.attrs[a].o)}if(r.t!==undefined&&n.nodeValue===r.t)n.nodeValue=r.o}done.clear();document.title=T0}
  const T0=document.title;let load=null;
- const get=()=>load||(load=fetch('i18n/en.json').then(r=>r.json()).then(build));
+ const get=()=>load||(load=fetch('i18n/en.json?v=2').then(r=>r.json()).then(build));
  function set(l,save){(l==='en'?get().then(toEN):Promise.resolve(toRU())).then(()=>{document.documentElement.lang=l;btn.textContent=l==='en'?'RU':'EN';btn.setAttribute('aria-label',l==='en'?'Русская версия':'English version');
    if(save)try{localStorage.setItem('mtLang',l)}catch(e){}})}
  btn.addEventListener('click',e=>{e.preventDefault();set(lang==='en'?'ru':'en',true)});

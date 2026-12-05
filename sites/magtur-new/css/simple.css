@@ -131,3 +131,24 @@
 html.lite .snow,html.lite #sky,html.lite #birds,html.lite .birds,html.lite .sky{display:none!important}
 html.lite #tree *,html.lite #tree *::before,html.lite #tree *::after,html.lite .fl,html.lite .bb{animation:none!important}
 html.lite .sp-hd video{display:none!important}
+/* фильтры «С кем» / «Куда» в окне «Выбрать тур» (simple.js chips) — те же тёмные пилюли, что месяцы; выбранная — золотая */
+.sp-h4{margin:22px 0 4px;font:700 .66rem/1 "JetBrains Mono",monospace;letter-spacing:.16em;text-transform:uppercase;color:#7a6e5f}
+.sp-fl{margin:6px 0 10px}
+.sp-fr{display:flex;align-items:center;gap:10px;margin:0 -18px 8px;padding:0 0 0 18px}
+.sp-fr>span{flex:none;width:52px;font:700 .72rem/1.2 Onest;color:#7a6e5f}
+.sp-ch{display:flex;gap:6px;overflow-x:auto;padding:2px 18px 4px 0;scrollbar-width:none;flex:1;min-width:0}
+.sp-ch::-webkit-scrollbar{display:none}
+.sp-ch button,.sp-fx button{flex:none;border:0;border-radius:99px;padding:8px 12px;background:#2b241c;color:#f8f2e8;cursor:pointer;display:inline-flex;align-items:center;gap:6px;transition:background .2s,color .2s,transform .15s}
+.sp-ch button b,.sp-fx button b{font:600 .8rem/1 Onest;white-space:nowrap}
+.sp-ch button i,.sp-fx button i{font:700 .66rem/1 "JetBrains Mono",monospace;font-style:normal;color:#d9a441}
+.sp-ch button.on,.sp-fx button.on{background:#d9a441;color:#2b241c;box-shadow:0 6px 14px -8px rgba(120,80,20,.8)}
+.sp-ch button.on i,.sp-fx button.on i{color:#2b241c}
+.sp-ch button:disabled{background:transparent;color:#c4b7a3;box-shadow:inset 0 0 0 1px rgba(43,36,28,.12);cursor:default}
+.sp-ch button:active:not(:disabled),.sp-fx button:active{transform:scale(.95)}
+.sp-fx{padding-left:80px;flex-wrap:wrap}
+.sp-fx:empty{display:none}
+.sp .sp-rs{background:transparent!important;color:#7a3f22!important;box-shadow:none;padding:8px 4px;font:600 .8rem/1 Onest;text-decoration:underline;text-underline-offset:3px;border:0;cursor:pointer}
+.sp-none{display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center;padding:26px 16px;border-radius:20px;background:#efe4d1}
+.sp-none b{font:700 1.05rem/1.2 Onest;color:#2b241c}.sp-none small{font:500 .86rem/1.4 Onest;color:#5b4a37}
+@media (min-width:761px){.sp-fr{margin:0 -28px 8px;padding-left:28px}.sp-ch{padding-right:28px}}
+.t3-c em.f{color:#5b4210;background:#f5e3b8}

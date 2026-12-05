@@ -397,10 +397,13 @@ function routeOf(t){const I=INFO[t.id];if(I&&I.r)return I.r;const P=window.PROG&
  return P.map(d=>d[1]).filter(x=>x&&!skip.test(x)).slice(0,6).map(x=>x.charAt(0).toUpperCase()+x.slice(1)).join(' ➔ ')}
 function trRow(t,ti,n){const I=INFO[t.id]||{},r=routeOf(t),dn=`${t.d} ${plural(t.d,'день','дня','дней')}${t.n?` / ${t.n} ${plural(t.n,'ночь','ночи','ночей')}`:''}`;
  const chips=[I.g?`группа до ${I.g} человек`:'',`от ${I.a||t.age} лет`,I.s?`<em class="h">сложность: ${I.s}/10</em>`:(DIFF[t.diff]?`<em class="h">нагрузка: ${DIFF[t.diff]}</em>`:'')].filter(Boolean).map(c=>c.startsWith('<em')?c:`<em>${c}</em>`).join('');
+ /* кому подходит и где (FOR — из анкеты Умара): «С детьми», «Компаниям», «Школьникам», «Джипинг»; место — вместо республики, если мест одно-два */
+ const FO=(typeof FOR!=='undefined'&&FOR[t.id])||{w:[],p:[],j:''},fors=[FO.w.includes('fam')?'С детьми':'',FO.w.includes('corp')?'Компаниям':'',FO.w.includes('school')?'Школьникам':'',FO.j==='y'?'Джипинг':''].filter(Boolean).map(x=>`<em class="f">${x}</em>`).join('');
+ const where=FO.p.length&&FO.p.length<=2?FO.p.join(', '):t.reg;
  return `<button type="button" class="tr tr3" data-id="${t.id}"${n>1?` data-n="${ti+1} из ${n}"`:''} style="--k:${Math.min(ti,8)}">
- <span class="t3-w"><img class="t3-i" src="${t.img}" alt="" decoding="async" onload="this.classList.add('ok')">${t.reg?`<span class="t3-rg"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/></svg>${esc(t.reg)}</span>`:''}</span>
+ <span class="t3-w"><img class="t3-i" src="${t.img}" alt="" decoding="async" onload="this.classList.add('ok')">${where?`<span class="t3-rg"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/></svg>${esc(where)}</span>`:''}</span>
  <span class="t3-b"><small class="t3-k">${dn} · ${KIND[t.type]||''}</small><b class="t3-t">${short(t.name)}</b>
- <span class="t3-c">${chips}</span>
+ <span class="t3-c">${chips}${fors}</span>
  ${r?`<span class="t3-r" aria-label="Маршрут: ${esc(r)}">${routeShort(r)}</span>`:''}
  ${I.d?`<span class="t3-d">${esc(I.d)}</span>`:''}
  ${I.n?`<span class="t3-n">${esc(I.n)}</span>`:''}
