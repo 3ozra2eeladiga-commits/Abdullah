@@ -15,7 +15,7 @@ window.NKIntro = (function () {
   var SP = 10.30 / 9.6;
   var TL = { plan0: 0.3, plan1: 3.0, swoop0: 2.8, swoop1: 4.9, draw0: 4.4, draw1: 8.8, logo: 9.6 };
 
-  var renderer, scene, camera, clip, planLines, planCount = 0, dims, dimCount = 0, edgeMat, paperMat, grid, ink = [], pins = [], props = [], shadowMat;
+  var renderer, scene, camera, clip, planLines, planCount = 0, dims, dimCount = 0, edgeMat, paperMat, grid, ink = [], pins = [], props = [], shadowMat, cons, dimL;
   var t0 = -1, clock = null, raf = 0, onLogo = null, logoFired = false, ready = false, W = 1, H = 1;
   var FRONT = Math.atan2(-CZ, -CX);   // направление от центра на внешний угол, где стеклянная башня
 
@@ -49,6 +49,22 @@ window.NKIntro = (function () {
     for (var i = 0; i < 6; i++) { var x = i * SL / 5; seg(x, 12, x, -BD - 4); }          // оси
     for (var j = 0; j < 6; j++) { var z = -j * AL / 5; seg(-12, z, AW + 4, z); }
     return new T.BufferGeometry().setFromPoints(s);
+  }
+  function buildLines() {                             // «чертёжные» линии: выносные за углы дома, размерные цепочки с засечками, отметки этажей
+    var c = [], d = [];
+    function L(arr, x0, z0, y0, x1, z1, y1) { arr.push(P(x0, z0, y0), P(x1, z1, y1)); }
+    function tick(arr, x, z, y, ax) { var k = 1.1; if (ax === 'x') L(arr, x - k, z + k, y, x + k, z - k, y); else if (ax === 'z') L(arr, x - k, z - k, y, x + k, z + k, y); else L(arr, x - k, z, y - k, x + k, z, y + k); }
+    POLY.forEach(function (p) { L(c, p[0], p[1], -2, p[0], p[1], YR + 7); });                     // вертикали углов с перехлёстом
+    [0, YR].forEach(function (y) { L(c, -10, 0, y, SL + 10, 0, y); L(c, 0, 10, y, 0, -AL - 10, y); });  // карниз и цоколь — за края
+    var i, x, z;
+    L(d, 0, 8, 0, SL, 8, 0); L(d, -8, 0, 0, -8, -AL, 0);                                         // размерные линии
+    for (i = 0; i <= 5; i++) { x = i * SL / 5; L(d, x, 1, 0, x, 10.6, 0); tick(d, x, 8, 0, 'x'); }   // оси 1–6
+    for (i = 0; i <= 5; i++) { z = -i * AL / 5; L(d, -1, z, 0, -10.6, z, 0); tick(d, -8, z, 0, 'z'); }  // оси А–Е
+    L(d, SL + 5, 0, 0, SL + 5, 0, YR);                                                                  // высота: отметки всех этажей
+    L(d, SL + 0.5, 0, 0, SL + 7, 0, 0); L(d, SL + 0.5, 0, YR, SL + 7, 0, YR);
+    for (i = 0; i <= NF; i++) { tick(d, SL + 5, 0, GH + i * FH, 'y'); }
+    tick(d, SL + 5, 0, 0, 'y');
+    return [new T.BufferGeometry().setFromPoints(c), new T.BufferGeometry().setFromPoints(d)];
   }
   function envMap() {                                  // отражения: светлое дневное небо
     var es = new T.Scene(), c = document.createElement('canvas'); c.width = 16; c.height = 256;
@@ -135,7 +151,7 @@ window.NKIntro = (function () {
     house.group.updateMatrixWorld(true);                         // в цвете дом не показываем — только карандаш
     paperMat = new T.MeshBasicMaterial({ color: PAPER, clippingPlanes: [clip], polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1, toneMapped: false });
     paperMat.color.convertSRGBToLinear();
-    edgeMat = new T.LineBasicMaterial({ color: INK, transparent: true, opacity: 0.85, clippingPlanes: [clip], depthWrite: false });
+    edgeMat = new T.LineBasicMaterial({ color: 0x1a1918, transparent: true, opacity: 1, clippingPlanes: [clip], depthWrite: false });
     var skip = /leaf|room|lace/;
     var list = []; house.group.traverse(function (o) { if (o.isMesh) list.push(o); });
     list.forEach(function (o) {
@@ -145,6 +161,9 @@ window.NKIntro = (function () {
       e.renderOrder = 4; scene.add(e);
     });
 
+    var bl = buildLines();
+    cons = new T.LineSegments(bl[0], new T.LineBasicMaterial({ color: INK, transparent: true, opacity: 0.35, depthWrite: false })); cons.geometry.setDrawRange(0, 0); scene.add(cons);
+    dimL = new T.LineSegments(bl[1], new T.LineBasicMaterial({ color: 0x1a1918, transparent: true, opacity: 0.8, depthWrite: false })); dimL.geometry.setDrawRange(0, 0); scene.add(dimL);
     // мягкая тень дома на бумаге (серая, без цвета) + деревья и люди, нарисованные тушью, как у архитекторов
     shadowMat = new T.MeshBasicMaterial({ color: PAPER, toneMapped: false, side: T.DoubleSide });
     shadowMat.color.convertSRGBToLinear();
@@ -174,7 +193,7 @@ window.NKIntro = (function () {
     // выноски, привязанные к точкам дома
     pins = [].slice.call(document.querySelectorAll('#ink [data-p]')).map(function (el) {
       var p = el.getAttribute('data-p').split(',').map(Number), l = (el.getAttribute('data-l') || '').split(',').map(Number);
-      return { el: el, w: P(p[0], p[1], p[2]), l: l, circle: el.tagName === 'circle' };
+      return { el: el, w: P(p[0], p[1], p[2]), l: l, circle: el.tagName === 'circle', text: el.tagName === 'text' };
     });
     resize(); window.addEventListener('resize', resize);
     renderer.compile(scene, camera);
@@ -203,12 +222,13 @@ window.NKIntro = (function () {
     TGT.set(0, lerp(0, YR * 0.45, s), 0);
     camera.position.copy(V); camera.lookAt(TGT);
     camera.updateMatrixWorld();
-    if (t > 3.8) {                                     // выноски: точку дома переводим в координаты листа 1600×900 (slice)
+    {                                                  // выноски: точку дома переводим в координаты листа 1600×900 (slice)
       var k0 = Math.max(W / 1600, H / 900), ox = (W - 1600 * k0) / 2, oy = (H - 900 * k0) / 2;
       for (var j = 0; j < pins.length; j++) {
         var q = pins[j]; PV.copy(q.w).project(camera);
         var x = (((PV.x + 1) / 2) * W - ox) / k0, y = (((1 - PV.y) / 2) * H - oy) / k0;
         if (q.circle) { q.el.setAttribute('cx', x.toFixed(1)); q.el.setAttribute('cy', y.toFixed(1)); }
+        else if (q.text) { q.el.setAttribute('x', x.toFixed(1)); q.el.setAttribute('y', y.toFixed(1)); }
         else q.el.setAttribute('d', 'M' + q.l[0] + ' ' + q.l[2] + ' L' + q.l[1] + ' ' + q.l[2] + ' L' + x.toFixed(1) + ' ' + y.toFixed(1));
       }
     }
@@ -220,6 +240,9 @@ window.NKIntro = (function () {
     var dc = sm((t - 1.2) / 2.6);
     dims.geometry.setDrawRange(0, Math.floor(dc * dimCount / 2) * 2);
     planLines.material.opacity = 0.9 - 0.5 * eo((t - TL.draw0) / 3);
+    var nc = cons.geometry.attributes.position.count, nd = dimL.geometry.attributes.position.count;
+    cons.geometry.setDrawRange(0, Math.floor(sm((t - 4.6) / 2.2) * nc / 2) * 2);
+    dimL.geometry.setDrawRange(0, Math.floor(sm((t - 6.0) / 2.0) * nd / 2) * 2);
 
     // 2) карандаш рисует дом снизу вверх
     clip.constant = t < TL.draw0 ? -0.01 : lerp(0, YR + 9, sm((t - TL.draw0) / (TL.draw1 - TL.draw0)));
