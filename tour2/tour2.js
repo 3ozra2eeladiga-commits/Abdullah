@@ -200,7 +200,7 @@
   // хостинг сайта они не нагружают; один раз скачались — дальше лежат в памяти телефона
   var CDN = /(^|\.)gradosfera\.com$/.test(location.hostname) ? 'https://186-246-61-173.sslip.io/preview/tour2/' : '';
   window.NK_CDN = CDN;
-  var FV = '?v=64';
+  var FV = '?v=65';
   var Fly = (function () {
     // Два видео-слоя (А/Б): следующий кусок грузится в скрытый слой и показывается, только когда его кадр реально нарисован.
     // Все куски заранее скачиваются в память по очереди (iPhone сам заранее не грузит) — поэтому нажатие срабатывает сразу.
@@ -231,6 +231,11 @@
     var RATE = 1.3;
     var CUT = { go1: [0.29, 4.19], go2: [0, 3.85], go3: [0, 0], go4: [0, 3.77], b1: [0.12, 3.15], b2: [0.12, 3.44], b3: [0, 3.1], b4: [0, 0], yin: [0, 3.65], yout: [0, 3.27] };
     function url(n) { return CDN + 'f/' + n + '.mp4?vv=' + VV + (VER[n] ? '.' + VER[n] : ''); }
+    // ночь: те же 13 кусков полёта, перекрашенные в ночь (f/n_*.mp4) — тот же путь дрона, кадр в кадр. Лифт и паркинг — только день.
+    var NS = {}; Object.keys(SIZE).forEach(function (k) { NS[k] = 1; });
+    var night = false; try { night = localStorage.getItem('nk-night') === '1'; } catch (e) {}
+    window.NK_NIGHT = night;
+    function nm(n) { return night && NS[n] ? 'n_' + n : n; }
     function progress() {
       var sum = 0; for (var k in got) sum += Math.min(got[k], SIZE[k]);
       var p = Math.min(100, Math.floor(sum / TOTAL * 100));
@@ -239,7 +244,7 @@
       $('rotLoad').textContent = p < 100 ? 'Пока загружаем тур: ' + p + '%' : 'Тур загружен ✓';
       $('loadArc').style.strokeDashoffset = (1 - p / 100).toFixed(4);
     }
-    function count(n, add) { if (n in got) { got[n] = add == null ? SIZE[n] : got[n] + add; progress(); } }
+    function count(n, add) { n = n.replace(/^n_/, ''); if (n in got) { got[n] = add == null ? SIZE[n] : got[n] + add; progress(); } }
     function download(n, cache) {              // с подсчётом байтов — для процентов
       return fetch(url(n)).then(function (r) {
         if (!r.ok) throw 0;
@@ -285,7 +290,7 @@
       if (qi >= MAIN.length && !allDone) { allDone = true; progress(); gate.classList.add('ready'); var f = onAll; onAll = []; f.forEach(function (fn) { fn(); }); }
       if (qi >= ORDER.length) return;
       qOn = true;
-      get(ORDER[qi]).then(function () { qi++; qOn = false; pump(); });
+      get(nm(ORDER[qi])).then(function () { qi++; qOn = false; pump(); });
     }
     function whenAll(fn) { if (allDone) fn(); else onAll.push(fn); }
     (function () {                             // подпись на экране загрузки: сколько видео и мегабайт
@@ -296,7 +301,7 @@
       try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
       if (window.caches) {
         caches.keys().then(function (ks) { ks.forEach(function (k) { if (/^nk-video-/.test(k) && k !== VC) caches.delete(k); }); }).catch(function () {});
-        var want = {}; Object.keys(SIZE).forEach(function (k) { want[new URL(url(k), location.href).href] = 1; });   // старые версии кусков — удалить
+        var want = {}; Object.keys(SIZE).forEach(function (k) { want[new URL(url(k), location.href).href] = 1; if (NS[k]) want[new URL(url('n_' + k), location.href).href] = 1; });   // старые версии кусков — удалить
         caches.open(VC).then(function (c) { return c.keys().then(function (rs) { rs.forEach(function (r) { if (!want[r.url]) c.delete(r); }); }); }).catch(function () {});
       }
       pump();
@@ -317,7 +322,7 @@
       sky.classList.remove('wait');
     }
     function show(name, o, cb) {               // кусок в скрытый слой → играет → как нарисован, показываем
-      var v = front === A ? B : A, my = ++gen;
+      var v = front === A ? B : A, my = ++gen; name = nm(name);
       if (!blobs[name]) sky.classList.add('wait');
       get(name).then(function (src) {
         if (my !== gen) return;
@@ -469,8 +474,8 @@
     function arrive(id, early) { show(NODES[id].idle, { loop: true }); if (!early) ready(id); }
     function prep() {                          // вызывается прямо в касании «Войти»: оба слоя «разрешаем» на iPhone
       epoch++; gen++; front = null;
-      A.loop = true; A.src = blobs.idle0 || url('idle0'); run(A);
-      B.loop = false; B.src = blobs.go1 || url('go1');
+      A.loop = true; A.src = blobs[nm('idle0')] || url(nm('idle0')); run(A);
+      B.loop = false; B.src = blobs[nm('go1')] || url(nm('go1'));
       var p = B.play(); if (p && p.then) p.then(function () { if (front !== B) B.pause(); }).catch(function () {});
       pump();
     }
@@ -498,7 +503,7 @@
       var from = NODES[cur], idle = front || A;
       ui(false);
       if (window.NKHud) NKHud.fly(from.hud, NODES[e.to].hud, NODES[e.to].t);
-      e.via.forEach(get);
+      e.via.forEach(function (k) { get(nm(k)); });
       // не ждём конца петли: если до её конца меньше полсекунды — доигрываем быстро, иначе полёт плавно проявляется поверх сразу
       var left = (idle.duration || 0) - (idle.currentTime || 0);
       if (!from.ping && idle.loop && !idle.paused && left > 0 && left < 2) {
@@ -514,6 +519,18 @@
       front = null; busy = false; cur = 0; poster.classList.add('on'); sky.classList.remove('wait');
       ui(false); $('load').classList.remove('on');
     }
+    // кнопка «День / Ночь»: на точке кадр плавно меняется на ночной (или дневной); в полёте — со следующего куска
+    var dn = $('hDN');
+    function dnMark() { document.body.classList.toggle('night', night); [].forEach.call(dn.children, function (i) { i.classList.toggle('on', (i.dataset.m === 'night') === night); }); }
+    function dnWarm() { var ks = MAIN.slice(); (function nx() { if (!ks.length) return; get(nm(ks.shift())).then(nx); })(); }
+    dnMark();
+    dn.addEventListener('click', function (e) {
+      e.stopPropagation(); play('blip', 0, 0.4);
+      night = !night; window.NK_NIGHT = night; try { localStorage.setItem('nk-night', night ? '1' : '0'); } catch (x) {}
+      dnMark();
+      if (front && !busy && NODES[cur]) show(NODES[cur].idle, { loop: true, fade: true, at: function () { return front ? front.currentTime || 0 : 0; } });
+      dnWarm();
+    });
     tower.addEventListener('click', function () { if (has(NODES[cur].next)) travel(NODES[cur].next); });
     backBtn.addEventListener('click', function () { if (has(NODES[cur].back)) travel(NODES[cur].back); });
     sky.addEventListener('click', function (e) {

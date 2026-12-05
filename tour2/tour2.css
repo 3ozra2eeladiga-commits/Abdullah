@@ -345,3 +345,7 @@ body.apt-mode .h-panel,body.apt-mode .h-log{opacity:0 !important;visibility:hidd
 .apt-leg button i{width:9px;height:9px;border-radius:50%;flex:none;background:rgb(var(--ac))}.apt-leg button[data-r="1"]{--ac:0,113,227}.apt-leg button[data-r="2"]{--ac:40,170,90}.apt-leg button[data-r="3"]{--ac:150,80,220}.apt-leg button.on{background:rgb(var(--ac))}.apt-leg button.on i{background:#fff}
 
 html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}
+.h-dn{pointer-events:auto;display:flex;gap:2px;padding:2px;margin-left:auto;border:0;border-radius:999px;background:rgba(255,255,255,.14);cursor:pointer;-webkit-tap-highlight-color:transparent}
+.h-dn i{font:500 11px/1 var(--ap-f,-apple-system,sans-serif);font-style:normal;letter-spacing:.02em;padding:5px 11px;border-radius:999px;color:rgba(255,255,255,.65);transition:background .35s,color .35s}
+.h-dn i.on{background:rgba(255,255,255,.92);color:#1d1b19}
+.h-tabs{margin:0 auto}

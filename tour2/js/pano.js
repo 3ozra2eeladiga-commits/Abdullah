@@ -34,7 +34,7 @@ window.NKPano = (function () {
       { f: 0.8, v: 0.6, t: 'Машино-места', d: 'Ряды мест с разметкой по обе стороны широкого проезда' },
       { f: 0.11, v: 0.52, t: 'К въезду', go: 'ramp' }
     ] },
-    yard1: { img: 'pano/y1.jpg?v=2', t: 'Двор без машин', start: 0.33, spots: [
+    yard1: { img: 'pano/y1.jpg?v=2', imgN: 'pano/y1n.jpg?v=1', t: 'Двор без машин', start: 0.33, spots: [
       { f: 0.18, v: 0.6, t: 'Детская площадка', d: 'Мягкое покрытие, горка, домик и песочница — прямо под окнами' },
       { f: 0.29, v: 0.68, t: 'К качелям и перголе', go: 'yard2' },
       { f: 0.56, v: 0.55, t: 'Пергола', d: 'Тень, стол и лавки — для отдыха и встреч с соседями' },
@@ -42,7 +42,7 @@ window.NKPano = (function () {
       { f: 0.97, v: 0.62, t: 'Сад', d: 'Газоны, берёзы, цветники и лавочки в глубине двора' },
       { f: 0.735, v: 0.5, t: 'Подъезд · лифт', lift: 'yard' }
     ] },
-    yard2: { img: 'pano/y2.jpg?v=2', t: 'Качели и сад', start: 0.7, spots: [
+    yard2: { img: 'pano/y2.jpg?v=2', imgN: 'pano/y2n.jpg?v=1', t: 'Качели и сад', start: 0.7, spots: [
       { f: 0.16, v: 0.52, t: 'Пергола', d: 'Тень, стол и лавки — для отдыха и встреч с соседями' },
       { f: 0.48, v: 0.66, t: 'Цветники', d: 'Розы и кустарники вдоль дорожек' },
       { f: 0.59, v: 0.53, t: 'Входы в дом', d: 'Подъезды и магазины первого этажа — прямо со двора' },
@@ -211,11 +211,12 @@ window.NKPano = (function () {
       ui.appendChild(b);
     });
   }
+  function im(sc) { return window.NK_NIGHT && sc.imgN ? sc.imgN : sc.img; }   // ночью — ночная панорама, если она есть
   function show(id, cb) {
     cur = id; var sc = SCENES[id]; prep(id); if (id === 'lift') warm(['in']);
     root.querySelector('.pano-title').textContent = sc.t + ' · 360°';
     root.classList.add('loading'); ui.innerHTML = '';
-    tex(sc.img, function (t) {
+    tex(im(sc), function (t) {
       if (cur !== id) return;
       mat.map = t; mat.needsUpdate = true; root.classList.remove('loading');
       if (t.image && !t._caps) t._caps = capTex(t.image) || 1;
@@ -294,8 +295,8 @@ window.NKPano = (function () {
   }
   // держим в памяти только текущую панораму и те, куда из неё есть кнопки; остальные выгружаем — телефону легче, не вылетает
   function prep(id) {
-    var keep = {}; keep[SCENES[id].img] = 1;
-    SCENES[id].spots.forEach(function (s) { if (s.go && SCENES[s.go]) keep[SCENES[s.go].img] = 1; });
+    var keep = {}; keep[im(SCENES[id])] = 1;
+    SCENES[id].spots.forEach(function (s) { if (s.go && SCENES[s.go]) keep[im(SCENES[s.go])] = 1; });
     Object.keys(texCache).forEach(function (src) {
       if (keep[src] || !texCache[src].ok) return;
       try { var tt = texCache[src].t, cp = tt._caps; tt.dispose(); if (cp && cp.forEach) cp.forEach(function (c) { c.dispose(); }); } catch (e) {}
@@ -309,6 +310,6 @@ window.NKPano = (function () {
     removeEventListener('deviceorientation', onOri); gyroOn = false; g0 = null; qS = null;
     root.querySelector('.pano-gyro').innerHTML = 'Поворачивать телефоном <b>›</b>';
   }
-  function preload() { if (window.THREE && R) Object.keys(SCENES).forEach(function (k) { tex(SCENES[k].img, function () {}); }); }
+  function preload() { if (window.THREE && R) Object.keys(SCENES).forEach(function (k) { tex(im(SCENES[k]), function () {}); }); }
   return { open: open, close: close, preload: preload, SCENES: SCENES };
 })();
