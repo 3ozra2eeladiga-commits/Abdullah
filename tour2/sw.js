@@ -1,9 +1,9 @@
 // Офлайн: при первом открытии всё скачивается в память, дальше тур работает без интернета.
-var V = 'nk-tour-45';
-var FILES = ['./', 'index.html', 'tour2.css?v=45', 'tour2.js?v=45', 'manifest.webmanifest',
-  'js/three.min.js', 'js/house.js?v=45', 'js/intro3d.js?v=45', 'js/hud.js?v=45',
+var V = 'nk-tour-46';
+var FILES = ['./', 'index.html', 'tour2.css?v=46', 'tour2.js?v=46', 'manifest.webmanifest',
+  'js/three.min.js', 'js/house.js?v=46', 'js/intro3d.js?v=46', 'js/hud.js?v=46',
   'fonts/forum-400-cyrillic.woff2', 'fonts/onest-300-cyrillic.woff2', 'fonts/onest-500-cyrillic.woff2',
-  'm/logo.png', 'm/logo-ink.png', 'm/sky5.webp', 'f/p0.jpg?v=45', 'm/icon-192.png', 'm/icon-512.png', 'm/icon-180.png',
+  'm/logo.png', 'm/logo-ink.png', 'm/sky5.webp', 'f/p0.jpg?v=46', 'm/icon-192.png', 'm/icon-512.png', 'm/icon-180.png',
   's/music.mp3', 's/enter.mp3', 's/click.mp3', 's/swoop.mp3', 's/rise.mp3', 's/impact.mp3', 's/clouds.mp3', 's/zoom.mp3', 's/key.mp3', 's/blip.mp3', 's/appear.mp3'];
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(V).then(function (c) { return c.addAll(FILES.map(function (f) { return new Request(f, { cache: 'reload' }); })); }).then(function () { return self.skipWaiting(); }));
