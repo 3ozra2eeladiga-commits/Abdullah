@@ -1,94 +1,122 @@
 (function () {
   'use strict';
   var $ = function (id) { return document.getElementById(id); };
-  var gate = $('gate'), intro = $('intro'), sky = $('sky');
-  var vid = $('vid'), enter = $('enter'), skip = $('skip');
-  var flash = $('flash'), soon = $('soon');
-  var BTN_AT = 14.2;            // секунда видео, когда появляется кнопка
-  var timers = [], skipped = false;
+  var gate = $('gate'), intro = $('intro'), sky = $('sky'), install = $('install');
+  var enter = $('enter'), brand = $('brand'), flash = $('flash'), soon = $('soon');
+  var timers = [], skipped = false, running = false;
 
-  function snd(src, vol) { var a = new Audio(src); a.preload = 'auto'; a.volume = vol; return a; }
-  var S = { click: snd('m/click.mp3', 1), clouds: snd('m/clouds.mp3', .8), zoom: snd('m/zoom.mp3', .8) };
-  function play(a) { try { a.currentTime = 0; var p = a.play(); if (p && p.catch) p.catch(function () {}); } catch (e) {} }
-  function unlock() {          // iOS: звуки можно играть только после касания — «будим» их сразу
-    Object.keys(S).forEach(function (k) {
-      var a = S[k], v = a.volume; a.volume = 0;
-      var p = a.play(); if (p && p.then) p.then(function () { a.pause(); a.currentTime = 0; a.volume = v; }).catch(function () { a.volume = v; });
-    });
+  /* ---------- звук: Web Audio, всё по одним часам со сценой ---------- */
+  var FILES = { boom: 's/boom.mp3', whoosh: 's/whoosh.mp3', thud: 's/thud.mp3', strings: 's/strings.mp3', grand: 's/grand.mp3',
+    click: 's/click.mp3', clouds: 's/clouds.mp3', zoom: 's/zoom.mp3' };
+  var raw = {}, buf = {}, ac = null, master = null, live = [];
+  Object.keys(FILES).forEach(function (k) {
+    fetch(FILES[k]).then(function (r) { return r.arrayBuffer(); }).then(function (b) { raw[k] = b; }).catch(function () {});
+  });
+  function audio() {
+    if (ac) { if (ac.state === 'suspended') ac.resume(); return Promise.resolve(); }
+    var C = window.AudioContext || window.webkitAudioContext; if (!C) return Promise.resolve();
+    ac = new C(); master = ac.createGain(); master.gain.value = 0.95; master.connect(ac.destination);
+    var o = ac.createBufferSource(); o.buffer = ac.createBuffer(1, 1, 22050); o.connect(master); o.start(0);   // iOS: «будим» звук касанием
+    return Promise.all(Object.keys(FILES).map(function (k) {
+      var get = raw[k] ? Promise.resolve(raw[k]) : fetch(FILES[k]).then(function (r) { return r.arrayBuffer(); });
+      return get.then(function (b) {
+        return new Promise(function (ok) { try { ac.decodeAudioData(b.slice(0), function (d) { buf[k] = d; ok(); }, function () { ok(); }); } catch (e) { ok(); } });
+      }).catch(function () {});
+    }));
   }
-  function show(el) { [gate, intro, sky, $('install')].forEach(function (s) { s.classList.toggle('on', s === el); }); }
+  function play(k, at, vol) {
+    if (!ac || !buf[k]) return;
+    var s = ac.createBufferSource(), g = ac.createGain(); s.buffer = buf[k]; g.gain.value = vol == null ? 1 : vol;
+    s.connect(g); g.connect(master); s.start(Math.max(at || ac.currentTime, ac.currentTime)); live.push(s);
+  }
+  function stopAll() { live.forEach(function (s) { try { s.stop(); } catch (e) {} }); live = []; }
+
+  function show(el) { [gate, intro, sky, install].forEach(function (s) { s.classList.toggle('on', s === el); }); }
   function later(fn, ms) { timers.push(setTimeout(fn, ms)); }
   function doFlash() { flash.classList.remove('go'); void flash.offsetWidth; flash.classList.add('go'); }
 
+  var ios = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  var standalone = navigator.standalone || (window.matchMedia && matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches);
+
+  // сцену собираем сразу, пока человек смотрит на первый экран
+  var has3d = false;
+  setTimeout(function () { has3d = !!(window.NKIntro && window.NKIntro.init($('gl3d'))); }, 30);
+
   function reset() {
-    timers.forEach(clearTimeout); timers = [];
-    try { vid.pause(); vid.currentTime = 0; } catch (e) {}
-    enter.classList.remove('on', 'press'); skip.classList.remove('hide');
+    timers.forEach(clearTimeout); timers = []; stopAll(); running = false;
+    if (window.NKIntro) window.NKIntro.stop();
+    brand.classList.remove('on'); enter.classList.remove('on', 'press');
     sky.classList.remove('in', 'zoom'); soon.classList.remove('on');
-    show(ios && !standalone && !skipped ? $('install') : gate);
+    show(ios && !standalone && !skipped ? install : gate);
   }
 
-  $('gateBtn').addEventListener('click', start);
-  gate.addEventListener('click', function (e) { if (e.target === gate) start(); });
-  function full() {            // на весь экран — без адресной строки браузера
+  function full() {            // Android/компьютер: на весь экран без строки браузера
     var d = document.documentElement, f = d.requestFullscreen || d.webkitRequestFullscreen;
     if (f && !document.fullscreenElement && !document.webkitFullscreenElement) {
       try { var r = f.call(d, { navigationUI: 'hide' }); if (r && r.then) r.then(lock).catch(function () {}); else lock(); } catch (e) {}
     }
   }
   function lock() { try { screen.orientation.lock('landscape').catch(function () {}); } catch (e) {} }
+
   function start() {
+    if (running) return; running = true;
     full();
-    unlock();
     show(intro);
-    vid.muted = false; vid.currentTime = 0;
-    var p = vid.play();
-    if (p && p.catch) p.catch(function () { vid.muted = true; vid.play(); });
+    audio().then(function () {
+      var I = window.NKIntro, TL = I.TL;
+      var clock = ac ? function () { return ac.currentTime; } : function () { return performance.now() / 1000; };
+      var t0 = clock() + 0.15;
+      // звуки точно на действия: удар на старте, «вжух» на облёте, удар на каждом этаже, оркестр на свете в окнах, большой удар на знаке
+      play('boom', t0, 0.9);
+      play('whoosh', t0 + (TL.swoop0 + TL.swoop1) / 2 - 1.6, 0.85);
+      TL.floorsAt.forEach(function (ft, i) { play('thud', t0 + ft - 0.06, 0.55 + i * 0.04); });
+      play('strings', t0 + TL.lights - 2.85, 1.0);
+      play('grand', t0 + TL.logo - 1.85, 0.6);
+      if (has3d) I.start(clock, t0, showBrand); else later(showBrand, 600);
+    });
+  }
+  function showBrand() {
+    brand.classList.add('on');
+    later(function () { enter.classList.add('on'); }, 1300);
   }
 
-  vid.addEventListener('timeupdate', function () {
-    if (vid.currentTime >= BTN_AT && !enter.classList.contains('on')) { enter.classList.add('on'); skip.classList.add('hide'); }
-  });
-  vid.addEventListener('ended', function () { enter.classList.add('on'); skip.classList.add('hide'); });
-  skip.addEventListener('click', function () {
-    try { vid.currentTime = Math.max(vid.duration - 2.7, 0); } catch (e) {}
-  });
+  $('gateBtn').addEventListener('click', start);
+  gate.addEventListener('click', function (e) { if (e.target === gate) start(); });
 
   enter.addEventListener('click', function () {
     if (enter.classList.contains('press')) return;
-    play(S.click);
+    play('click', 0, 1);
     if (navigator.vibrate) navigator.vibrate(12);
     enter.classList.add('press');
-    later(function () { play(S.clouds); doFlash(); }, 260);
+    later(function () { play('clouds', 0, 0.85); doFlash(); }, 220);
     later(function () {
-      vid.pause();
       show(sky);
+      if (window.NKIntro) later(window.NKIntro.stop, 700);
       requestAnimationFrame(function () { requestAnimationFrame(function () { sky.classList.add('in'); }); });
-    }, 520);
+    }, 480);
   });
 
   $('tower').addEventListener('click', function () {
     if (sky.classList.contains('zoom')) return;
-    play(S.click); play(S.zoom);
+    play('click', 0, 1); play('zoom', 0, 0.8);
     sky.classList.add('zoom');
     later(function () { soon.classList.add('on'); }, 1900);
   });
   $('again').addEventListener('click', reset);
 
-  // повернул телефон в горизонталь — всё начинается сначала
-  var mq = window.matchMedia('(orientation: portrait) and (max-width: 900px)');
-  var onChange = function () { if (!mq.matches) reset(); else { try { vid.pause(); } catch (e) {} } };
-  if (mq.addEventListener) mq.addEventListener('change', onChange); else mq.addListener(onChange);
-  // iPhone/iPad в браузере: строку браузера сайт убрать не может — подсказываем поставить как приложение
-  var ios = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-  var standalone = navigator.standalone || (window.matchMedia && matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches);
-  var install = $('install');
-  if (ios && !standalone) { show(install); }
+  // iPhone/iPad в браузере: сначала экран «как поставить на экран Домой»
+  if (ios && !standalone) show(install);
   $('insSkip').addEventListener('click', function () { skipped = true; show(gate); });
-  // офлайн-режим (программа без интернета)
+
+  // повернули в горизонталь — всё сначала
+  var mq = window.matchMedia('(orientation: portrait) and (max-width: 900px)');
+  var onChange = function () { if (!mq.matches) reset(); };
+  if (mq.addEventListener) mq.addEventListener('change', onChange); else mq.addListener(onChange);
+
+  // офлайн и обновления: новая версия подхватывается сама
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
     navigator.serviceWorker.register('sw.js').then(function (r) { r.update(); }).catch(function () {});
-    var had = !!navigator.serviceWorker.controller;   // вышла новая версия — один раз перезагружаемся на неё
+    var had = !!navigator.serviceWorker.controller;
     navigator.serviceWorker.addEventListener('controllerchange', function () {
       if (had && !sessionStorage.getItem('nk-upd')) { try { sessionStorage.setItem('nk-upd', '1'); } catch (e) {} location.reload(); }
     });

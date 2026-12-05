@@ -133,3 +133,19 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 @keyframes up{50%{transform:translateY(-8px)}}
 @media (orientation:portrait){.ins-arrow{top:auto;bottom:14px;right:50%;margin-right:-13px;transform:rotate(180deg);animation:down 1.4s ease-in-out infinite}
   @keyframes down{50%{transform:rotate(180deg) translateY(-8px)}}}
+
+/* 3D-начало */
+#intro{background:#0a0a0c}
+.gl3d{position:absolute;inset:0;width:100%;height:100%;display:block}
+.brand{position:absolute;left:0;top:0;bottom:0;width:46%;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none;
+  background:linear-gradient(90deg,rgba(8,8,10,.86) 0%,rgba(8,8,10,.6) 55%,rgba(8,8,10,0) 100%);padding:0 6% 0 max(3vw,env(safe-area-inset-left));opacity:0;transition:opacity 1.4s ease}
+.brand.on{opacity:1}
+.brand-logo{width:clamp(110px,15vw,220px);height:auto;filter:drop-shadow(0 0 18px rgba(255,122,46,.35));transform:scale(1.08);transition:transform 2.4s cubic-bezier(.2,.8,.2,1)}
+.brand.on .brand-logo{transform:none}
+.brand-name{font-family:Forum,serif;font-size:clamp(22px,3.2vw,46px);letter-spacing:.24em;padding-left:.24em;margin-top:.25em;color:#f4efe7;
+  opacity:0;transform:translateY(8px);transition:opacity 1.2s ease .5s,transform 1.2s ease .5s;text-shadow:0 2px 20px rgba(0,0,0,.6)}
+.brand.on .brand-name{opacity:1;transform:none}
+.brand .enter{position:relative;left:auto;top:auto;width:auto;height:auto;min-width:0;min-height:0;margin-top:clamp(14px,3vh,28px);
+  padding:clamp(10px,1.6vh,16px) clamp(34px,4vw,56px);transform:scale(.9)}
+.brand .enter.on{transform:none;pointer-events:auto}
+.brand .enter.press{transform:scale(.93)}

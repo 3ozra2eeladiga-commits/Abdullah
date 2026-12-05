@@ -6,8 +6,7 @@
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#131215">
 <title>Новый Квартал — тур</title>
-<link rel="preload" href="m/film5.mp4" as="video" type="video/mp4">
-<link rel="stylesheet" href="tour2.css?v=8">
+<link rel="stylesheet" href="tour2.css?v=9">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="m/icon-180.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -30,11 +29,12 @@
 
   <!-- 2. заставка: видео + кнопка «Войти» -->
   <section id="intro" class="scr">
-    <div class="stage">
-      <video id="vid" playsinline preload="auto"><source src="m/film5.mp4" type="video/mp4"><source src="m/film5.webm" type="video/webm"></video>
+    <canvas id="gl3d" class="gl3d"></canvas>
+    <div class="brand" id="brand">
+      <img src="m/logo.png" alt="" class="brand-logo">
+      <div class="brand-name">ГРАДОСФЕРА</div>
       <button id="enter" class="enter" aria-label="Войти"><span>ВОЙТИ</span></button>
     </div>
-    <button id="skip" class="skip">Пропустить</button>
   </section>
 
   <!-- 3. небо: дом в тумане -->
@@ -83,6 +83,9 @@
     <small>Работает только горизонтально</small>
   </section>
 </div>
-<script src="tour2.js?v=8"></script>
+<script src="js/three.min.js"></script>
+<script src="js/house.js?v=9"></script>
+<script src="js/intro3d.js?v=9"></script>
+<script src="tour2.js?v=9"></script>
 </body>
 </html>
