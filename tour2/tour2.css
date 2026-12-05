@@ -71,6 +71,8 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
   box-shadow:0 0 0 0 rgba(255,122,46,.7);animation:ping 1.8s ease-out infinite}
 .tower::before{content:"";position:absolute;left:50%;top:50%;width:64px;height:64px;margin:-32px;border-radius:50%;border:1.5px solid rgba(255,255,255,.85)}
 @keyframes ping{0%{box-shadow:0 0 0 0 rgba(255,122,46,.75)}100%{box-shadow:0 0 0 30px rgba(255,122,46,0)}}
+.tower.nudge::before{animation:tnudge .5s ease-in-out 2}
+@keyframes tnudge{0%,100%{transform:scale(1);background:transparent}50%{transform:scale(1.35);background:rgba(255,255,255,.35)}}
 .hint{position:absolute;left:0;right:0;top:calc(50% + 50px);text-align:center;font-size:13px;letter-spacing:.3em;text-transform:uppercase;
   color:#fff;text-shadow:0 1px 12px rgba(0,0,0,.6);opacity:0;transition:opacity .6s}
 #sky.in .hint.on{opacity:.95;transition:opacity .8s ease 2.4s}

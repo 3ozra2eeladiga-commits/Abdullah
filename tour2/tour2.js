@@ -141,19 +141,21 @@
      и сразу без склейки летит дальше: последний кадр каждого куска = первый кадр следующего.
      Новая остановка = строка в STOPS + файлы f/idleN.mp4 (туда-обратно), f/backN.mp4 (обратно), f/goN.mp4 (перелёт в неё) */
   var STOPS = [
-    { k: 'ЖК', t: 'Новый Квартал', s: 'Моздок · ул. Шевченко, 20' },
-    { k: 'ДВОР', t: 'Без машин', s: 'Детская площадка · сад · свет' },
-    { k: 'КРОВЛЯ', t: 'Терраса', s: 'Лаунж · перголы · закат над городом' }
+    { k: 'ЖК', t: 'Новый Квартал', s: 'Моздок · ул. Шевченко, 20', back: true },
+    { k: 'ДВОР', t: 'Без машин', s: 'Детская площадка · сад · свет', go: ['go1'] },
+    { k: 'КРОВЛЯ', t: 'Терраса', s: 'Лаунж · перголы · закат над городом', go: ['go2a', 'go2b'] },
+    { k: 'КРОВЛЯ', t: 'Вечера на крыше', s: 'Кино под открытым небом', go: ['go3'] },
+    { k: 'ФАСАД', t: 'Стеклянная башня', s: '8 этажей · сдача I кв. 2028', go: ['go4'] }
   ];
-  var FV = '?v=36';
+  var FV = '?v=37';
   var Fly = (function () {
     var box = $('fly'), poster = $('flyPoster'), tower = $('tower'), hint = $('hint'), cap = $('cap'), dotsEl = $('dots');
-    var vids = {}, cur = 0, busy = false;
+    var vids = {}, cur = 0, busy = false, nudgeT = null;
     dotsEl.innerHTML = STOPS.map(function () { return '<i></i>'; }).join('');
-    function vid(name, loop) {                 // видео создаём по мере надобности и держим загруженными
+    function vid(name) {                       // видео создаём по мере надобности и держим загруженными
       if (vids[name]) return vids[name];
       var v = document.createElement('video');
-      v.className = 'fv'; v.muted = true; v.playsInline = true; v.setAttribute('playsinline', ''); v.preload = 'auto'; v.loop = !!loop;
+      v.className = 'fv'; v.muted = true; v.playsInline = true; v.setAttribute('playsinline', ''); v.preload = 'auto';
       v.src = 'f/' + name + '.mp4' + FV; box.appendChild(v); vids[name] = v; return v;
     }
     function only(el) { [].forEach.call(box.children, function (x) { x.classList.toggle('on', x === el); }); }
@@ -163,43 +165,65 @@
     }
     function run(v) { var p = v.play(); if (p && p.catch) p.catch(function () {}); }
     function caption(i) {
-      cap.classList.remove('on');
-      setTimeout(function () { $('capK').textContent = STOPS[i].k; $('capT').textContent = STOPS[i].t; $('capS').textContent = STOPS[i].s; cap.classList.add('on'); }, 450);
+      $('capK').textContent = STOPS[i].k; $('capT').textContent = STOPS[i].t; $('capS').textContent = STOPS[i].s;
+      cap.classList.add('on');
       [].forEach.call(dotsEl.children, function (d, j) { d.classList.toggle('on', j === i); });
     }
-    function preload(i) { vid('idle' + i, true); vid('back' + i); if (i + 1 < STOPS.length) vid('go' + (i + 1)); }
+    function preload(i) {
+      vid('idle' + i); if (STOPS[i].back) vid('back' + i);
+      if (STOPS[i + 1]) STOPS[i + 1].go.forEach(vid);
+    }
+    // никто не нажимает — каждые 15 с кнопка дважды вспыхивает со звуком
+    function nudge() {
+      clearTimeout(nudgeT);
+      nudgeT = setTimeout(function () {
+        if (busy || !tower.classList.contains('on')) return;
+        tower.classList.remove('nudge'); void tower.offsetWidth; tower.classList.add('nudge');
+        var n = ac ? ac.currentTime : 0; play('blip', n + 0.05, 0.4); play('blip', n + 0.55, 0.4);
+        nudge();
+      }, 15000);
+    }
     function arrive(i) {                       // прилетели на остановку i: плавание + кнопка
       cur = i; busy = false; preload(i);
-      var v = vid('idle' + i, true); v.currentTime = 0; v.playbackRate = 1; run(v);
+      var v = vid('idle' + i); v.loop = true; v.currentTime = 0; v.playbackRate = 1; run(v);
       frame(v, function () { if (!busy && cur === i) only(v); });
       caption(i);
-      if (i + 1 < STOPS.length) { tower.classList.add('on'); if (i === 0) hint.classList.add('on'); }
-      else later(function () { soon.classList.add('on'); }, 3000);
+      if (STOPS[i + 1]) { tower.classList.add('on'); if (i === 0) hint.classList.add('on'); nudge(); }
+      else later(function () { soon.classList.add('on'); }, 3500);
     }
     function prep() { preload(0); }
-    function start() { only(poster); [].forEach.call(box.querySelectorAll('video'), function (v) { try { v.load(); } catch (e) {} }); arrive(0); }
+    function start() { only(poster); arrive(0); }
+    function chain(list, k, n) {               // перелёт: куски подряд, каждый начинается с последнего кадра предыдущего
+      var v = vid(list[k]); v.currentTime = 0; v.playbackRate = 1; run(v);
+      frame(v, function () {
+        only(v);
+        [].forEach.call(box.querySelectorAll('video'), function (x) { if (x !== v && !x.paused) x.pause(); });
+        if (k === 0) [].forEach.call(dotsEl.children, function (d, j) { d.classList.toggle('on', j === n); });
+      });
+      v.onended = function () { v.onended = null; if (k + 1 < list.length) chain(list, k + 1, n); else arrive(n); };
+    }
     function go() {
-      if (busy || cur + 1 >= STOPS.length) return; busy = true;
+      if (busy || !STOPS[cur + 1]) return; busy = true; clearTimeout(nudgeT);
       play('click', 0, 1); play('swoop', 0, 0.7, PEAK.swoop - 1.2);
-      tower.classList.remove('on'); hint.classList.remove('on'); cap.classList.remove('on');
-      var idle = vid('idle' + cur, true), back = vid('back' + cur), next = vid('go' + (cur + 1)), n = cur + 1;
-      var T = back.duration || 5, L = idle.duration || 2 * T, t = idle.currentTime || 0;
-      var pos = t < L / 2 ? t : L - t;                       // где сейчас камера на остановке
-      back.playbackRate = 2.2;
-      back.onseeked = function () {
-        back.onseeked = null; run(back);
-        frame(back, function () { only(back); idle.pause(); });
-      };
-      back.onended = function () {
-        next.currentTime = 0; run(next);
-        frame(next, function () { only(next); back.pause(); });
-      };
-      next.onended = function () { arrive(n); };
-      back.currentTime = Math.max(0, Math.min(T - 0.05, T - pos));
+      tower.classList.remove('on', 'nudge'); hint.classList.remove('on'); cap.classList.remove('on');
+      var n = cur + 1, list = STOPS[n].go, idle = vid('idle' + cur);
+      if (STOPS[cur].back) {                   // небо: плавание туда-обратно — возвращаемся обратным видео от текущей точки
+        var back = vid('back' + cur), T = back.duration || 5, L = idle.duration || 2 * T, t = idle.currentTime || 0;
+        var pos = t < L / 2 ? t : L - t;
+        back.playbackRate = 2.2;
+        back.onseeked = function () { back.onseeked = null; run(back); frame(back, function () { only(back); idle.pause(); }); };
+        back.onended = function () { back.onended = null; chain(list, 0, n); };
+        back.currentTime = Math.max(0, Math.min(T - 0.05, T - pos));
+      } else {                                 // петля: быстро доигрываем до её конца (= исходная точка) и летим дальше
+        idle.loop = false; idle.playbackRate = 3;
+        if (idle.paused || idle.ended) chain(list, 0, n);
+        else idle.onended = function () { idle.onended = null; chain(list, 0, n); };
+      }
     }
     function stop() {
+      clearTimeout(nudgeT);
       [].forEach.call(box.querySelectorAll('video'), function (v) { try { v.pause(); v.onended = v.onseeked = null; } catch (e) {} });
-      busy = false; cur = 0; only(poster); cap.classList.remove('on'); tower.classList.remove('on'); hint.classList.remove('on');
+      busy = false; cur = 0; only(poster); cap.classList.remove('on'); tower.classList.remove('on', 'nudge'); hint.classList.remove('on');
     }
     tower.addEventListener('click', go);
     return { prep: prep, start: start, stop: stop };
