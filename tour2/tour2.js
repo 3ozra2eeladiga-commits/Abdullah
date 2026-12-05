@@ -138,54 +138,68 @@
   /* ---------- полёт дрона ----------
      остановка = видео, которое плывёт туда-обратно (кадр никогда не стоит);
      нажали — камера плавно возвращается к исходной точке остановки (обратное видео, ускоренно)
-     и сразу без склейки летит дальше: последний кадр каждого куска = первый кадр следующего */
+     и сразу без склейки летит дальше: последний кадр каждого куска = первый кадр следующего.
+     Новая остановка = строка в STOPS + файлы f/idleN.mp4 (туда-обратно), f/backN.mp4 (обратно), f/goN.mp4 (перелёт в неё) */
+  var STOPS = [
+    { k: 'ЖК', t: 'Новый Квартал', s: 'Моздок · ул. Шевченко, 20' },
+    { k: 'ДВОР', t: 'Без машин', s: 'Детская площадка · сад · свет' },
+    { k: 'КРОВЛЯ', t: 'Терраса', s: 'Лаунж · перголы · закат над городом' }
+  ];
+  var FV = '?v=36';
   var Fly = (function () {
-    var V = { idle: $('vIdle0'), back: $('vBack0'), go: $('vGo1') }, poster = $('flyPoster'), end = $('flyEnd');
-    var tower = $('tower'), hint = $('hint'), cap = $('cap'), dots = $('dots').children, busy = false;
-    var all = [poster, V.idle, V.back, V.go, end];
-    function only(el) { all.forEach(function (x) { x.classList.toggle('on', x === el); }); }
+    var box = $('fly'), poster = $('flyPoster'), tower = $('tower'), hint = $('hint'), cap = $('cap'), dotsEl = $('dots');
+    var vids = {}, cur = 0, busy = false;
+    dotsEl.innerHTML = STOPS.map(function () { return '<i></i>'; }).join('');
+    function vid(name, loop) {                 // видео создаём по мере надобности и держим загруженными
+      if (vids[name]) return vids[name];
+      var v = document.createElement('video');
+      v.className = 'fv'; v.muted = true; v.playsInline = true; v.setAttribute('playsinline', ''); v.preload = 'auto'; v.loop = !!loop;
+      v.src = 'f/' + name + '.mp4' + FV; box.appendChild(v); vids[name] = v; return v;
+    }
+    function only(el) { [].forEach.call(box.children, function (x) { x.classList.toggle('on', x === el); }); }
     function frame(v, fn) {        // ждём, пока кадр реально нарисован, — только тогда переключаем (без мигания)
       if (v.requestVideoFrameCallback) v.requestVideoFrameCallback(function () { fn(); });
       else setTimeout(fn, 60);
     }
-    function prep() { [V.idle, V.back, V.go].forEach(function (v) { try { v.load(); } catch (e) {} }); }
-    function start() {
-      busy = false; only(poster);
-      cap.classList.add('on'); tower.classList.add('on'); hint.classList.add('on');
-      [].forEach.call(dots, function (d, i) { d.classList.toggle('on', i === 0); });
-      V.idle.currentTime = 0; V.idle.playbackRate = 1;
-      var p = V.idle.play(); if (p && p.catch) p.catch(function () {});
-      frame(V.idle, function () { if (!busy) only(V.idle); });
+    function run(v) { var p = v.play(); if (p && p.catch) p.catch(function () {}); }
+    function caption(i) {
+      cap.classList.remove('on');
+      setTimeout(function () { $('capK').textContent = STOPS[i].k; $('capT').textContent = STOPS[i].t; $('capS').textContent = STOPS[i].s; cap.classList.add('on'); }, 450);
+      [].forEach.call(dotsEl.children, function (d, j) { d.classList.toggle('on', j === i); });
     }
+    function preload(i) { vid('idle' + i, true); vid('back' + i); if (i + 1 < STOPS.length) vid('go' + (i + 1)); }
+    function arrive(i) {                       // прилетели на остановку i: плавание + кнопка
+      cur = i; busy = false; preload(i);
+      var v = vid('idle' + i, true); v.currentTime = 0; v.playbackRate = 1; run(v);
+      frame(v, function () { if (!busy && cur === i) only(v); });
+      caption(i);
+      if (i + 1 < STOPS.length) { tower.classList.add('on'); if (i === 0) hint.classList.add('on'); }
+      else later(function () { soon.classList.add('on'); }, 3000);
+    }
+    function prep() { preload(0); }
+    function start() { only(poster); [].forEach.call(box.querySelectorAll('video'), function (v) { try { v.load(); } catch (e) {} }); arrive(0); }
     function go() {
-      if (busy) return; busy = true;
+      if (busy || cur + 1 >= STOPS.length) return; busy = true;
       play('click', 0, 1); play('swoop', 0, 0.7, PEAK.swoop - 1.2);
       tower.classList.remove('on'); hint.classList.remove('on'); cap.classList.remove('on');
-      var T = V.back.duration || 5, t = V.idle.currentTime || 0, L = V.idle.duration || 2 * T;
+      var idle = vid('idle' + cur, true), back = vid('back' + cur), next = vid('go' + (cur + 1)), n = cur + 1;
+      var T = back.duration || 5, L = idle.duration || 2 * T, t = idle.currentTime || 0;
       var pos = t < L / 2 ? t : L - t;                       // где сейчас камера на остановке
-      V.back.playbackRate = 2.2;
-      V.back.currentTime = Math.max(0, Math.min(T - 0.05, T - pos));
-      V.back.onseeked = function () {
-        V.back.onseeked = null;
-        var p = V.back.play(); if (p && p.catch) p.catch(function () {});
-        frame(V.back, function () { only(V.back); V.idle.pause(); });
+      back.playbackRate = 2.2;
+      back.onseeked = function () {
+        back.onseeked = null; run(back);
+        frame(back, function () { only(back); idle.pause(); });
       };
-      V.back.onended = function () {
-        V.go.currentTime = 0;
-        var p = V.go.play(); if (p && p.catch) p.catch(function () {});
-        frame(V.go, function () { only(V.go); dots[0].classList.remove('on'); dots[1].classList.add('on'); });
+      back.onended = function () {
+        next.currentTime = 0; run(next);
+        frame(next, function () { only(next); back.pause(); });
       };
-      V.go.onended = function () {
-        only(end);                                            // последний кадр, дальше он медленно плывёт
-        $('capK').textContent = 'ДВОР'; $('capT').textContent = 'Без машин'; $('capS').textContent = 'Детская площадка · сад · свет';
-        cap.classList.add('on');
-        later(function () { soon.classList.add('on'); }, 2600);
-      };
+      next.onended = function () { arrive(n); };
+      back.currentTime = Math.max(0, Math.min(T - 0.05, T - pos));
     }
     function stop() {
-      [V.idle, V.back, V.go].forEach(function (v) { try { v.pause(); v.onended = v.onseeked = null; } catch (e) {} });
-      busy = false; only(poster); cap.classList.remove('on'); tower.classList.remove('on'); hint.classList.remove('on');
-      $('capK').textContent = 'ЖК'; $('capT').textContent = 'Новый Квартал'; $('capS').textContent = 'Моздок · ул. Шевченко, 20';
+      [].forEach.call(box.querySelectorAll('video'), function (v) { try { v.pause(); v.onended = v.onseeked = null; } catch (e) {} });
+      busy = false; cur = 0; only(poster); cap.classList.remove('on'); tower.classList.remove('on'); hint.classList.remove('on');
     }
     tower.addEventListener('click', go);
     return { prep: prep, start: start, stop: stop };
