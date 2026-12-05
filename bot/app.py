@@ -1698,6 +1698,11 @@ def preview(site, path="index.html"):
         folder = os.path.join(_REPO_ROOT, PREVIEW_FALLBACK[site])
     resp = send_from_directory(folder, path)
     resp.headers["X-Robots-Tag"] = "noindex"   # предпросмотр не должен попадать в поиск
+    if site == "tour2" and re.search(r"\.(mp4|jpg)$", path):
+        # тур на gradosfera.com/tour2/ берёт тяжёлые видео и панорамы отсюда (хостинг сайта не нагружается);
+        # у файлов в ссылке номер версии — можно кэшировать надолго
+        resp.headers["Access-Control-Allow-Origin"] = "*"
+        resp.headers["Cache-Control"] = "public, max-age=31536000, immutable"
     return resp
 
 

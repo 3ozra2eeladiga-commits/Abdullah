@@ -1,0 +1,9 @@
+# gradosfera.com/tour2/ — страница тура лежит на хостинге, а тяжёлые видео и панорамы берутся с сервера бота.
+# Поэтому здесь своя политика безопасности: та же, что у сайта, плюс разрешён сервер 186-246-61-173.sslip.io.
+<IfModule mod_headers.c>
+  Header always set Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://186-246-61-173.sslip.io; media-src 'self' blob: https://186-246-61-173.sslip.io; connect-src 'self' https://186-246-61-173.sslip.io; font-src 'self'; worker-src 'self'; manifest-src 'self'; frame-ancestors 'self'; base-uri 'self'; form-action 'self'; object-src 'none'"
+  <FilesMatch "^sw\.js$">
+    Header set Cache-Control "no-cache, must-revalidate"
+  </FilesMatch>
+</IfModule>
+AddType application/manifest+json .webmanifest

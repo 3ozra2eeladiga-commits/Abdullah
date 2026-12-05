@@ -101,7 +101,7 @@ window.NKPano = (function () {
   function tex(src, cb) {
     if (texCache[src]) { if (texCache[src].ok) cb(texCache[src].t); else texCache[src].wait.push(cb); return; }
     var o = texCache[src] = { ok: false, wait: [cb] };
-    o.t = new THREE.TextureLoader().load(BASE + src, function () { o.ok = true; o.wait.forEach(function (f) { f(o.t); }); o.wait = []; });
+    o.t = new THREE.TextureLoader().load((window.NK_CDN || BASE) + src, function () { o.ok = true; o.wait.forEach(function (f) { f(o.t); }); o.wait = []; });
     o.t.wrapS = THREE.RepeatWrapping; o.t.repeat.x = -1;
     if ('colorSpace' in o.t) o.t.colorSpace = 'srgb'; else o.t.encoding = THREE.sRGBEncoding;
     o.t.anisotropy = R.capabilities.getMaxAnisotropy();

@@ -196,6 +196,10 @@
       back: { to: 4, via: ['pout'] }, pins: [],
       panel: { t: 'Паркинг', rows: [['Тип', 'подземный, тёплый'], ['Въезд', 'из-под двора'], ['Лифт', 'с паркинга на этаж'], ['Двор', 'остаётся без машин']] } }
   };
+  // на gradosfera.com страница тура лежит на хостинге сайта, а тяжёлые видео и панорамы (≈67 МБ) берутся с нашего сервера —
+  // хостинг сайта они не нагружают; один раз скачались — дальше лежат в памяти телефона
+  var CDN = /(^|\.)gradosfera\.com$/.test(location.hostname) ? 'https://186-246-61-173.sslip.io/preview/tour2/' : '';
+  window.NK_CDN = CDN;
   var FV = '?v=54';
   var Fly = (function () {
     // Два видео-слоя (А/Б): следующий кусок грузится в скрытый слой и показывается, только когда его кадр реально нарисован.
@@ -223,7 +227,7 @@
     var TOTAL = 0, got = {}, allDone = false, onAll = [];
     MAIN.forEach(function (k) { TOTAL += SIZE[k]; got[k] = 0; });
     var VER = { go2a: 3, go2b: 4, go3: 4, idle2: 3, go4: 2, idle4: 2 };    // поменяли один кусок — поднять его номер здесь (скачается только он)
-    function url(n) { return 'f/' + n + '.mp4?vv=' + VV + (VER[n] ? '.' + VER[n] : ''); }
+    function url(n) { return CDN + 'f/' + n + '.mp4?vv=' + VV + (VER[n] ? '.' + VER[n] : ''); }
     function progress() {
       var sum = 0; for (var k in got) sum += Math.min(got[k], SIZE[k]);
       var p = Math.min(100, Math.floor(sum / TOTAL * 100));
@@ -269,7 +273,7 @@
       (function next() {
         if (i >= ks.length) { panoDone = true; cb(); return; }
         var k = ks[i++];
-        fetch(k).then(function (r) { return r.blob(); }).then(function () { count(k); next(); }).catch(function () { count(k); next(); });
+        fetch(CDN + k).then(function (r) { return r.blob(); }).then(function () { count(k); next(); }).catch(function () { count(k); next(); });
       })();
     }
     function pump() {                          // скачиваем по одному, по порядку полёта
