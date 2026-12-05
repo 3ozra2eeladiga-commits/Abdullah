@@ -68,11 +68,11 @@
   function stopAll() { live.forEach(function (s) { try { s.stop(); } catch (e) {} }); live = []; music = null; }
   function fadeMusic(to, at, tc) { if (music && ac) { try { music.gain.setTargetAtTime(to, Math.max(at || 0, ac.currentTime), tc); } catch (e) {} } }
   var music = null;
-  // фоновая музыка тура (после «Войти», играет всё время): Kevin MacLeod — «Clean Soul», incompetech.com, CC BY 4.0
+  // фоновая музыка тура (после «Войти», играет всё время): Kevin MacLeod — «Wholesome», incompetech.com, CC BY 4.0
   var bgEl = null;
   function bgStart() {
     bgStop(); if (!ac) return;
-    var a = new Audio('s/tour-music.mp3'); a.loop = true; a.preload = 'auto'; a.setAttribute('playsinline', '');
+    var a = new Audio('s/tour-music.mp3?m=2'); a.loop = true; a.preload = 'auto'; a.setAttribute('playsinline', '');
     try {
       var g = ac.createGain(); g.gain.value = 0; ac.createMediaElementSource(a).connect(g); g.connect(master);
       g.gain.setTargetAtTime(0.6, ac.currentTime + 0.4, 1.5);          // мягко нарастает
@@ -196,7 +196,7 @@
       back: { to: 4, via: ['pout'] }, pins: [],
       panel: { t: 'Паркинг', rows: [['Тип', 'подземный, тёплый'], ['Въезд', 'из-под двора'], ['Лифт', 'с паркинга на этаж'], ['Двор', 'остаётся без машин']] } }
   };
-  var FV = '?v=53';
+  var FV = '?v=54';
   var Fly = (function () {
     // Два видео-слоя (А/Б): следующий кусок грузится в скрытый слой и показывается, только когда его кадр реально нарисован.
     // Все куски заранее скачиваются в память по очереди (iPhone сам заранее не грузит) — поэтому нажатие срабатывает сразу.
