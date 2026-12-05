@@ -4,7 +4,7 @@
   var gate = $('gate'), intro = $('intro'), sky = $('sky');
   var vid = $('vid'), enter = $('enter'), skip = $('skip');
   var flash = $('flash'), soon = $('soon');
-  var BTN_AT = 8.3;            // секунда видео, когда появляется кнопка
+  var BTN_AT = 14.2;            // секунда видео, когда появляется кнопка
   var timers = [];
 
   function snd(src, vol) { var a = new Audio(src); a.preload = 'auto'; a.volume = vol; return a; }
