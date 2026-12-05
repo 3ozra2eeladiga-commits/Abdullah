@@ -200,7 +200,7 @@
   // хостинг сайта они не нагружают; один раз скачались — дальше лежат в памяти телефона
   var CDN = /(^|\.)gradosfera\.com$/.test(location.hostname) ? 'https://186-246-61-173.sslip.io/preview/tour2/' : '';
   window.NK_CDN = CDN;
-  var FV = '?v=55';
+  var FV = '?v=56';
   var Fly = (function () {
     // Два видео-слоя (А/Б): следующий кусок грузится в скрытый слой и показывается, только когда его кадр реально нарисован.
     // Все куски заранее скачиваются в память по очереди (iPhone сам заранее не грузит) — поэтому нажатие срабатывает сразу.
@@ -269,7 +269,7 @@
         .catch(function () { delete loading[n]; count(n); return url(n); }));
     }
     // панорамы паркинга — тоже до старта (в кэш браузера), чтобы паркинг открывался сразу
-    var PANO = { 'pano/p1.jpg?v=1': 1292062, 'pano/p2.jpg?v=1': 1225178, 'pano/p3.jpg?v=1': 1358328 }, panoDone = false;
+    var PANO = { 'pano/p1.jpg?v=1': 1292062, 'pano/p2.jpg?v=2': 1593677, 'pano/p3.jpg?v=1': 1358328 }, panoDone = false;
     Object.keys(PANO).forEach(function (k) { TOTAL += PANO[k]; got[k] = 0; SIZE[k] = PANO[k]; });
     function loadPano(cb) {
       var ks = Object.keys(PANO), i = 0;
@@ -409,9 +409,10 @@
         backBtn.classList.remove('on'); pinsEl.classList.remove('on'); tip.classList.remove('on'); aptsOff(); return;
       }
       $('load').classList.remove('on');
-      if (has(nd.next)) { $('towerT').innerHTML = (nd.next.l || 'Дальше') + ' <em>›</em>'; tower.classList.add('on'); if (cur === 0) hint.classList.add('on'); nudge(); }
+      var t = ac ? ac.currentTime : 0;          // кнопки появляются по очереди — каждая со своим мягким звуком
+      if (has(nd.next)) { $('towerT').innerHTML = (nd.next.l || 'Дальше') + ' <em>›</em>'; tower.classList.add('on'); if (cur === 0) hint.classList.add('on'); nudge(); play('appear', t + 0.4, 0.3); }
       if (has(nd.back)) backBtn.classList.add('on');
-      pins(cur); if (pinsEl.children.length) pinsEl.classList.add('on');
+      pins(cur); if (pinsEl.children.length) { pinsEl.classList.add('on'); for (var j = 0; j < pinsEl.children.length; j++) play('appear', t + 0.95 + j * 0.35, 0.2); }
       if (nd.apts) aptsOn();
     }
     // фасад: контуры квартир по этажам (кадр 1920×1080, svg «slice» = как видео «cover»).
@@ -520,7 +521,7 @@
   $('again').addEventListener('click', reset);
 
   // iPhone/iPad в браузере: маленькая подсказка, как открыть на весь экран (начало всё равно показывается всегда)
-  if (ios && !standalone) $('gateIos').classList.add('on');
+  // подсказка «как установить на экран» — в js/install.js (под каждое устройство, установившим не показывается)
 
   // вышли из программы (свернули, заблокировали) — звук сразу тихо выключаем, при возвращении всё сначала
   // вышли из программы: звук плавно гасим за доли секунды (резкий обрыв и даёт неприятный щелчок),

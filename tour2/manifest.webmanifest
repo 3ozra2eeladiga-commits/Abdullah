@@ -8,7 +8,23 @@
   "background_color": "#f3f0e9",
   "theme_color": "#f3f0e9",
   "icons": [
-    {"src": "m/icon-192.png", "sizes": "192x192", "type": "image/png"},
-    {"src": "m/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}
+    {
+      "src": "m/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "m/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ],
+  "id": "./",
+  "related_applications": [
+    {
+      "platform": "webapp",
+      "url": "https://gradosfera.com/tour2/manifest.webmanifest"
+    }
   ]
 }

@@ -1,0 +1,132 @@
+/* «Установите тур на экран»: подсказка под устройство (iPhone/iPad, Android/Samsung, Mac, компьютер).
+   Показывается только тем, кто ещё не установил. Открыли с главного экрана или установили — больше не показываем.
+   Android/компьютер с Chrome/Edge — одна кнопка «Установить» (системное окно). Остальным — шаги с картинками. */
+(function () {
+  'use strict';
+  var KEY = 'nk-installed', ua = navigator.userAgent;
+  var standalone = navigator.standalone || (window.matchMedia && matchMedia('(display-mode: standalone), (display-mode: fullscreen), (display-mode: minimal-ui)').matches);
+  function mark() { try { localStorage.setItem(KEY, '1'); } catch (e) {} }
+  function seen() { try { return localStorage.getItem(KEY) === '1'; } catch (e) { return false; } }
+  if (standalone) { mark(); return; }                       // открыто как программа — подсказка не нужна
+  if (seen()) return;
+
+  var ios = /iP(hone|ad|od)/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  var ipad = /iPad/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  var iosOther = ios && /CriOS|FxiOS|EdgiOS|YaBrowser|OPiOS/.test(ua);
+  var android = /Android/.test(ua), samsung = /SamsungBrowser/.test(ua), yandex = /YaBrowser/.test(ua);
+  var mac = !ios && /Macintosh/.test(ua), safari = /Safari/.test(ua) && !/Chrome|Chromium|CriOS|Edg|OPR|YaBrowser/.test(ua);
+  var firefox = /Firefox|FxiOS/.test(ua);
+  var dev = ios ? (ipad ? 'iPad' : 'iPhone') : android ? 'телефон' : mac ? 'Mac' : 'компьютер';
+
+  // картинки-значки: точно как кнопки в браузере
+  var I = {
+    share: '<svg viewBox="0 0 24 24"><path d="M12 3v12M8 7l4-4 4 4" /><path d="M7 10H5.5A1.5 1.5 0 0 0 4 11.5v8A1.5 1.5 0 0 0 5.5 21h13a1.5 1.5 0 0 0 1.5-1.5v-8A1.5 1.5 0 0 0 18.5 10H17"/></svg>',
+    plus: '<svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 8v8M8 12h8"/></svg>',
+    dots: '<svg viewBox="0 0 24 24" class="f"><circle cx="12" cy="5" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="12" cy="19" r="1.8"/></svg>',
+    hdots: '<svg viewBox="0 0 24 24" class="f"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>',
+    menu: '<svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg>',
+    inst: '<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M12 8v6M9 11l3 3 3-3M8 21h8"/></svg>',
+    home: '<svg viewBox="0 0 24 24"><rect x="6" y="2.5" width="12" height="19" rx="3"/><rect x="9" y="7" width="6" height="6" rx="1.5" class="f"/></svg>',
+    ok: '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>'
+  };
+  function step(n, icon, html) { return '<li><span class="ni-n">' + n + '</span><span class="ni-i">' + icon + '</span><span class="ni-t">' + html + '</span></li>'; }
+  var LAST = function (n) { return step(n, I.home, 'Готово! На главном экране появится значок <b>«Новый Квартал»</b>. Открывайте тур <b>только с него</b> — на весь экран, без загрузки.'); };
+  var steps = '', note = '';
+  if (ios && !iosOther) {
+    steps = step(1, I.share, (ipad ? 'Нажмите кнопку <b>«Поделиться»</b> — квадрат со стрелкой вверх, <b>справа вверху</b>.' : 'Нажмите кнопку <b>«Поделиться»</b> — квадрат со стрелкой вверх, <b>внизу экрана</b>.') + '<small>Не видно кнопки? Нажмите <b>⋯</b> рядом с адресом сайта, там будет «Поделиться».</small>') +
+      step(2, I.plus, 'Пролистайте список вниз и нажмите <b>«На экран „Домой“»</b>.') +
+      step(3, I.ok, 'Справа вверху нажмите <b>«Добавить»</b>.') + LAST(4);
+  } else if (iosOther) {
+    steps = step(1, I.share, 'Нажмите значок <b>«Поделиться»</b> (квадрат со стрелкой) — <b>справа в строке с адресом</b>.<small>Если его нет — откройте эту страницу в <b>Safari</b>.</small>') +
+      step(2, I.plus, 'Нажмите <b>«На экран „Домой“»</b>.') + step(3, I.ok, 'Нажмите <b>«Добавить»</b>.') + LAST(4);
+  } else if (android && samsung) {
+    steps = step(1, I.menu, 'Нажмите <b>☰ (три полоски)</b> — <b>внизу справа</b>.') +
+      step(2, I.plus, 'Нажмите <b>«Добавить страницу на»</b> → <b>«Главный экран»</b>.') + step(3, I.ok, 'Нажмите <b>«Добавить»</b>.') + LAST(4);
+  } else if (android) {
+    steps = step(1, I.dots, 'Нажмите <b>⋮ (три точки)</b> — <b>справа вверху</b>' + (yandex ? ' или внизу' : '') + '.') +
+      step(2, I.plus, 'Нажмите <b>«Установить приложение»</b> или <b>«Добавить на главный экран»</b>.') +
+      step(3, I.ok, 'Нажмите <b>«Установить»</b>.') + LAST(4);
+  } else if (mac && safari) {
+    steps = step(1, I.menu, 'Вверху экрана нажмите меню <b>«Файл»</b>.') +
+      step(2, I.plus, 'Нажмите <b>«Добавить в Dock»</b>.') + step(3, I.ok, 'Нажмите <b>«Добавить»</b>.') +
+      step(4, I.home, 'Готово! Значок <b>«Новый Квартал»</b> — в Dock внизу экрана. Открывайте тур с него.');
+  } else if (firefox) {
+    note = 'Firefox не умеет ставить сайт как программу. Откройте эту страницу в <b>Chrome</b>, <b>Edge</b> или <b>Safari</b> — или смотрите тур прямо здесь.';
+  } else {
+    steps = step(1, I.inst, 'Справа в строке с адресом нажмите значок <b>«Установить»</b> (монитор со стрелкой).<small>Нет значка? Нажмите <b>⋮</b> справа вверху → <b>«Установить»</b> (или «Приложения» → «Установить»).</small>') +
+      step(2, I.ok, 'Нажмите <b>«Установить»</b>.') +
+      step(3, I.home, 'Готово! Тур откроется отдельным окном, значок будет на рабочем столе.');
+  }
+
+  var CSS = '.ni{--f:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Onest,sans-serif;position:fixed;inset:0;z-index:200;display:flex;align-items:center;justify-content:center;padding:16px;' +
+    'background:rgba(20,20,22,.35);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);opacity:0;visibility:hidden;transition:opacity .4s ease,visibility 0s .4s;font-family:var(--f)}' +
+    '.ni.on{opacity:1;visibility:visible;transition:opacity .4s ease}' +
+    '.ni-box{width:100%;max-width:440px;max-height:100%;overflow:auto;background:rgba(250,250,252,.97);color:#1d1d1f;border-radius:24px;padding:22px 22px 18px;box-shadow:0 20px 60px rgba(0,0,0,.25);transform:translateY(14px) scale(.98);transition:transform .45s cubic-bezier(.2,.8,.2,1)}' +
+    '.ni.on .ni-box{transform:none}' +
+    '.ni-top{display:flex;gap:14px;align-items:center;margin-bottom:6px}.ni-top img{width:52px;height:52px;border-radius:12px;box-shadow:0 2px 8px rgba(0,0,0,.15);flex:none}' +
+    '.ni h3{margin:0;font-size:20px;font-weight:600;letter-spacing:-.02em;line-height:1.2}.ni p{margin:10px 0 4px;font-size:14.5px;line-height:1.4;color:#6e6e73}' +
+    '.ni ol{list-style:none;margin:14px 0 6px;padding:0;display:flex;flex-direction:column;gap:10px}' +
+    '.ni li{display:flex;gap:12px;align-items:flex-start;background:#fff;border-radius:16px;padding:12px;box-shadow:0 1px 3px rgba(0,0,0,.06)}' +
+    '.ni-n{flex:none;width:24px;height:24px;border-radius:50%;background:#0071e3;color:#fff;font-size:13px;font-weight:600;display:flex;align-items:center;justify-content:center;margin-top:8px}' +
+    '.ni-i{flex:none;width:40px;height:40px;border-radius:10px;background:#f2f2f7;display:flex;align-items:center;justify-content:center}' +
+    '.ni-i svg{width:24px;height:24px;fill:none;stroke:#0071e3;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}.ni-i svg.f,.ni-i svg .f{fill:#0071e3;stroke:none}' +
+    '.ni-t{font-size:15px;line-height:1.38;padding-top:2px}.ni-t b{font-weight:600}.ni-t small{display:block;margin-top:5px;font-size:13px;color:#6e6e73}' +
+    '.ni-btns{display:flex;flex-direction:column;gap:8px;margin-top:14px}' +
+    '.ni button{font:500 16px/1 var(--f);letter-spacing:-.01em;border:0;border-radius:14px;padding:14px;cursor:pointer;-webkit-tap-highlight-color:transparent}' +
+    '.ni-go{background:#0071e3;color:#fff}.ni-later{background:#e8e8ed;color:#1d1d1f}.ni-done{background:none;color:#0071e3;padding:8px !important;font-size:14px !important}' +
+    '.ni-arrow{position:fixed;z-index:201;width:46px;height:46px;border-radius:50%;background:#0071e3;color:#fff;display:none;align-items:center;justify-content:center;font-size:24px;box-shadow:0 6px 20px rgba(0,113,227,.45);animation:niB 1.1s ease-in-out infinite;pointer-events:none}' +
+    '.ni-arrow.on{display:flex}@keyframes niB{50%{transform:translateY(8px)}}' +
+    '.ni-chip{position:fixed;z-index:150;left:50%;bottom:calc(max(10px,env(safe-area-inset-bottom)) + 24px);transform:translateX(-50%);display:none;align-items:center;gap:8px;background:rgba(250,250,252,.92);color:#1d1d1f;border:0;border-radius:999px;padding:11px 18px;font:500 14px/1 -apple-system,BlinkMacSystemFont,"SF Pro Text",Onest,sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.16);cursor:pointer;white-space:nowrap}' +
+    '.ni-chip b{color:#0071e3;font-weight:500}.ni-chip.on{display:flex}';
+  var st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
+
+  var box = document.createElement('div'); box.className = 'ni';
+  box.innerHTML = '<div class="ni-box" role="dialog" aria-label="Установить тур">' +
+    '<div class="ni-top"><img src="m/icon-180.png" alt=""><h3>Установите тур на ' + (dev === 'компьютер' || dev === 'Mac' ? 'свой ' + dev : 'свой ' + dev) + '</h3></div>' +
+    '<p>Так тур откроется <b style="color:#1d1d1f;font-weight:600">на весь экран</b> и <b style="color:#1d1d1f;font-weight:600">сразу, без загрузки</b>. Это бесплатно и займёт 10 секунд.</p>' +
+    (note ? '<p>' + note + '</p>' : '<div class="ni-auto" hidden><div class="ni-btns"><button class="ni-go">Установить</button></div><p style="text-align:center;font-size:13px">Нажмите «Установить» — и ещё раз «Установить» в окошке.</p></div><ol>' + steps + '</ol>') +
+    '<div class="ni-btns"><button class="ni-later">Позже, смотреть сейчас</button><button class="ni-done">Я уже установил — больше не показывать</button></div></div>';
+  var chip = document.createElement('button'); chip.className = 'ni-chip'; chip.innerHTML = '＋ Установить тур на ' + dev + ' <b>Как?</b>';
+  var arrow = document.createElement('div'); arrow.className = 'ni-arrow'; arrow.textContent = '↓';
+  function add() { document.body.appendChild(box); document.body.appendChild(chip); document.body.appendChild(arrow); }
+  if (document.body) add(); else document.addEventListener('DOMContentLoaded', add);
+
+  var gate = document.getElementById('gate');
+  function onGate() { return gate && gate.classList.contains('on'); }
+  function open() { box.classList.add('on'); chip.classList.remove('on'); try { sessionStorage.setItem('nk-ins-shown', '1'); } catch (e) {} }
+  function close() { box.classList.remove('on'); arrow.classList.remove('on'); sync(); }
+  function sync() { chip.classList.toggle('on', !gone && onGate() && !box.classList.contains('on')); }
+  function point() {                                        // iPhone в Safari: стрелка прямо на кнопку «Поделиться» внизу
+    if (ios && !iosOther && !ipad) { arrow.style.left = 'calc(50% - 23px)'; arrow.style.bottom = 'max(8px, env(safe-area-inset-bottom))'; arrow.classList.add('on'); }
+  }
+  var gone = false;
+  function never() { gone = true; mark(); box.classList.remove('on'); arrow.classList.remove('on'); chip.classList.remove('on'); }
+  box.addEventListener('click', function (e) {
+    if (e.target === box || e.target.closest('.ni-later')) close();
+    else if (e.target.closest('.ni-done')) never();
+    else if (e.target.closest('.ni-go') && deferred) {
+      deferred.prompt(); deferred.userChoice.then(function (c) { if (c && c.outcome === 'accepted') never(); }).catch(function () {}); deferred = null;
+    }
+  });
+  chip.addEventListener('click', function (e) { e.stopPropagation(); open(); });
+
+  // Chrome/Edge/Samsung: системное окно установки — одной кнопкой
+  var deferred = null;
+  window.addEventListener('beforeinstallprompt', function (e) {
+    e.preventDefault(); deferred = e;
+    var a = box.querySelector('.ni-auto'); if (a) { a.hidden = false; var ol = box.querySelector('ol'); if (ol) ol.style.display = 'none'; }
+    var h = box.querySelector('.ni-auto + ol'); if (h) h.style.display = 'none';
+  });
+  window.addEventListener('appinstalled', never);
+  // Android Chrome: если уже установлен — не показываем
+  if (navigator.getInstalledRelatedApps) navigator.getInstalledRelatedApps().then(function (l) { if (l && l.length) never(); }).catch(function () {});
+
+  // первый экран: один раз за заход окно открывается само, дальше — кнопка «Установить тур» внизу
+  if (gate && window.MutationObserver) new MutationObserver(sync).observe(gate, { attributes: true, attributeFilter: ['class'] });
+  setTimeout(function () {
+    if (gone || !onGate()) return sync();
+    var shown = false; try { shown = sessionStorage.getItem('nk-ins-shown') === '1'; } catch (e) {}
+    if (!shown) open(); else sync();
+  }, 900);
+  window.NKInstall = { open: open };
+})();
