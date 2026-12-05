@@ -11,6 +11,8 @@ window.NKIntro = (function () {
   var PAPER = 0xf3f0e9, INK = 0x2e2c29;
 
   // таймлайн (секунды от старта)
+  // вся сцена растянута под музыку: знак (TL.logo) приходится ровно на финальный удар мелодии (11,55 с от касания)
+  var SP = 11.55 / 9.6;
   var TL = { plan0: 0.3, plan1: 3.0, swoop0: 2.8, swoop1: 4.9, draw0: 4.4, draw1: 8.8, logo: 9.6 };
 
   var renderer, scene, camera, clip, planLines, planCount = 0, dims, dimCount = 0, edgeMat, paperMat, grid, ink = [];
@@ -153,7 +155,7 @@ window.NKIntro = (function () {
   }
   function frame() {
     raf = requestAnimationFrame(frame);
-    var t = clock ? clock() - t0 : 0;
+    var t = clock ? (clock() - t0) / SP : 0;
     pose(t); renderer.render(scene, camera);
   }
   // clockFn — функция текущего времени в секундах (часы звука), startAt — момент старта в этих часах
@@ -162,5 +164,5 @@ window.NKIntro = (function () {
     cancelAnimationFrame(raf); frame();
   }
   function stop() { cancelAnimationFrame(raf); raf = 0; }
-  return { init: init, start: start, stop: stop, TL: TL };
+  return { init: init, start: start, stop: stop, TL: TL, SP: SP };
 })();
