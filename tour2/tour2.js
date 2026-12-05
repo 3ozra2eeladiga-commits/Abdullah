@@ -188,7 +188,7 @@
       next: { to: 4, via: ['go4'], l: 'Весь фасад' }, back: { to: 2, via: ['b3'] } },
     4: { hud: 4, k: 'ФАСАД', t: 'Стеклянная башня', s: '8 этажей · сдача I кв. 2028', idle: 'idle4',
       back: { to: 3, via: ['b4'] }, apts: true,
-      pins: [{ x: 50, y: 93, t: 'Подземный паркинг 360°', pano: 'park', l: 'подземный паркинг' }] },
+      pins: [{ x: 80, y: 91, t: 'Подземный паркинг 360°', pano: 'park', l: 'подземный паркинг' }] },
     y: { hud: 1, k: 'ДВОР', t: 'Двор без машин', s: 'Скамейки · качели · горка', idle: 'idley',
       back: { to: 1, via: ['yout'] },
       panel: { t: 'Двор без машин', rows: [['Машины', 'только под землёй'], ['Для детей', 'качели, горка'], ['Для взрослых', 'скамейки в тени'], ['Безопасность', 'закрытый двор']] } },
@@ -200,7 +200,7 @@
   // хостинг сайта они не нагружают; один раз скачались — дальше лежат в памяти телефона
   var CDN = /(^|\.)gradosfera\.com$/.test(location.hostname) ? 'https://186-246-61-173.sslip.io/preview/tour2/' : '';
   window.NK_CDN = CDN;
-  var FV = '?v=57';
+  var FV = '?v=58';
   var Fly = (function () {
     // Два видео-слоя (А/Б): следующий кусок грузится в скрытый слой и показывается, только когда его кадр реально нарисован.
     // Все куски заранее скачиваются в память по очереди (iPhone сам заранее не грузит) — поэтому нажатие срабатывает сразу.
@@ -427,9 +427,9 @@
       return '<polygon class="r' + fl[1] + '" data-j="' + j + '" style="--ad:' + ((a[0] - 2) * 0.09 + a[1] * 0.025).toFixed(3) + 's" points="' + a[2] + '"/>';
     }).join('');
     function aptClose() { card.classList.remove('on'); if (aptSel) aptSel.classList.remove('sel'); aptSel = null; }
-    function aptsOff() { aptsEl.classList.remove('on'); leg.classList.remove('on'); aptFilter(0); }
+    function aptsOff() { document.body.classList.remove('apt-mode'); aptsEl.classList.remove('on'); leg.classList.remove('on'); aptFilter(0); }
     function aptsOn() {                        // контуры проявляются этаж за этажом снизу вверх, на каждый этаж — тихий щелчок
-      aptsEl.classList.remove('on'); void aptsEl.offsetWidth; aptsEl.classList.add('on'); leg.classList.add('on');
+      aptsEl.classList.remove('on'); void aptsEl.offsetWidth; aptsEl.classList.add('on'); leg.classList.add('on'); document.body.classList.add('apt-mode');
       if (ac) for (var f = 0; f < 7; f++) key(ac.currentTime + 0.05 + f * 0.09, 0.16);
     }
     function aptFilter(r) {
