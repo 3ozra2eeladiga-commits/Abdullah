@@ -1,6 +1,6 @@
 // Офлайн: при первом открытии всё скачивается в память, дальше тур работает без интернета.
-var V = 'nk-tour-2';
-var FILES = ['./', 'index.html', 'tour2.css?v=2', 'tour2.js?v=2', 'manifest.webmanifest',
+var V = 'nk-tour-3';
+var FILES = ['./', 'index.html', 'tour2.css?v=3', 'tour2.js?v=3', 'manifest.webmanifest',
   'fonts/forum-400-cyrillic.woff2', 'fonts/onest-300-cyrillic.woff2', 'fonts/onest-500-cyrillic.woff2',
   'm/intro.mp4', 'm/intro.webm', 'm/sky.webp', 'm/click.mp3', 'm/clouds.mp3', 'm/zoom.mp3',
   'm/icon-192.png', 'm/icon-512.png', 'm/icon-180.png'];
@@ -16,6 +16,13 @@ self.addEventListener('fetch', function (e) {
   var req = e.request;
   if (req.method !== 'GET') return;
   var range = req.headers.get('range');
+  // страницу и код берём сначала из сети (чтобы сразу была новая версия), без сети — из памяти
+  if (req.mode === 'navigate' || /\.(js|css|webmanifest)(\?|$)/.test(req.url)) {
+    e.respondWith(fetch(req).then(function (r) {
+      var copy = r.clone(); caches.open(V).then(function (c) { c.put(req, copy); }); return r;
+    }).catch(function () { return caches.match(req).then(function (h) { return h || caches.match('./'); }); }));
+    return;
+  }
   e.respondWith(caches.match(req.url.split('#')[0], { ignoreSearch: false }).then(function (hit) {
     if (!hit) hit = null;
     if (hit && range) {             // видео на iPad просит кусками — отдаём кусок из памяти

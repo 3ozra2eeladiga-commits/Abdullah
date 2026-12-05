@@ -79,6 +79,10 @@
   var mq = window.matchMedia('(orientation: portrait) and (max-width: 900px)');
   var onChange = function () { if (!mq.matches) reset(); else { try { vid.pause(); } catch (e) {} } };
   if (mq.addEventListener) mq.addEventListener('change', onChange); else mq.addListener(onChange);
+  // iPhone/iPad в браузере: строку браузера сайт убрать не может — подсказываем поставить как приложение
+  var ios = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  var standalone = navigator.standalone || (window.matchMedia && matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches);
+  if (ios && !standalone) $('iosTip').classList.add('on');
   // офлайн-режим (программа без интернета)
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(function () {});
 })();
