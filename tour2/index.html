@@ -6,7 +6,7 @@
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#f3f0e9">
 <title>Новый Квартал — тур</title>
-<link rel="stylesheet" href="tour2.css?v=47">
+<link rel="stylesheet" href="tour2.css?v=49">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="m/icon-180.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -94,14 +94,14 @@
   <!-- 3. полёт дрона: остановки, на каждой кадр медленно плывёт; кнопка — полёт к следующей -->
   <section id="sky" class="scr">
     <div class="fly" id="fly">
-      <img class="fv on" id="flyPoster" src="f/p0.jpg?v=47" alt="ЖК «Новый Квартал» среди облаков">
+      <img class="fv on" id="flyPoster" src="f/p0.jpg?v=49" alt="ЖК «Новый Квартал» среди облаков">
     </div>
     <div class="veil"></div>
     <!-- фасад: контуры квартир; точки-кнопки на кадре; «Назад» -->
     <svg class="apts" id="apts" viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMid slice"></svg>
     <div class="pins" id="pins"></div>
     <div class="pin-tip" id="pinTip"></div>
-    <div class="apt-card" id="aptCard"><small id="acK">4 этаж</small><b>Квартира</b><span>Планировка, площадь и цена</span><button id="acGo">Зайти в квартиру ›</button></div>
+    <div class="apt-card" id="aptCard"><small id="acK">4 этаж</small><b>Квартира</b><span>Планировка, площадь и цена появятся здесь.</span><button id="acGo">Зайти в квартиру</button></div>
     <button class="nav-back" id="navBack" aria-label="Назад"><i>‹</i>Назад</button>
     <!-- интерфейс «программы полёта»: вкладки-точки, данные дома, телеметрия дрона -->
     <div class="hud" id="hud">
@@ -128,7 +128,7 @@
       <p>Загружаем полёт</p>
       <small>11 видео в высоком качестве · 34 МБ<br>Загружается один раз — потом тур открывается сразу</small>
     </div>
-    <button id="tower" class="tower" aria-label="Дальше"><span></span></button>
+    <button id="tower" class="tower" aria-label="Дальше"><span></span><b id="towerT">Дальше <em>›</em></b></button>
     <p class="hint" id="hint">Нажмите</p>
     <div class="soon" id="soon">Дальше — башня и выбор квартиры.<br><small>Этот шаг в работе</small>
       <button id="again" class="again">Посмотреть сначала</button></div>
@@ -150,9 +150,9 @@
   </section>
 </div>
 <script src="js/three.min.js"></script>
-<script src="js/house.js?v=47"></script>
-<script src="js/intro3d.js?v=47"></script>
-<script src="js/hud.js?v=47"></script>
-<script src="tour2.js?v=47"></script>
+<script src="js/house.js?v=49"></script>
+<script src="js/intro3d.js?v=49"></script>
+<script src="js/hud.js?v=49"></script>
+<script src="tour2.js?v=49"></script>
 </body>
 </html>

@@ -178,14 +178,14 @@
      Новая точка = строка в NODES + её видео в f/ (idle… — плавание, остальные — перелёты) + размер в SIZE. */
   var NODES = {
     0: { hud: 0, k: 'ЖК', t: 'Новый Квартал', s: 'Моздок · ул. Шевченко, 20', idle: 'idle0', ping: true,
-      next: { to: 1, via: ['go1'] } },
+      next: { to: 1, via: ['go1'], l: 'Во двор' } },
     1: { hud: 1, k: 'ДВОР', t: 'Без машин', s: 'Детская площадка · сад · свет', idle: 'idle1',
-      next: { to: 2, via: ['go2a', 'go2b'] }, back: { to: 0, via: ['b1'] },
+      next: { to: 2, via: ['go2a', 'go2b'], l: 'На крышу' }, back: { to: 0, via: ['b1'] },
       pins: [{ x: 50, y: 82, t: 'Двор без машин', go: { to: 'y', via: ['yin'] } }] },
     2: { hud: 2, k: 'КРОВЛЯ', t: 'Терраса', s: 'Лаунж · перголы · закат над городом', idle: 'idle2',
-      next: { to: 3, via: ['go3'] }, back: { to: 1, via: ['b2'] } },
+      next: { to: 3, via: ['go3'], l: 'Кино на крыше' }, back: { to: 1, via: ['b2'] } },
     3: { hud: 3, k: 'КРОВЛЯ', t: 'Вечера на крыше', s: 'Кино под открытым небом', idle: 'idle3',
-      next: { to: 4, via: ['go4'] }, back: { to: 2, via: ['b3'] } },
+      next: { to: 4, via: ['go4'], l: 'Весь фасад' }, back: { to: 2, via: ['b3'] } },
     4: { hud: 4, k: 'ФАСАД', t: 'Стеклянная башня', s: '8 этажей · сдача I кв. 2028', idle: 'idle4',
       back: { to: 3, via: ['b4'] }, apts: true,
       pins: [{ x: 50, y: 93, t: 'Подземный паркинг', go: { to: 'p', via: ['fpin'] } }] },
@@ -196,7 +196,7 @@
       back: { to: 4, via: ['pout'] }, pins: [],
       panel: { t: 'Паркинг', rows: [['Тип', 'подземный, тёплый'], ['Въезд', 'из-под двора'], ['Лифт', 'с паркинга на этаж'], ['Двор', 'остаётся без машин']] } }
   };
-  var FV = '?v=47';
+  var FV = '?v=49';
   var Fly = (function () {
     // Два видео-слоя (А/Б): следующий кусок грузится в скрытый слой и показывается, только когда его кадр реально нарисован.
     // Все куски заранее скачиваются в память по очереди (iPhone сам заранее не грузит) — поэтому нажатие срабатывает сразу.
@@ -370,7 +370,7 @@
         backBtn.classList.remove('on'); pinsEl.classList.remove('on'); tip.classList.remove('on'); aptsOff(); return;
       }
       $('load').classList.remove('on');
-      if (has(nd.next)) { tower.classList.add('on'); if (cur === 0) hint.classList.add('on'); nudge(); }
+      if (has(nd.next)) { $('towerT').innerHTML = (nd.next.l || 'Дальше') + ' <em>›</em>'; tower.classList.add('on'); if (cur === 0) hint.classList.add('on'); nudge(); }
       if (has(nd.back)) backBtn.classList.add('on');
       pins(cur); if (pinsEl.children.length) pinsEl.classList.add('on');
       if (nd.apts) aptsEl.classList.add('on');
