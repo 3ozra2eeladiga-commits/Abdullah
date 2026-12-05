@@ -6,14 +6,14 @@
   var timers = [], running = false;
 
   /* ---------- звук: Web Audio, всё по одним часам со сценой ---------- */
-  var FILES = { music: 's/music.mp3', piano: 's/piano.mp3',
+  var FILES = { music: 's/music.mp3', hit: 's/hit.mp3',
     click: 's/click.mp3', clouds: 's/clouds.mp3', zoom: 's/zoom.mp3' };
   var raw = {}, buf = {}, ac = null, master = null, live = [];
   Object.keys(FILES).forEach(function (k) {
     fetch(FILES[k]).then(function (r) { return r.arrayBuffer(); }).then(function (b) { raw[k] = b; }).catch(function () {});
   });
   function audio() {
-    if (ac) { if (ac.state === 'suspended') ac.resume(); return Promise.resolve(); }
+    if (ac) { try { master.gain.cancelScheduledValues(0); master.gain.value = 0.95; } catch (e) {} return ac.state === 'running' ? Promise.resolve() : ac.resume().catch(function () {}); }
     var C = window.AudioContext || window.webkitAudioContext; if (!C) return Promise.resolve();
     ac = new C(); master = ac.createGain(); master.gain.value = 0.95; master.connect(ac.destination);
     var o = ac.createBufferSource(); o.buffer = ac.createBuffer(1, 1, 22050); o.connect(master); o.start(0);   // iOS: «будим» звук касанием
@@ -28,8 +28,11 @@
     if (!ac || !buf[k]) return;
     var s = ac.createBufferSource(), g = ac.createGain(); s.buffer = buf[k]; g.gain.value = vol == null ? 1 : vol;
     s.connect(g); g.connect(master); s.start(Math.max(at || ac.currentTime, ac.currentTime)); live.push(s);
+    return g;
   }
-  function stopAll() { live.forEach(function (s) { try { s.stop(); } catch (e) {} }); live = []; }
+  function stopAll() { live.forEach(function (s) { try { s.stop(); } catch (e) {} }); live = []; music = null; }
+  function fadeMusic(to, at, tc) { if (music && ac) { try { music.gain.setTargetAtTime(to, Math.max(at || 0, ac.currentTime), tc); } catch (e) {} } }
+  var music = null;
 
   function show(el) { [gate, intro, sky].forEach(function (s) { s.classList.toggle('on', s === el); }); }
   function later(fn, ms) { timers.push(setTimeout(fn, ms)); }
@@ -66,10 +69,11 @@
       var I = window.NKIntro, TL = I.TL;
       var clock = ac ? function () { return ac.currentTime; } : function () { return performance.now() / 1000; };
       var t0 = clock() + 0.15;
-      // музыка: фортепиано со струнными нарастает, пока рисуется дом (пик — когда камера облетела к башне),
-      // главный аккорд той же темы — ровно на появление знака
-      play('music', t0 + TL.plan0, 0.9);
-      play('piano', t0 + TL.logo - 0.85, 0.85);
+      // музыка: спокойная современная электронная тема идёт, пока рисуется дом; на знак — глубокий мягкий удар
+      // (удар в файле на 3,6 с), потом музыка тихо продолжается под знаком
+      music = play('music', t0 + TL.plan0, 0.85);
+      play('hit', t0 + TL.logo - 3.6, 0.8);
+      fadeMusic(0.4, t0 + TL.logo + 0.4, 0.8);
       if (has3d) I.start(clock, t0, showBrand); else later(showBrand, 600);
     });
   }
@@ -83,7 +87,7 @@
 
   enter.addEventListener('click', function () {
     if (enter.classList.contains('press')) return;
-    play('click', 0, 1);
+    play('click', 0, 1); fadeMusic(0, 0, 0.35);
     if (navigator.vibrate) navigator.vibrate(12);
     enter.classList.add('press');
     later(function () { play('clouds', 0, 0.85); doFlash(); }, 220);
@@ -104,6 +108,16 @@
 
   // iPhone/iPad в браузере: маленькая подсказка, как открыть на весь экран (начало всё равно показывается всегда)
   if (ios && !standalone) $('gateIos').classList.add('on');
+
+  // вышли из программы (свернули, заблокировали) — звук сразу тихо выключаем, при возвращении всё сначала
+  function away(e) {
+    if (e && e.type === 'visibilitychange' && document.visibilityState !== 'hidden') return;
+    if (master && ac) { try { master.gain.cancelScheduledValues(ac.currentTime); master.gain.setValueAtTime(0, ac.currentTime); } catch (e) {} }
+    stopAll(); if (ac && ac.state === 'running') ac.suspend().catch(function () {});
+    reset();
+  }
+  document.addEventListener('visibilitychange', away);
+  window.addEventListener('pagehide', away);
 
   // повернули в горизонталь — всё сначала
   var mq = window.matchMedia('(orientation: portrait) and (max-width: 900px)');
