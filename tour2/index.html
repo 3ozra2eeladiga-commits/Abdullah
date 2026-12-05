@@ -6,7 +6,7 @@
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#131215">
 <title>Новый Квартал — тур</title>
-<link rel="stylesheet" href="tour2.css?v=24">
+<link rel="stylesheet" href="tour2.css?v=25">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="m/icon-180.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -32,22 +32,46 @@
     <canvas id="gl3d" class="gl3d"></canvas>
     <svg id="ink" class="ink" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
       <path class="fa" data-a="0.5" data-d="2.2" d="M40 150 L1560 150 M40 760 L1560 760 M150 40 L150 860 M1450 40 L1450 860"/>
-      <text class="tt" x="190" y="200" font-size="40" data-a="0.9" data-d="1.4">ЖК «НОВЫЙ КВАРТАЛ»</text>
-      <path class="ln" data-a="2.1" data-d="0.8" d="M190 222 L640 222"/>
-      <text x="190" y="252" font-size="17" data-a="2.4" data-d="1.2">ГЕНЕРАЛЬНЫЙ ПЛАН · М 1:500</text>
-      <g transform="translate(1385 215)"><circle class="ln" data-a="1.6" data-d="0.9" r="34"/><path class="ln" data-a="2.3" data-d="0.6" d="M0 28 L0 -44 M-10 -26 L0 -44 L10 -26"/></g>
-      <text x="1375" y="290" font-size="20" data-a="2.8" data-d="0.4">С</text>
-      <path class="ln" data-a="3.4" data-d="0.7" d="M190 430 L250 430 L290 470"/><circle class="or" data-a="4.0" data-d="0.4" cx="296" cy="476" r="5"/>
-      <text x="190" y="418" font-size="15" data-a="3.2" data-d="1.0">БАШНЯ · 9 ЭТАЖЕЙ</text>
-      <path class="ln" data-a="4.6" data-d="0.7" d="M190 560 L250 560 L285 530"/><circle class="or" data-a="5.2" data-d="0.4" cx="290" cy="525" r="5"/>
-      <text x="190" y="585" font-size="15" data-a="4.4" data-d="1.0">1 ЭТАЖ · КОММЕРЦИЯ</text>
-      <path class="ln" data-a="5.6" data-d="0.7" d="M1410 430 L1350 430 L1310 470"/><circle class="or" data-a="6.2" data-d="0.4" cx="1305" cy="476" r="5"/>
-      <text x="1410" y="418" font-size="15" text-anchor="end" data-a="5.4" data-d="1.0">КРОВЛЯ · ТЕРРАСЫ</text>
-      <path class="ln" data-a="6.1" data-d="1.1" d="M1050 690 L1410 690 L1410 800 L1050 800 Z M1050 728 L1410 728 M1050 764 L1410 764 M1290 728 L1290 800"/>
-      <text class="tt" x="1066" y="719" font-size="24" data-a="6.6" data-d="1.0">ГРАДОСФЕРА</text>
-      <text x="1066" y="752" font-size="13" data-a="7.0" data-d="1.0">МОЗДОК · УЛ. ШЕВЧЕНКО, 20</text>
-      <text x="1066" y="788" font-size="13" data-a="7.4" data-d="0.8">ФАСАД · ЛИСТ 1</text>
-      <text x="1306" y="788" font-size="13" data-a="7.7" data-d="0.5">2026</text>
+      <text class="tt" x="215" y="200" font-size="40" data-a="0.9" data-d="1.4">ЖК «НОВЫЙ КВАРТАЛ»</text>
+      <path class="ln" data-a="2.1" data-d="0.8" d="M215 222 L665 222"/>
+      <text x="215" y="252" font-size="17" data-a="2.4" data-d="1.2">ГЕНЕРАЛЬНЫЙ ПЛАН · М 1:500</text>
+      <g transform="translate(1330 215)"><circle class="ln" data-a="1.6" data-d="0.9" r="34"/><path class="ln" data-a="2.3" data-d="0.6" d="M0 28 L0 -44 M-10 -26 L0 -44 L10 -26"/></g>
+      <text x="1320" y="290" font-size="20" data-a="2.8" data-d="0.4">С</text>
+      <!-- на плане: подписи тают перед облётом -->
+      <text x="700" y="330" font-size="16" data-a="1.0" data-d="0.9" data-o="3.1">ЗАКРЫТЫЙ ДВОР · БЕЗ МАШИН</text>
+      <text x="930" y="505" font-size="16" data-a="1.82" data-d="0.8" data-o="3.1">ПОДЗЕМНЫЙ ПАРКИНГ</text>
+      <!-- выноски по дому: текст в колонках, конец выноски каждый кадр ставится на точку дома (data-p = x,z,высота в м); точки — на удары музыки -->
+      <text x="215" y="650" font-size="15" data-a="4.01" data-d="0.6">ПАРКИНГ</text>
+      <text x="215" y="668" font-size="12" data-a="4.26" data-d="0.6">ПОДЗЕМНЫЙ · ЛИФТ НА ЭТАЖ</text>
+      <path class="ln" pathLength="1" data-l="215,345,678" data-p="0,-14,0" data-a="4.4" data-d="0.5"/><circle class="or" data-p="0,-14,0" data-a="5.01" data-d="0.3" r="5"/>
+      <text x="215" y="560" font-size="15" data-a="4.61" data-d="0.6">1 ЭТАЖ</text>
+      <text x="215" y="578" font-size="12" data-a="4.86" data-d="0.6">КОММЕРЦИЯ</text>
+      <path class="ln" pathLength="1" data-l="215,345,588" data-p="0,-34,2.4" data-a="5.0" data-d="0.5"/><circle class="or" data-p="0,-34,2.4" data-a="5.38" data-d="0.3" r="5"/>
+      <text x="215" y="470" font-size="15" data-a="5.22" data-d="0.6">КВАРТИРЫ</text>
+      <text x="215" y="488" font-size="12" data-a="5.47" data-d="0.6">45,64–104,44 м²</text>
+      <path class="ln" pathLength="1" data-l="215,345,498" data-p="0,-20,11.1" data-a="5.5" data-d="0.5"/><circle class="or" data-p="0,-20,11.1" data-a="5.8" data-d="0.3" r="5"/>
+      <text x="1385" y="560" font-size="15" text-anchor="end" data-a="5.62" data-d="0.6">ПОДСВЕТКА</text>
+      <text x="1385" y="578" font-size="12" text-anchor="end" data-a="5.87" data-d="0.6">АРХИТЕКТУРНАЯ</text>
+      <path class="ln" pathLength="1" data-l="1385,1255,588" data-p="34,0,4.8" data-a="5.9" data-d="0.5"/><circle class="or" data-p="34,0,4.8" data-a="6.41" data-d="0.3" r="5"/>
+      <text x="215" y="380" font-size="15" data-a="6.0" data-d="0.6">ОКНА</text>
+      <text x="215" y="398" font-size="12" data-a="6.25" data-d="0.6">ПАНОРАМНЫЕ</text>
+      <path class="ln" pathLength="1" data-l="215,345,408" data-p="0,-30,17.4" data-a="6.4" data-d="0.5"/><circle class="or" data-p="0,-30,17.4" data-a="7.2" data-d="0.3" r="5"/>
+      <text x="1385" y="450" font-size="15" text-anchor="end" data-a="6.41" data-d="0.6">ФАСАД</text>
+      <text x="1385" y="468" font-size="12" text-anchor="end" data-a="6.66" data-d="0.6">ТЁМНЫЙ КИРПИЧ</text>
+      <path class="ln" pathLength="1" data-l="1385,1255,478" data-p="42,0,14.2" data-a="6.8" data-d="0.5"/><circle class="or" data-p="42,0,14.2" data-a="7.2" data-d="0.3" r="5"/>
+      <text x="860" y="205" font-size="15" data-a="7.0" data-d="0.6">СТЕКЛЯННАЯ БАШНЯ</text>
+      <path class="ln" pathLength="1" data-l="852,852,212" data-p="3,-3,28" data-a="7.4" data-d="0.4"/><circle class="or" data-p="3,-3,28" data-a="7.81" data-d="0.3" r="5"/>
+      <text x="215" y="290" font-size="15" data-a="7.2" data-d="0.6">8 ЭТАЖЕЙ</text>
+      <text x="215" y="308" font-size="12" data-a="7.45" data-d="0.6">БИЗНЕС-КЛАСС</text>
+      <path class="ln" pathLength="1" data-l="215,345,318" data-p="0,-44,25.5" data-a="7.6" data-d="0.5"/><circle class="or" data-p="0,-44,25.5" data-a="8.2" data-d="0.3" r="5"/>
+      <text x="1385" y="340" font-size="15" text-anchor="end" data-a="7.81" data-d="0.6">КРОВЛЯ</text>
+      <text x="1385" y="358" font-size="12" text-anchor="end" data-a="8.059999999999999" data-d="0.6">ЛАУНЖ · ТЕРРАСЫ</text>
+      <path class="ln" pathLength="1" data-l="1385,1255,368" data-p="46,-7.5,27.5" data-a="8.1" data-d="0.5"/><circle class="or" data-p="46,-7.5,27.5" data-a="8.41" data-d="0.3" r="5"/>
+      <path class="ln" data-a="8.0" data-d="0.8" d="M1035 690 L1395 690 L1395 800 L1035 800 Z M1035 728 L1395 728 M1035 764 L1395 764 M1290 764 L1290 800"/>
+      <text class="tt" x="1051" y="719" font-size="24" data-a="8.41" data-d="0.6">ГРАДОСФЕРА</text>
+      <text x="1051" y="752" font-size="13" data-a="8.57" data-d="0.6">МОЗДОК · УЛ. ШЕВЧЕНКО, 20</text>
+      <text x="1051" y="788" font-size="13" data-a="8.81" data-d="0.6">СДАЧА · I КВ. 2028</text>
+      <text x="1306" y="788" font-size="13" data-a="8.99" data-d="0.4">ЛИСТ 1</text>
       <path class="fa" data-a="1.0" data-d="2.4" d="M150 760 L560 300 M1450 150 L1080 560"/>
     </svg>
     <div class="brand" id="brand">
@@ -91,8 +115,8 @@
   </section>
 </div>
 <script src="js/three.min.js"></script>
-<script src="js/house.js?v=24"></script>
-<script src="js/intro3d.js?v=24"></script>
-<script src="tour2.js?v=24"></script>
+<script src="js/house.js?v=25"></script>
+<script src="js/intro3d.js?v=25"></script>
+<script src="tour2.js?v=25"></script>
 </body>
 </html>

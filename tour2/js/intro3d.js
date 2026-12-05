@@ -15,7 +15,7 @@ window.NKIntro = (function () {
   var SP = 10.30 / 9.6;
   var TL = { plan0: 0.3, plan1: 3.0, swoop0: 2.8, swoop1: 4.9, draw0: 4.4, draw1: 8.8, logo: 9.6 };
 
-  var renderer, scene, camera, clip, planLines, planCount = 0, dims, dimCount = 0, edgeMat, paperMat, grid, ink = [];
+  var renderer, scene, camera, clip, planLines, planCount = 0, dims, dimCount = 0, edgeMat, paperMat, grid, ink = [], pins = [];
   var t0 = -1, clock = null, raf = 0, onLogo = null, logoFired = false, ready = false, W = 1, H = 1;
   var FRONT = Math.atan2(-CZ, -CX);   // направление от центра на внешний угол, где стеклянная башня
 
@@ -102,11 +102,16 @@ window.NKIntro = (function () {
     });
 
     ink = [].slice.call(document.querySelectorAll('#ink [data-a]')).map(function (el) {
-      var len = 0; if (el.tagName !== 'text' && el.getTotalLength) { try { len = el.getTotalLength(); } catch (e) {} }
+      var len = 0; if (el.hasAttribute('pathLength')) len = 1; else if (el.tagName !== 'text' && el.getTotalLength) { try { len = el.getTotalLength(); } catch (e) {} }
       if (len) { el.style.strokeDasharray = len; el.style.strokeDashoffset = len; } else el.style.clipPath = 'inset(0 100% 0 0)';
-      return { el: el, a: +el.getAttribute('data-a'), d: +(el.getAttribute('data-d') || 0.8), len: len, last: -1 };
+      return { el: el, a: +el.getAttribute('data-a'), d: +(el.getAttribute('data-d') || 0.8), len: len, last: -1, o: +(el.getAttribute('data-o') || 0), lo: -1 };
     });
 
+    // выноски, привязанные к точкам дома
+    pins = [].slice.call(document.querySelectorAll('#ink [data-p]')).map(function (el) {
+      var p = el.getAttribute('data-p').split(',').map(Number), l = (el.getAttribute('data-l') || '').split(',').map(Number);
+      return { el: el, w: P(p[0], p[1], p[2]), l: l, circle: el.tagName === 'circle' };
+    });
     resize(); window.addEventListener('resize', resize);
     renderer.compile(scene, camera);
     ready = true; pose(0); renderer.render(scene, camera);
@@ -122,7 +127,7 @@ window.NKIntro = (function () {
   var eo = function (x) { x = Math.min(Math.max(x, 0), 1); return 1 - Math.pow(1 - x, 3); };
   var sm = function (x) { x = Math.min(Math.max(x, 0), 1); return x * x * (3 - 2 * x); };
   var lerp = function (a, b, t) { return a + (b - a) * t; };
-  var V = new T.Vector3(), TGT = new T.Vector3();
+  var V = new T.Vector3(), TGT = new T.Vector3(), PV = new T.Vector3();
 
   function pose(t) {
     // камера: сверху над листом → облёт на угол с башней → медленное кружение
@@ -132,6 +137,16 @@ window.NKIntro = (function () {
     V.set(Math.cos(a) * dist, h, Math.sin(a) * dist);
     TGT.set(0, lerp(0, YR * 0.45, s), 0);
     camera.position.copy(V); camera.lookAt(TGT);
+    camera.updateMatrixWorld();
+    if (t > 3.8) {                                     // выноски: точку дома переводим в координаты листа 1600×900 (slice)
+      var k0 = Math.max(W / 1600, H / 900), ox = (W - 1600 * k0) / 2, oy = (H - 900 * k0) / 2;
+      for (var j = 0; j < pins.length; j++) {
+        var q = pins[j]; PV.copy(q.w).project(camera);
+        var x = (((PV.x + 1) / 2) * W - ox) / k0, y = (((1 - PV.y) / 2) * H - oy) / k0;
+        if (q.circle) { q.el.setAttribute('cx', x.toFixed(1)); q.el.setAttribute('cy', y.toFixed(1)); }
+        else q.el.setAttribute('d', 'M' + q.l[0] + ' ' + q.l[2] + ' L' + q.l[1] + ' ' + q.l[2] + ' L' + x.toFixed(1) + ' ' + y.toFixed(1));
+      }
+    }
 
     // 1) лист и план карандашом
     grid.material.uniforms.uA.value = eo(t / 1.4);
@@ -147,6 +162,7 @@ window.NKIntro = (function () {
     // надписи и выноски «пишутся» от руки
     for (var i = 0; i < ink.length; i++) {
       var k = ink[i], p = sm((t - k.a) / k.d);
+      if (k.o) { var op = 1 - sm((t - k.o) / 0.4); if (op !== k.lo) { k.lo = op; k.el.style.opacity = op; } }   // data-o — когда надпись тает
       if (p === k.last) continue; k.last = p;
       if (k.len) k.el.style.strokeDashoffset = k.len * (1 - p); else k.el.style.clipPath = 'inset(0 ' + (100 - p * 100).toFixed(1) + '% 0 0)';
     }

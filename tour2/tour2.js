@@ -7,7 +7,7 @@
 
   /* ---------- звук: Web Audio, всё по одним часам со сценой ---------- */
   var FILES = { music: 's/music.mp3', enter: 's/enter.mp3', click: 's/click.mp3',
-    swoop: 's/swoop.mp3', rise: 's/rise.mp3', impact: 's/impact.mp3', clouds: 's/clouds.mp3', zoom: 's/zoom.mp3' };
+    swoop: 's/swoop.mp3', rise: 's/rise.mp3', impact: 's/impact.mp3', clouds: 's/clouds.mp3', zoom: 's/zoom.mp3', write: 's/write.mp3' };
   // где в каждом файле пик (секунды) — пик ставим ровно на момент действия
   var PEAK = { swoop: 1.6, rise: 3.25, impact: 3.6, clouds: 1.9, zoom: 2.7 };
   var raw = {}, buf = {}, ac = null, master = null, live = [];
@@ -34,6 +34,19 @@
     if (when < now) { off += now - when; when = now; }          // опоздали — начинаем с нужного места, пик не съезжает
     s.start(when, Math.min(off, s.buffer.duration - 0.01)); live.push(s);
     return g;
+  }
+  // карандаш пишет надпись: кусок записи письма ровно на время появления текста, с мягкими краями
+  var WOFF = [0.05, 2.5, 5.0, 7.0, 9.0, 11.6], wi = 0;
+  function scribble(at, dur, vol) {
+    if (!ac || !buf.write) return;
+    var s = ac.createBufferSource(), g = ac.createGain(); s.buffer = buf.write;
+    s.connect(g); g.connect(master);
+    var now = ac.currentTime, off = WOFF[wi++ % WOFF.length];
+    if (at + dur < now) return;
+    if (at < now) { off += now - at; dur -= now - at; at = now; }
+    g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(vol, at + 0.04);
+    g.gain.setValueAtTime(vol, at + Math.max(0.05, dur - 0.08)); g.gain.linearRampToValueAtTime(0, at + dur);
+    s.start(at, off); s.stop(at + dur + 0.05); live.push(s);
   }
   function stopAll() { live.forEach(function (s) { try { s.stop(); } catch (e) {} }); live = []; music = null; }
   function fadeMusic(to, at, tc) { if (music && ac) { try { music.gain.setTargetAtTime(to, Math.max(at || 0, ac.currentTime), tc); } catch (e) {} } }
@@ -80,6 +93,10 @@
       play('swoop', at((TL.swoop0 + TL.swoop1) / 2, 'swoop'), 0.7);   // камера пролетает к башне
       play('rise', at(TL.draw1, 'rise'), 0.55);                        // карандаш дорисовывает дом
       play('impact', at(TL.logo, 'impact'), 0.6);                      // появляется знак
+      [].forEach.call(document.querySelectorAll('#ink text[data-a]'), function (el) {   // каждая надпись — со звуком карандаша
+        var big = +el.getAttribute('font-size') >= 15;
+        scribble(t0 + +el.getAttribute('data-a') * SP, +(el.getAttribute('data-d') || 0.8) * SP, big ? 0.32 : 0.2);
+      });
       if (has3d) I.start(clock, t0, showBrand); else later(showBrand, 600);
     });
   }
