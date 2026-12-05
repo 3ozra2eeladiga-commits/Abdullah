@@ -117,14 +117,25 @@
   if (ios && !standalone) $('gateIos').classList.add('on');
 
   // вышли из программы (свернули, заблокировали) — звук сразу тихо выключаем, при возвращении всё сначала
+  // вышли из программы: звук плавно гасим за доли секунды (резкий обрыв и даёт неприятный щелчок),
+  // потом звук полностью закрываем — при возврате всё начинается заново с экрана «Коснитесь»
+  var leaving = false;
   function away(e) {
     if (e && e.type === 'visibilitychange' && document.visibilityState !== 'hidden') return;
-    if (master && ac) { try { master.gain.cancelScheduledValues(ac.currentTime); master.gain.setValueAtTime(0, ac.currentTime); } catch (e) {} }
-    stopAll(); if (ac && ac.state === 'running') ac.suspend().catch(function () {});
+    if (leaving) return; leaving = true;
+    var c = ac, m = master, l = live;
+    ac = null; master = null; buf = {}; live = []; music = null;
+    if (c && m) {
+      try { var n = c.currentTime; m.gain.cancelScheduledValues(n); m.gain.setValueAtTime(m.gain.value, n); m.gain.linearRampToValueAtTime(0, n + 0.03);
+        l.forEach(function (s) { try { s.stop(n + 0.05); } catch (x) {} }); } catch (x) {}
+      setTimeout(function () { try { c.close(); } catch (x) {} }, 90);
+    }
     reset();
+    setTimeout(function () { leaving = false; }, 120);
   }
   document.addEventListener('visibilitychange', away);
   window.addEventListener('pagehide', away);
+  if (ios && standalone) window.addEventListener('blur', away);   // на iPhone-программе — как только начали уходить
 
   // повернули в горизонталь — всё сначала
   var mq = window.matchMedia('(orientation: portrait) and (max-width: 900px)');
