@@ -103,8 +103,8 @@ window.NKIntro = (function () {
 
     ink = [].slice.call(document.querySelectorAll('#ink [data-a]')).map(function (el) {
       var len = 0; if (el.hasAttribute('pathLength')) len = 1; else if (el.tagName !== 'text' && el.getTotalLength) { try { len = el.getTotalLength(); } catch (e) {} }
-      if (len) { el.style.strokeDasharray = len; el.style.strokeDashoffset = len; } else el.style.clipPath = 'inset(0 100% 0 0)';
-      return { el: el, a: +el.getAttribute('data-a'), d: +(el.getAttribute('data-d') || 0.8), len: len, last: -1, o: +(el.getAttribute('data-o') || 0), lo: -1 };
+      if (len) { el.style.strokeDasharray = len; el.style.strokeDashoffset = len; } else { el.setAttribute('data-full', el.textContent); el.textContent = ''; }
+      return { el: el, full: el.getAttribute('data-full'), n: -1, a: +el.getAttribute('data-a'), d: +(el.getAttribute('data-d') || 0.8), len: len, last: -1, o: +(el.getAttribute('data-o') || 0), lo: -1 };
     });
 
     // выноски, привязанные к точкам дома
@@ -161,10 +161,14 @@ window.NKIntro = (function () {
 
     // надписи и выноски «пишутся» от руки
     for (var i = 0; i < ink.length; i++) {
-      var k = ink[i], p = sm((t - k.a) / k.d);
+      var k = ink[i], p = k.len ? sm((t - k.a) / k.d) : Math.min(Math.max((t - k.a) / k.d, 0), 1);
       if (k.o) { var op = 1 - sm((t - k.o) / 0.4); if (op !== k.lo) { k.lo = op; k.el.style.opacity = op; } }   // data-o — когда надпись тает
       if (p === k.last) continue; k.last = p;
-      if (k.len) k.el.style.strokeDashoffset = k.len * (1 - p); else k.el.style.clipPath = 'inset(0 ' + (100 - p * 100).toFixed(1) + '% 0 0)';
+      if (k.len) k.el.style.strokeDashoffset = k.len * (1 - p); else {                                         // печать по буквам; ненапечатанное — прозрачно, чтобы строка не прыгала
+        var m = Math.floor(p * k.full.length + 1e-6); if (m === k.n) continue; k.n = m;
+        k.el.textContent = k.full.slice(0, m);
+        if (m < k.full.length) { var ts = document.createElementNS('http://www.w3.org/2000/svg', 'tspan'); ts.setAttribute('fill-opacity', '0'); ts.textContent = k.full.slice(m); k.el.appendChild(ts); }
+      }
     }
 
     if (!logoFired && t >= TL.logo) { logoFired = true; if (onLogo) onLogo(); }
