@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#131215">
 <title>Новый Квартал — тур</title>
 <link rel="preload" href="m/film5.mp4" as="video" type="video/mp4">
-<link rel="stylesheet" href="tour2.css?v=7">
+<link rel="stylesheet" href="tour2.css?v=8">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="m/icon-180.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -25,8 +25,7 @@
     </button>
     <p class="gate-t">Коснитесь, чтобы начать</p>
     <p class="gate-s">лучше со звуком</p>
-    <p class="ios-tip" id="iosTip">Чтобы открыть на весь экран без строки браузера:<br>
-      <b>«Поделиться» → «На экран Домой»</b> — тур станет приложением</p>
+
   </section>
 
   <!-- 2. заставка: видео + кнопка «Войти» -->
@@ -57,6 +56,21 @@
       <button id="again" class="again">Посмотреть сначала</button></div>
   </section>
 
+  <!-- iPhone/iPad в браузере: ставим тур как приложение — тогда никаких строк браузера -->
+  <section id="install" class="scr">
+    <div class="ins-arrow"><svg viewBox="0 0 40 60"><path d="M20 58V6M6 20 20 6l14 14"/></svg></div>
+    <div class="ins-box">
+      <h2>Тур на весь экран</h2>
+      <p class="ins-sub">Установите его один раз — откроется как приложение,<br>без строк браузера и без интернета</p>
+      <ol>
+        <li><span class="n">1</span>Нажмите <span class="share"><svg viewBox="0 0 24 24"><path d="M12 15V3M7 8l5-5 5 5M5 11v9h14v-9"/></svg></span> «Поделиться»</li>
+        <li><span class="n">2</span>Выберите «На экран „Домой“»</li>
+        <li><span class="n">3</span>Откройте тур с иконки «Новый Квартал»</li>
+      </ol>
+      <button id="insSkip" class="ins-skip">Смотреть в браузере</button>
+    </div>
+  </section>
+
   <div id="flash" class="flash"></div>
 
   <!-- телефон вертикально -->
@@ -69,6 +83,6 @@
     <small>Работает только горизонтально</small>
   </section>
 </div>
-<script src="tour2.js?v=7"></script>
+<script src="tour2.js?v=8"></script>
 </body>
 </html>

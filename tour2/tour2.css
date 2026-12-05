@@ -3,7 +3,7 @@
 @font-face{font-family:Onest;font-weight:500;src:url(fonts/onest-500-cyrillic.woff2) format("woff2");font-display:swap}
 :root{--bg:#131215;--or:#ff7a2e;--or2:#ffb27a;--tx:#f2eee6}
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
-html,body{height:100%;background:var(--bg);color:var(--tx);font-family:Onest,system-ui,sans-serif;overflow:hidden;
+html,body{-webkit-text-size-adjust:100%;text-size-adjust:100%;height:100%;background:var(--bg);color:var(--tx);font-family:Onest,system-ui,sans-serif;overflow:hidden;
   -webkit-user-select:none;user-select:none}
 button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 #app{position:fixed;inset:0}
@@ -115,3 +115,21 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
   font-size:12px;line-height:1.6;letter-spacing:.04em;color:#a39d96;padding:0 24px}
 .ios-tip b{color:var(--or);font-weight:500}
 .ios-tip.on{display:block}
+
+/* установка на iPhone/iPad */
+#install{display:flex;align-items:center;justify-content:center;background:radial-gradient(60% 60% at 50% 50%,#22191a 0%,var(--bg) 75%)}
+.ins-box{text-align:center;max-width:620px;padding:0 24px}
+.ins-box h2{font-family:Forum,serif;font-weight:400;font-size:clamp(24px,4vw,40px);letter-spacing:.1em;text-transform:uppercase}
+.ins-sub{font-size:13px;line-height:1.6;color:#a8a19a;margin:8px 0 18px}
+.ins-box ol{list-style:none;display:inline-flex;flex-direction:column;gap:10px;text-align:left}
+.ins-box li{display:flex;align-items:center;gap:12px;font-size:15px;color:#efe8de}
+.ins-box .n{width:26px;height:26px;border-radius:50%;border:1.5px solid var(--or);color:var(--or);display:inline-flex;align-items:center;justify-content:center;font-size:13px;flex:none}
+.share{display:inline-flex;width:28px;height:28px;border-radius:7px;background:rgba(255,255,255,.08);align-items:center;justify-content:center}
+.share svg,.ins-arrow svg{fill:none;stroke:var(--or);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.share svg{width:18px;height:18px}
+.ins-skip{display:block;margin:20px auto 0;font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:#7f7973;padding:8px}
+.ins-arrow{position:absolute;top:10px;right:calc(8vw + 70px);width:26px;height:40px;animation:up 1.4s ease-in-out infinite;filter:drop-shadow(0 0 8px rgba(255,122,46,.8))}
+.ins-arrow svg{width:100%;height:100%}
+@keyframes up{50%{transform:translateY(-8px)}}
+@media (orientation:portrait){.ins-arrow{top:auto;bottom:14px;right:50%;margin-right:-13px;transform:rotate(180deg);animation:down 1.4s ease-in-out infinite}
+  @keyframes down{50%{transform:rotate(180deg) translateY(-8px)}}}

@@ -5,7 +5,7 @@
   var vid = $('vid'), enter = $('enter'), skip = $('skip');
   var flash = $('flash'), soon = $('soon');
   var BTN_AT = 14.2;            // секунда видео, когда появляется кнопка
-  var timers = [];
+  var timers = [], skipped = false;
 
   function snd(src, vol) { var a = new Audio(src); a.preload = 'auto'; a.volume = vol; return a; }
   var S = { click: snd('m/click.mp3', 1), clouds: snd('m/clouds.mp3', .8), zoom: snd('m/zoom.mp3', .8) };
@@ -16,7 +16,7 @@
       var p = a.play(); if (p && p.then) p.then(function () { a.pause(); a.currentTime = 0; a.volume = v; }).catch(function () { a.volume = v; });
     });
   }
-  function show(el) { [gate, intro, sky].forEach(function (s) { s.classList.toggle('on', s === el); }); }
+  function show(el) { [gate, intro, sky, $('install')].forEach(function (s) { s.classList.toggle('on', s === el); }); }
   function later(fn, ms) { timers.push(setTimeout(fn, ms)); }
   function doFlash() { flash.classList.remove('go'); void flash.offsetWidth; flash.classList.add('go'); }
 
@@ -25,7 +25,7 @@
     try { vid.pause(); vid.currentTime = 0; } catch (e) {}
     enter.classList.remove('on', 'press'); skip.classList.remove('hide');
     sky.classList.remove('in', 'zoom'); soon.classList.remove('on');
-    show(gate);
+    show(ios && !standalone && !skipped ? $('install') : gate);
   }
 
   $('gateBtn').addEventListener('click', start);
@@ -82,7 +82,9 @@
   // iPhone/iPad в браузере: строку браузера сайт убрать не может — подсказываем поставить как приложение
   var ios = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   var standalone = navigator.standalone || (window.matchMedia && matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches);
-  if (ios && !standalone) $('iosTip').classList.add('on');
+  var install = $('install');
+  if (ios && !standalone) { show(install); }
+  $('insSkip').addEventListener('click', function () { skipped = true; show(gate); });
   // офлайн-режим (программа без интернета)
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
     navigator.serviceWorker.register('sw.js').then(function (r) { r.update(); }).catch(function () {});
