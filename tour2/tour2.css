@@ -23,15 +23,16 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 
 /* 2. заставка */
 #intro{background:var(--bg)}
-.stage{position:absolute;left:50%;top:50%;width:min(100vw,177.78vh);aspect-ratio:16/9;transform:translate(-50%,-50%)}
+.stage{position:absolute;left:50%;top:50%;width:min(100vw,177.78vh);width:min(100vw,177.78dvh);aspect-ratio:16/9;transform:translate(-50%,-50%)}
 .stage video{width:100%;height:100%;display:block;background:var(--bg)}
 .enter{position:absolute;left:50%;top:72.6%;width:15.6%;height:7.04%;min-width:150px;min-height:42px;transform:translateX(-50%) scale(.9);
   border-radius:999px;border:1.5px solid var(--or);background:rgba(255,110,30,.08);
   box-shadow:0 0 18px rgba(255,122,46,.45),inset 0 0 14px rgba(255,122,46,.18);
   opacity:0;pointer-events:none;transition:opacity .7s ease,transform .7s cubic-bezier(.2,.9,.2,1.2)}
 .enter span{font-size:clamp(13px,1.55vw,22px);letter-spacing:.32em;padding-left:.32em;color:#ffece0;font-weight:300}
-.enter.on{opacity:1;transform:translateX(-50%) scale(1);pointer-events:auto;animation:breathe 2.6s ease-in-out .8s infinite}
-@keyframes breathe{50%{box-shadow:0 0 34px rgba(255,122,46,.75),inset 0 0 20px rgba(255,122,46,.3)}}
+.enter.on{opacity:1;transform:translateX(-50%) scale(1);pointer-events:auto;animation:blink 1.6s ease-in-out .7s infinite}
+@keyframes blink{0%,100%{box-shadow:0 0 10px rgba(255,122,46,.3),inset 0 0 8px rgba(255,122,46,.1);background:rgba(255,110,30,.04);border-color:rgba(255,122,46,.55)}
+50%{box-shadow:0 0 44px 6px rgba(255,122,46,.85),inset 0 0 22px rgba(255,122,46,.4);background:rgba(255,110,30,.22);border-color:#ffa060}}
 .enter:hover{background:rgba(255,110,30,.16)}
 .enter.press{animation:none;transform:translateX(-50%) scale(.93);background:rgba(255,122,46,.35);
   box-shadow:0 0 60px 10px rgba(255,122,46,.9);transition:transform .12s ease,background .12s,box-shadow .12s}

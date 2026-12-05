@@ -30,7 +30,15 @@
 
   $('gateBtn').addEventListener('click', start);
   gate.addEventListener('click', function (e) { if (e.target === gate) start(); });
+  function full() {            // на весь экран — без адресной строки браузера
+    var d = document.documentElement, f = d.requestFullscreen || d.webkitRequestFullscreen;
+    if (f && !document.fullscreenElement && !document.webkitFullscreenElement) {
+      try { var r = f.call(d, { navigationUI: 'hide' }); if (r && r.then) r.then(lock).catch(function () {}); else lock(); } catch (e) {}
+    }
+  }
+  function lock() { try { screen.orientation.lock('landscape').catch(function () {}); } catch (e) {} }
   function start() {
+    full();
     unlock();
     show(intro);
     vid.muted = false; vid.currentTime = 0;
