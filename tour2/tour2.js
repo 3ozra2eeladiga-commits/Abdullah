@@ -74,7 +74,7 @@
       var I = window.NKIntro, TL = I.TL;
       var clock = ac ? function () { return ac.currentTime; } : function () { return performance.now() / 1000; };
       var t0 = clock() + 0.15;
-      // серьёзная оркестровая музыка, нарастает — сразу с касания; сцена идёт под неё, знак — на её финальном ударе
+      // своя музыка (сделана под это начало: современная, фортепиано, бас, лёгкий ритм) — сразу с касания; сцена идёт под неё, знак — на её финальном ударе
       music = play('music', t0, 0.9);
       var SP = I.SP, at = function (sceneT, k) { return t0 + sceneT * SP - PEAK[k]; };
       play('swoop', at((TL.swoop0 + TL.swoop1) / 2, 'swoop'), 0.7);   // камера пролетает к башне
