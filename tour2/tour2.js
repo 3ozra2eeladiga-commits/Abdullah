@@ -159,7 +159,7 @@
     { k: 'КРОВЛЯ', t: 'Вечера на крыше', s: 'Кино под открытым небом', go: ['go3'] },
     { k: 'ФАСАД', t: 'Стеклянная башня', s: '8 этажей · сдача I кв. 2028', go: ['go4'] }
   ];
-  var FV = '?v=42';
+  var FV = '?v=43';
   var Fly = (function () {
     // Два видео-слоя (А/Б): следующий кусок грузится в скрытый слой и показывается, только когда его кадр реально нарисован.
     // Все куски заранее скачиваются в память по очереди (iPhone сам заранее не грузит) — поэтому нажатие срабатывает сразу.
@@ -177,10 +177,11 @@
     // видео лежат в памяти телефона (Cache Storage): скачиваются один раз, дальше тур открывается сразу.
     // Если видео поменяются — поднять VV (старый кэш удалится сам).
     var VV = '1', VC = 'nk-video-' + VV;
-    var SIZE = { idle0: 3816408, back0: 1955455, go1: 3378439, idle1: 2767907, go2a: 5949698, go2b: 6100899, idle2: 2199680, go3: 4482705, idle3: 2719797, go4: 5127345, idle4: 3408018 };
+    var SIZE = { idle0: 3816408, back0: 1955455, go1: 3378439, idle1: 2767907, go2a: 3747509, go2b: 2827574, idle2: 2199680, go3: 2956306, idle3: 2719797, go4: 5127345, idle4: 3408018 };
     var TOTAL = 0, got = {}, allDone = false, onAll = [];
     Object.keys(SIZE).forEach(function (k) { TOTAL += SIZE[k]; got[k] = 0; });
-    function url(n) { return 'f/' + n + '.mp4?vv=' + VV; }
+    var VER = { go2a: 2, go2b: 2, go3: 2 };    // поменяли один кусок — поднять его номер здесь (скачается только он)
+    function url(n) { return 'f/' + n + '.mp4?vv=' + VV + (VER[n] ? '.' + VER[n] : ''); }
     function progress() {
       var sum = 0; for (var k in got) sum += Math.min(got[k], SIZE[k]);
       var p = Math.min(100, Math.floor(sum / TOTAL * 100));
@@ -226,7 +227,11 @@
     function whenAll(fn) { if (allDone) fn(); else onAll.push(fn); }
     function load() {                          // старт загрузки — сразу при открытии страницы
       try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
-      if (window.caches) caches.keys().then(function (ks) { ks.forEach(function (k) { if (/^nk-video-/.test(k) && k !== VC) caches.delete(k); }); }).catch(function () {});
+      if (window.caches) {
+        caches.keys().then(function (ks) { ks.forEach(function (k) { if (/^nk-video-/.test(k) && k !== VC) caches.delete(k); }); }).catch(function () {});
+        var want = {}; Object.keys(SIZE).forEach(function (k) { want[new URL(url(k), location.href).href] = 1; });   // старые версии кусков — удалить
+        caches.open(VC).then(function (c) { return c.keys().then(function (rs) { rs.forEach(function (r) { if (!want[r.url]) c.delete(r); }); }); }).catch(function () {});
+      }
       pump();
     }
     function run(v) { var p = v.play(); if (p && p.catch) p.catch(function () {}); }
