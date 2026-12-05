@@ -7,7 +7,7 @@
 
   /* ---------- звук: Web Audio, всё по одним часам со сценой ---------- */
   var FILES = { music: 's/music.mp3', enter: 's/enter.mp3', click: 's/click.mp3',
-    swoop: 's/swoop.mp3', rise: 's/rise.mp3', impact: 's/impact.mp3', clouds: 's/clouds.mp3', zoom: 's/zoom.mp3', key: 's/key.mp3', blip: 's/blip.mp3' };
+    swoop: 's/swoop.mp3', rise: 's/rise.mp3', impact: 's/impact.mp3', clouds: 's/clouds.mp3', zoom: 's/zoom.mp3', key: 's/key.mp3', blip: 's/blip.mp3', appear: 's/appear.mp3' };
   // где в каждом файле пик (секунды) — пик ставим ровно на момент действия
   var PEAK = { swoop: 1.6, rise: 3.25, impact: 3.6, clouds: 1.9, zoom: 2.7 };
   var raw = {}, buf = {}, ac = null, master = null, live = [];
@@ -87,21 +87,24 @@
       play('swoop', at((TL.swoop0 + TL.swoop1) / 2, 'swoop'), 0.7);   // камера пролетает к башне
       play('rise', at(TL.draw1, 'rise'), 0.55);                        // карандаш дорисовывает дом
       play('impact', at(TL.logo, 'impact'), 0.6);                      // появляется знак
-      // звук надписей: главный заголовок печатается с клавиатурой (щелчок на букву),
-      // остальные надписи — один короткий «блип» в момент появления; мелкие вторые строки — без звука
+      // звук надписей: главный заголовок печатается с клавиатурой (щелчок на букву); остальные надписи — без звука
       [].forEach.call(document.querySelectorAll('#ink text[data-a]'), function (el) {
         var fs = +el.getAttribute('font-size'), a = +el.getAttribute('data-a'), d = +(el.getAttribute('data-d') || 0.8);
         if (fs >= 30) {
           var txt = el.getAttribute('data-full') || el.textContent, n = txt.length;
           for (var i = 0; i < n; i++) if (txt[i] !== ' ') key(t0 + (a + d * (i + 1) / n) * SP - 0.02, 0.28);
-        } else if (fs >= 13) play('blip', t0 + a * SP, 0.35);         // короткий мягкий цифровой «блип» — надпись появилась
+        }
       });
+      // «блип» — только когда появляется оранжевая точка с информацией; точки в один момент (ближе 0,25 с) — один звук на всех
+      var dots = [].map.call(document.querySelectorAll('#ink circle.or[data-a]'), function (el) { return +el.getAttribute('data-a'); }).sort(function (x, y) { return x - y; });
+      var lastDot = -9;
+      dots.forEach(function (a) { if (a - lastDot >= 0.25) { play('blip', t0 + a * SP, 0.35); lastDot = a; } });
       if (has3d) I.start(clock, t0, showBrand); else later(showBrand, 600);
     });
   }
   function showBrand() {
     brand.classList.add('on'); intro.classList.add('branded');
-    later(function () { enter.classList.add('on'); }, 1300);
+    later(function () { enter.classList.add('on'); play('appear', 0, 0.45); }, 1300);   // кнопка «Войти» появилась — свой звук
   }
 
   $('gateBtn').addEventListener('click', start);
