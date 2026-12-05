@@ -6,7 +6,7 @@
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#f3f0e9">
 <title>Новый Квартал — тур</title>
-<link rel="stylesheet" href="tour2.css?v=34">
+<link rel="stylesheet" href="tour2.css?v=35">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="m/icon-180.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -85,22 +85,21 @@
     </div>
   </section>
 
-  <!-- 3. небо: дом в тумане -->
+  <!-- 3. полёт дрона: остановки, на каждой кадр медленно плывёт; кнопка — полёт к следующей -->
   <section id="sky" class="scr">
-    <div id="skyCam" class="sky-cam">
-      <img id="skyImg" src="m/sky5.webp" alt="ЖК «Новый Квартал» в тумане">
+    <div class="fly" id="fly">
+      <img class="fv on" id="flyPoster" src="f/p0.jpg?v=35" alt="ЖК «Новый Квартал» среди облаков">
+      <video class="fv" id="vIdle0" src="f/idle0.mp4?v=35" muted playsinline loop preload="auto"></video>
+      <video class="fv" id="vBack0" src="f/back0.mp4?v=35" muted playsinline preload="auto"></video>
+      <video class="fv" id="vGo1" src="f/go1.mp4?v=35" muted playsinline preload="auto"></video>
+      <img class="fv drift" id="flyEnd" src="f/p1.jpg?v=35" alt="">
     </div>
-    <div class="cloud c1"></div><div class="cloud c2"></div><div class="cloud c3"></div>
-    <div class="cloud c4"></div><div class="cloud c5"></div>
     <div class="veil"></div>
-    <div class="sky-title">
-      <div class="k">ЖК</div>
-      <h1>НОВЫЙ КВАРТАЛ</h1>
-      <div class="s">Моздок · ул. Шевченко, 20</div>
-    </div>
-    <button id="tower" class="tower" aria-label="Приблизиться к дому"><span></span></button>
-    <p class="hint" id="hint">Нажмите на дом</p>
-    <div class="soon" id="soon">Дальше — тур по дому.<br><small>Этот шаг в работе</small>
+    <div class="cap" id="cap"><small id="capK">ЖК</small><h2 id="capT">Новый Квартал</h2><span id="capS">Моздок · ул. Шевченко, 20</span></div>
+    <div class="dots" id="dots"><i class="on"></i><i></i><i></i><i></i><i></i></div>
+    <button id="tower" class="tower" aria-label="Дальше"><span></span></button>
+    <p class="hint" id="hint">Нажмите</p>
+    <div class="soon" id="soon">Дальше — двор, крыша, башня.<br><small>Этот шаг в работе</small>
       <button id="again" class="again">Посмотреть сначала</button></div>
   </section>
 
@@ -119,8 +118,8 @@
   </section>
 </div>
 <script src="js/three.min.js"></script>
-<script src="js/house.js?v=34"></script>
-<script src="js/intro3d.js?v=34"></script>
-<script src="tour2.js?v=34"></script>
+<script src="js/house.js?v=35"></script>
+<script src="js/intro3d.js?v=35"></script>
+<script src="tour2.js?v=35"></script>
 </body>
 </html>

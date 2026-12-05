@@ -61,7 +61,7 @@
     timers.forEach(clearTimeout); timers = []; stopAll(); running = false;
     if (window.NKIntro) window.NKIntro.stop();
     brand.classList.remove('on'); intro.classList.remove('branded'); enter.classList.remove('on', 'press', 'nudge');
-    sky.classList.remove('in', 'zoom'); soon.classList.remove('on');
+    sky.classList.remove('in'); soon.classList.remove('on'); if (Fly) Fly.stop();
     show(gate);
   }
 
@@ -125,20 +125,71 @@
     play('clouds', 0, 0.8, PEAK.clouds - 0.5);                         // пик — когда открывается небо (0,5 с)
     if (navigator.vibrate) navigator.vibrate(12);
     enter.classList.add('press');
+    Fly.prep();
     later(doFlash, 220);
     later(function () {
       show(sky);
       if (window.NKIntro) later(window.NKIntro.stop, 700);
+      Fly.start();
       requestAnimationFrame(function () { requestAnimationFrame(function () { sky.classList.add('in'); }); });
     }, 480);
   });
 
-  $('tower').addEventListener('click', function () {
-    if (sky.classList.contains('zoom')) return;
-    play('click', 0, 1); play('zoom', 0, 0.8, PEAK.zoom - 1.05);   // пик — на самой быстрой части приближения
-    sky.classList.add('zoom');
-    later(function () { soon.classList.add('on'); }, 1900);
-  });
+  /* ---------- полёт дрона ----------
+     остановка = видео, которое плывёт туда-обратно (кадр никогда не стоит);
+     нажали — камера плавно возвращается к исходной точке остановки (обратное видео, ускоренно)
+     и сразу без склейки летит дальше: последний кадр каждого куска = первый кадр следующего */
+  var Fly = (function () {
+    var V = { idle: $('vIdle0'), back: $('vBack0'), go: $('vGo1') }, poster = $('flyPoster'), end = $('flyEnd');
+    var tower = $('tower'), hint = $('hint'), cap = $('cap'), dots = $('dots').children, busy = false;
+    var all = [poster, V.idle, V.back, V.go, end];
+    function only(el) { all.forEach(function (x) { x.classList.toggle('on', x === el); }); }
+    function frame(v, fn) {        // ждём, пока кадр реально нарисован, — только тогда переключаем (без мигания)
+      if (v.requestVideoFrameCallback) v.requestVideoFrameCallback(function () { fn(); });
+      else setTimeout(fn, 60);
+    }
+    function prep() { [V.idle, V.back, V.go].forEach(function (v) { try { v.load(); } catch (e) {} }); }
+    function start() {
+      busy = false; only(poster);
+      cap.classList.add('on'); tower.classList.add('on'); hint.classList.add('on');
+      [].forEach.call(dots, function (d, i) { d.classList.toggle('on', i === 0); });
+      V.idle.currentTime = 0; V.idle.playbackRate = 1;
+      var p = V.idle.play(); if (p && p.catch) p.catch(function () {});
+      frame(V.idle, function () { if (!busy) only(V.idle); });
+    }
+    function go() {
+      if (busy) return; busy = true;
+      play('click', 0, 1); play('swoop', 0, 0.7, PEAK.swoop - 1.2);
+      tower.classList.remove('on'); hint.classList.remove('on'); cap.classList.remove('on');
+      var T = V.back.duration || 5, t = V.idle.currentTime || 0, L = V.idle.duration || 2 * T;
+      var pos = t < L / 2 ? t : L - t;                       // где сейчас камера на остановке
+      V.back.playbackRate = 2.2;
+      V.back.currentTime = Math.max(0, Math.min(T - 0.05, T - pos));
+      V.back.onseeked = function () {
+        V.back.onseeked = null;
+        var p = V.back.play(); if (p && p.catch) p.catch(function () {});
+        frame(V.back, function () { only(V.back); V.idle.pause(); });
+      };
+      V.back.onended = function () {
+        V.go.currentTime = 0;
+        var p = V.go.play(); if (p && p.catch) p.catch(function () {});
+        frame(V.go, function () { only(V.go); dots[0].classList.remove('on'); dots[1].classList.add('on'); });
+      };
+      V.go.onended = function () {
+        only(end);                                            // последний кадр, дальше он медленно плывёт
+        $('capK').textContent = 'ДВОР'; $('capT').textContent = 'Без машин'; $('capS').textContent = 'Детская площадка · сад · свет';
+        cap.classList.add('on');
+        later(function () { soon.classList.add('on'); }, 2600);
+      };
+    }
+    function stop() {
+      [V.idle, V.back, V.go].forEach(function (v) { try { v.pause(); v.onended = v.onseeked = null; } catch (e) {} });
+      busy = false; only(poster); cap.classList.remove('on'); tower.classList.remove('on'); hint.classList.remove('on');
+      $('capK').textContent = 'ЖК'; $('capT').textContent = 'Новый Квартал'; $('capS').textContent = 'Моздок · ул. Шевченко, 20';
+    }
+    tower.addEventListener('click', go);
+    return { prep: prep, start: start, stop: stop };
+  })();
   $('again').addEventListener('click', reset);
 
   // iPhone/iPad в браузере: маленькая подсказка, как открыть на весь экран (начало всё равно показывается всегда)
