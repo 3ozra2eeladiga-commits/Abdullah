@@ -68,9 +68,8 @@
       var I = window.NKIntro, TL = I.TL;
       var clock = ac ? function () { return ac.currentTime; } : function () { return performance.now() / 1000; };
       var t0 = clock() + 0.15;
-      // музыка (выбрал Абдулла: тёмное фортепиано и струнные): вступает, когда карандаш начинает рисовать дом,
-      // её пик (5,75 с в файле) — ровно на появление знака
-      music = play('music', t0 + TL.logo - 5.75, 0.9);
+      // бодрая музыка (фортепиано с ритмом) — сразу с касания, без тишины
+      music = play('music', t0, 0.9);
       if (has3d) I.start(clock, t0, showBrand); else later(showBrand, 600);
     });
   }
