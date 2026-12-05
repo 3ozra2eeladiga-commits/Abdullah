@@ -15,7 +15,7 @@ window.NKIntro = (function () {
   var SP = 10.30 / 9.6;
   var TL = { plan0: 0.3, plan1: 3.0, swoop0: 2.8, swoop1: 4.9, draw0: 4.4, draw1: 8.8, logo: 9.6 };
 
-  var renderer, scene, camera, clip, planLines, planCount = 0, dims, dimCount = 0, edgeMat, paperMat, grid, ink = [], pins = [];
+  var renderer, scene, camera, clip, planLines, planCount = 0, dims, dimCount = 0, edgeMat, paperMat, grid, ink = [], pins = [], props = [], shadowMat;
   var t0 = -1, clock = null, raf = 0, onLogo = null, logoFired = false, ready = false, W = 1, H = 1;
   var FRONT = Math.atan2(-CZ, -CX);   // направление от центра на внешний угол, где стеклянная башня
 
@@ -60,6 +60,50 @@ window.NKIntro = (function () {
     var pm = new T.PMREMGenerator(renderer); var t = pm.fromScene(es, 0.02).texture; pm.dispose(); return t;
   }
 
+  function seeded(n) { return function () { n = (n * 16807) % 2147483647; return (n - 1) / 2147483646; }; }
+  function shadowGeometry(dx, dz) {                    // тень = след контура дома, сдвинутого «по солнцу»
+    var pts = [], i, a, b, tris;
+    function V(p, sx, sz) { return P(p[0] + sx, p[1] + sz, 0); }
+    var shape = POLY.map(function (p) { return new T.Vector2(p[0], p[1]); });
+    tris = T.ShapeUtils.triangulateShape(shape, []);
+    [[0, 0], [dx, dz]].forEach(function (o) { tris.forEach(function (t) { t.forEach(function (j) { pts.push(V(POLY[j], o[0], o[1])); }); }); });
+    for (i = 0; i < POLY.length; i++) {
+      a = POLY[i]; b = POLY[(i + 1) % POLY.length];
+      pts.push(V(a, 0, 0), V(b, 0, 0), V(b, dx, dz), V(a, 0, 0), V(b, dx, dz), V(a, dx, dz));
+    }
+    var g = new T.BufferGeometry().setFromPoints(pts); return g;
+  }
+  function inkCanvas(w, h) { var c = document.createElement('canvas'); c.width = w; c.height = h; var g = c.getContext('2d');
+    g.strokeStyle = '#2e2c29'; g.fillStyle = '#f3f0e9'; g.lineCap = 'round'; g.lineJoin = 'round'; return { c: c, g: g }; }
+  function inkTex(c) { var t = new T.CanvasTexture(c); t.encoding = T.sRGBEncoding; t.anisotropy = 4; return t; }
+  function treeTex(r) {                                // дерево «от руки»: ствол, ветви, кудрявая крона
+    var o = inkCanvas(256, 300), g = o.g, i, k, cx = 128, cy = 112;
+    g.lineWidth = 2.6;
+    g.beginPath(); g.moveTo(cx - 7, 300); g.quadraticCurveTo(cx - 3, 230, cx - 4, 160); g.moveTo(cx + 7, 300); g.quadraticCurveTo(cx + 3, 230, cx + 4, 160); g.stroke();
+    var path = function (sc) { g.beginPath(); var n = 46; for (i = 0; i <= n; i++) { var a = i / n * Math.PI * 2, rr = sc * (0.86 + r() * 0.16) * (1 + 0.08 * Math.sin(a * 7));
+      var x = cx + Math.cos(a) * 104 * rr, y = cy + Math.sin(a) * 100 * rr; if (i) g.lineTo(x, y); else g.moveTo(x, y); } g.closePath(); };
+    path(1); g.fill(); g.stroke();
+    g.lineWidth = 1.6; path(0.97); g.stroke();
+    g.lineWidth = 1.5;
+    for (k = 0; k < 16; k++) { var a0 = r() * Math.PI * 2, d = Math.sqrt(r()) * 70, x0 = cx + Math.cos(a0) * d, y0 = cy + Math.sin(a0) * d * 0.95;
+      g.beginPath(); g.arc(x0, y0, 9 + r() * 10, Math.PI * (0.1 + r() * 0.3), Math.PI * (0.9 + r() * 0.3)); g.stroke(); }
+    g.beginPath(); g.moveTo(cx, 200); g.lineTo(cx - 26, 150); g.moveTo(cx + 1, 185); g.lineTo(cx + 30, 140); g.moveTo(cx, 170); g.lineTo(cx + 2, 120); g.stroke();
+    return inkTex(o.c);
+  }
+  function personTex(r, v) {                           // фигурка человека в масштабе, как на чертежах
+    var o = inkCanvas(80, 190), g = o.g, cx = 40, st = 6 + r() * 9, dress = v % 3 === 1, bag = v % 3 === 2;
+    g.lineWidth = 2.6;
+    g.beginPath(); g.moveTo(cx - 5, 100); g.lineTo(cx - 5 - st, 186); g.moveTo(cx + 5, 100); g.lineTo(cx + 5 + st * 0.6, 186); g.stroke();      // ноги
+    g.beginPath();
+    if (dress) { g.moveTo(cx - 11, 34); g.lineTo(cx + 11, 34); g.lineTo(cx + 18, 122); g.lineTo(cx - 18, 122); }
+    else { g.moveTo(cx - 13, 34); g.lineTo(cx + 13, 34); g.lineTo(cx + 9, 104); g.lineTo(cx - 9, 104); }
+    g.closePath(); g.fill(); g.stroke();
+    g.beginPath(); g.moveTo(cx - 13, 38); g.lineTo(cx - 17 - r() * 5, 98); g.moveTo(cx + 13, 38); g.lineTo(cx + 17 + r() * 5, 98); g.stroke();   // руки
+    if (bag) { g.strokeRect(cx + 15, 96, 14, 16); }
+    g.beginPath(); g.arc(cx, 17, 11, 0, Math.PI * 2); g.fill(); g.stroke();                                                                       // голова
+    return inkTex(o.c);
+  }
+
   function init(canvas) {
     try { renderer = new T.WebGLRenderer({ canvas: canvas, antialias: true, powerPreference: 'high-performance' }); } catch (e) { return false; }
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
@@ -101,6 +145,26 @@ window.NKIntro = (function () {
       e.renderOrder = 4; scene.add(e);
     });
 
+    // мягкая тень дома на бумаге (серая, без цвета) + деревья и люди, нарисованные тушью, как у архитекторов
+    shadowMat = new T.MeshBasicMaterial({ color: PAPER, toneMapped: false, side: T.DoubleSide });
+    shadowMat.color.convertSRGBToLinear();
+    var sh = new T.Mesh(shadowGeometry(18, 15), shadowMat); sh.position.y = 0.01; scene.add(sh);
+    var rnd = seeded(7);
+    function addSprite(tex, x, z, w, h, at, grow) {
+      var m = new T.SpriteMaterial({ map: tex, transparent: true, alphaTest: 0.05, depthWrite: false, toneMapped: false, opacity: 0 });
+      var sp = new T.Sprite(m); sp.center.set(0.5, 0); sp.position.copy(P(x, z, 0)); sp.scale.set(w, h, 1); sp.renderOrder = 5;
+      scene.add(sp); props.push({ sp: sp, w: w, h: h, at: at, grow: grow });
+    }
+    var trees = [0, 1, 2, 3].map(function (i) { return treeTex(seeded(11 + i * 5)); });
+    var people = [0, 1, 2, 3, 4, 5].map(function (i) { return personTex(seeded(31 + i * 3), i); });
+    var TB = [10, 20, 44, 53], TA = [-17, -44, -51], k = 0;           // деревья не загораживают точки выносок
+    TB.forEach(function (x) { var h = 6.2 + rnd() * 1.8; addSprite(trees[k++ % 4], x + rnd() * 2 - 1, 8 + rnd() * 1.5, h * 0.85, h, 7.3 + k * 0.12, true); });
+    TA.forEach(function (z) { var h = 6.2 + rnd() * 1.8; addSprite(trees[k++ % 4], -8 - rnd() * 1.5, z + rnd() * 2 - 1, h * 0.85, h, 7.3 + k * 0.12, true); });
+    var PB = [7, 15, 24, 29, 38, 48], PA = [-6, -17, -27, -37, -46], q = 0;
+    PB.forEach(function (x) { var h = 1.68 + rnd() * 0.17; addSprite(people[q++ % 6], x + rnd() * 2, 3 + rnd() * 1.6, h * 0.42, h, 8.0 + rnd() * 0.9, false); });
+    PA.forEach(function (z) { var h = 1.68 + rnd() * 0.17; addSprite(people[q++ % 6], -3 - rnd() * 1.6, z + rnd() * 2, h * 0.42, h, 8.0 + rnd() * 0.9, false); });
+    [[-3, 3.5], [-4.2, 2.4]].forEach(function (c) { addSprite(people[q++ % 6], c[0], c[1], 0.74, 1.76, 8.3 + rnd() * 0.4, false); });
+
     ink = [].slice.call(document.querySelectorAll('#ink [data-a]')).map(function (el) {
       var len = 0; if (el.hasAttribute('pathLength')) len = 1; else if (el.tagName !== 'text' && el.getTotalLength) { try { len = el.getTotalLength(); } catch (e) {} }
       if (len) { el.style.strokeDasharray = len; el.style.strokeDashoffset = len; } else { el.setAttribute('data-full', el.textContent); el.textContent = ''; }
@@ -128,6 +192,7 @@ window.NKIntro = (function () {
   var sm = function (x) { x = Math.min(Math.max(x, 0), 1); return x * x * (3 - 2 * x); };
   var lerp = function (a, b, t) { return a + (b - a) * t; };
   var V = new T.Vector3(), TGT = new T.Vector3(), PV = new T.Vector3();
+  var SH0 = new T.Color(PAPER).convertSRGBToLinear(), SH1 = new T.Color(0xdbd5ca).convertSRGBToLinear();
 
   function pose(t) {
     // камера: сверху над листом → облёт на угол с башней → медленное кружение
@@ -158,6 +223,15 @@ window.NKIntro = (function () {
 
     // 2) карандаш рисует дом снизу вверх
     clip.constant = t < TL.draw0 ? -0.01 : lerp(0, YR + 9, sm((t - TL.draw0) / (TL.draw1 - TL.draw0)));
+
+    // тень проявляется, когда дом дорисован; деревья «вырастают», люди проявляются
+    var sp = eo((t - 7.6) / 1.8); shadowMat.color.copy(SH0).lerp(SH1, sp);
+    for (var n = 0; n < props.length; n++) {
+      var pr = props[n], e = eo((t - pr.at) / 0.7);
+      pr.sp.material.opacity = e;
+      if (pr.grow) pr.sp.scale.set(pr.w * (0.4 + 0.6 * e), pr.h * Math.max(e, 0.001), 1);
+      pr.sp.visible = e > 0;
+    }
 
     // надписи и выноски «пишутся» от руки
     for (var i = 0; i < ink.length; i++) {
