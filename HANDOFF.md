@@ -10,6 +10,8 @@
 - Видео: tour2/f/l_{in,yard,roof,fly}.mp4 + *_r (задом наперёд). Код: js/pano.js (liftIn/cab/yexit/flyUp), tour2.js openPano → onFly.
 - Тесты в scratchpad: lt63.js (весь лифт), fly63.js (взлёт в туре). Исходники кадров/видео: scratchpad v63/.
 - Деплой тура: пуш main + gradosfera/deploy/sync-tour2.sh + HANDOFF gradosfera.
+- v64: убран REC, запрещён зум. ЖДЁТ КОМАНДЫ: ночная версия тура (кроме паркинга/кабины лифта): 13 видео дрона + 3 видео лифта
+  через kling_video_edit (std 7,5 кр/шт, движение то же) + 3 панорамы (y1,y2,r1) Nano Banana ≈ 125–130 кр; переключатель День/Ночь.
 
 ## ⚡ МАГТУР (сайт vizkod.ru/works/magtur/) — состояние на 02.12.2026
 - Правила работы с фото/видео/кредитами — в `RULES_MEDIA.md` (обязательно прочитать!).
