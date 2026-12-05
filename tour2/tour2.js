@@ -159,7 +159,7 @@
     { k: 'КРОВЛЯ', t: 'Вечера на крыше', s: 'Кино под открытым небом', go: ['go3'] },
     { k: 'ФАСАД', t: 'Стеклянная башня', s: '8 этажей · сдача I кв. 2028', go: ['go4'] }
   ];
-  var FV = '?v=38';
+  var FV = '?v=39';
   var Fly = (function () {
     var box = $('fly'), poster = $('flyPoster'), tower = $('tower'), hint = $('hint'), cap = $('cap'), dotsEl = $('dots');
     var vids = {}, cur = 0, busy = false, nudgeT = null;
