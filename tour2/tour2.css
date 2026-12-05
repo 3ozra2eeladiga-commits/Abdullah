@@ -289,3 +289,15 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
   padding:10px 16px;border-radius:999px;font:500 14px/1 var(--ap-f);letter-spacing:-.01em;box-shadow:0 4px 18px rgba(0,0,0,.14)}
 .tower b em{font-style:normal;color:var(--ap-bl);margin-left:3px}
 #sky .hint{display:none}
+/* панель данных справа — тоже светлая карточка в стиле Apple */
+.h-panel{background:var(--ap-bg) !important;border:0 !important;border-radius:18px !important;box-shadow:0 8px 30px rgba(0,0,0,.16);padding:12px 14px !important;color:var(--ap-tx)}
+.h-panel .v,.h-ph{font-family:var(--ap-f) !important;letter-spacing:-.01em !important}
+.h-ph{font-size:11px !important;color:var(--ap-mu) !important;text-transform:none !important;border-bottom:1px solid rgba(0,0,0,.08) !important;padding-bottom:7px !important;margin-bottom:5px !important}
+.h-ph #hPT{color:var(--ap-tx) !important;font-weight:600}
+.h-row{font-size:12px !important;padding:4px 0 !important;font-family:var(--ap-f)}
+.h-row .k{color:var(--ap-mu) !important;font-weight:400 !important}
+.h-row .v{color:var(--ap-tx) !important;font-weight:500}
+.h-log p:before{color:#4da3ff !important}
+.h-tabs i{font-family:var(--ap-f);font-weight:500}
+.h-panel{width:clamp(200px,25vw,270px) !important;padding:10px 13px !important}
+.h-row{font-size:11px !important;padding:3px 0 !important}.h-row .k{white-space:nowrap}
