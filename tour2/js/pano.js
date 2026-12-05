@@ -50,7 +50,9 @@ window.NKPano = (function () {
   (function () { var st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st); })();
   var R, scene, cam, cyl, mat, root, cv, ui, tip, raf = 0, cur = null, onBack = null, texCache = {};
   var r = 10, H = 2 * Math.PI * r / 4, yaw = 0, pitch = 0, vYaw = 0, maxP = 0, down = false, lx = 0, ly = 0, touched = false;
-  var gyroOn = false, g0 = null, gYaw = 0, gPitch = 0, hist = [];
+  var gyroOn = false, g0 = null, hist = [], caps = [];
+  // гироскоп как в DeviceOrientationControls (кватернионы): без скачков, когда телефон проходит вертикаль, и сглаживание — без дрожи
+  var D2R = Math.PI / 180, zee, eul, eul2, q0, q1, qT, qS = null;
   function el(tag, cls, html) { var e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; }
   function build(container) {
     root = el('div', 'pano'); container.appendChild(root);
@@ -67,7 +69,7 @@ window.NKPano = (function () {
     top.firstChild.addEventListener('click', back);
     gy.addEventListener('click', function () {
       var go = function () { addEventListener('deviceorientation', onOri); gy.innerHTML = 'Телефон ✓'; };
-      if (window.DeviceOrientationEvent && DeviceOrientationEvent.requestPermission) DeviceOrientationEvent.requestPermission().then(function (s) { if (s === 'granted') go(); }).catch(function () {});
+      if (window.DeviceOrientationEvent && DeviceOrientationEvent.requestPermission) DeviceOrientationEvent.requestPermission().then(function (s) { if (s === 'granted') go(); }).catch(go);
       else go();
     });
     R = new THREE.WebGLRenderer({ canvas: cv, antialias: true });
@@ -76,12 +78,20 @@ window.NKPano = (function () {
     scene = new THREE.Scene(); cam = new THREE.PerspectiveCamera(62, 1, 0.1, 100);
     mat = new THREE.MeshBasicMaterial({ side: THREE.BackSide, transparent: true, opacity: 1 });
     cyl = new THREE.Mesh(new THREE.CylinderGeometry(r, r, H, 128, 1, true), mat); scene.add(cyl);
+    // «крышка» сверху и снизу: продолжение краёв кадра (потолок/пол), чтобы можно было посмотреть вверх и вниз
+    var CH = r * 0.75;
+    [[0, r, H / 2 + CH / 2], [r, 0, -H / 2 - CH / 2]].forEach(function (c) {
+      var m = new THREE.MeshBasicMaterial({ side: THREE.BackSide, color: 0x2a2a2c });
+      var me = new THREE.Mesh(new THREE.CylinderGeometry(c[0], c[1], CH, 128, 1, true), m); me.position.y = c[2]; scene.add(me); caps.push(m);
+    });
+    zee = new THREE.Vector3(0, 0, 1); eul = new THREE.Euler(); eul2 = new THREE.Euler(); q0 = new THREE.Quaternion();
+    q1 = new THREE.Quaternion(-Math.sqrt(0.5), 0, 0, Math.sqrt(0.5)); qT = new THREE.Quaternion();
     function k() { return cam.fov * Math.PI / 180 / innerHeight; }
     cv.addEventListener('pointerdown', function (e) { down = true; lx = e.clientX; ly = e.clientY; vYaw = 0; try { cv.setPointerCapture(e.pointerId); } catch (x) {}
       if (!touched) { touched = true; root.classList.add('touched'); } tip.classList.remove('on'); });
     cv.addEventListener('pointermove', function (e) { if (!down) return;
       var dx = e.clientX - lx, dy = e.clientY - ly; lx = e.clientX; ly = e.clientY;
-      yaw += dx * k(); pitch += dy * k(); vYaw = dx * k() * 0.25; if (gyroOn && g0) g0.y += dx * k(); });
+      yaw += dx * k(); pitch += dy * k(); vYaw = dx * k() * 0.25; if (g0) { g0.y += dx * k(); g0.p += dy * k(); } });
     ['pointerup', 'pointercancel'].forEach(function (t) { cv.addEventListener(t, function () { down = false; }); });
     addEventListener('resize', size);
   }
@@ -89,14 +99,37 @@ window.NKPano = (function () {
     if (!R) return;
     var w = root.clientWidth || innerWidth, h = root.clientHeight || innerHeight; R.setSize(w, h, false); cam.aspect = w / h;
     cam.fov = w < h ? 75 : 62; cam.updateProjectionMatrix();
-    maxP = Math.max(0, Math.atan(H / 2 / r) - cam.fov / 2 * Math.PI / 180);
+    maxP = 65 * D2R;                                    // вверх/вниз почти до конца — там крышка-продолжение кадра
   }
   function onOri(e) {
-    if (e.alpha == null) return;
-    var ang = (screen.orientation && screen.orientation.angle) || window.orientation || 0, land = Math.abs(ang) === 90;
-    var a = e.alpha * Math.PI / 180, p = (land ? (e.gamma < 0 ? -1 : 1) * (90 - Math.abs(e.gamma)) : e.beta - 90) * Math.PI / 180;
-    if (!g0) g0 = { a: a, y: yaw };
-    gYaw = g0.y + (a - g0.a); gPitch = -p; gyroOn = true;
+    if (e.alpha == null || e.beta == null) return;
+    var ang = (screen.orientation && typeof screen.orientation.angle === 'number') ? screen.orientation.angle : (window.orientation || 0);
+    eul.set(e.beta * D2R, e.alpha * D2R, -e.gamma * D2R, 'YXZ');
+    qT.setFromEuler(eul); qT.multiply(q1); qT.multiply(q0.setFromAxisAngle(zee, -ang * D2R));
+    gyroOn = true;
+  }
+  // края кадра → «крышка»: верхний/нижний ряд панорамы плавно переходит в средний цвет потолка/пола
+  function capTex(img) {
+    try {
+      var W = 512, c = document.createElement('canvas'); c.width = W; c.height = 8;
+      var x = c.getContext('2d'); x.drawImage(img, 0, 0, img.width, 3, 0, 0, W, 1); x.drawImage(img, 0, img.height - 3, img.width, 3, 0, 1, W, 1);
+      var d = x.getImageData(0, 0, W, 2).data, out = [];
+      [0, 1].forEach(function (row) {
+        var avg = [0, 0, 0]; for (var i = 0; i < W; i++) for (var k = 0; k < 3; k++) avg[k] += d[(row * W + i) * 4 + k] / W;
+        var cc = document.createElement('canvas'), N = 64; cc.width = W; cc.height = N;
+        var y = cc.getContext('2d'), im = y.createImageData(W, N);
+        for (var j = 0; j < N; j++) {
+          var t = row === 0 ? j / (N - 1) : 1 - j / (N - 1); t = t * t * (3 - 2 * t);   // 0 у полюса (средний цвет) … 1 у края кадра
+          for (var i2 = 0; i2 < W; i2++) for (var k2 = 0; k2 < 3; k2++) im.data[(j * W + i2) * 4 + k2] = avg[k2] + (d[(row * W + i2) * 4 + k2] - avg[k2]) * t;
+          for (var i3 = 0; i3 < W; i3++) im.data[(j * W + i3) * 4 + 3] = 255;
+        }
+        y.putImageData(im, 0, 0);
+        var t2 = new THREE.CanvasTexture(cc); t2.wrapS = THREE.RepeatWrapping; t2.repeat.x = -1;
+        if ('colorSpace' in t2) t2.colorSpace = 'srgb'; else t2.encoding = THREE.sRGBEncoding;
+        out.push(t2);
+      });
+      return out;
+    } catch (e) { return null; }
   }
   function tex(src, cb) {
     if (texCache[src]) { if (texCache[src].ok) cb(texCache[src].t); else texCache[src].wait.push(cb); return; }
@@ -133,6 +166,8 @@ window.NKPano = (function () {
     tex(sc.img, function (t) {
       if (cur !== id) return;
       mat.map = t; mat.needsUpdate = true; root.classList.remove('loading');
+      if (t.image && !t._caps) t._caps = capTex(t.image) || 1;
+      caps.forEach(function (m, j) { m.map = t._caps && t._caps.length ? t._caps[j] : null; m.color.set(m.map ? 0xffffff : 0x2a2a2c); m.needsUpdate = true; });
       yaw = yawOf(sc.start); pitch = 0; vYaw = touched ? 0 : 0.0006; g0 = null;
       root.classList.remove('fade'); void root.offsetWidth; root.classList.add('fade');
       spots(id);
@@ -140,7 +175,12 @@ window.NKPano = (function () {
   }
   function loop() {
     raf = requestAnimationFrame(loop);
-    if (gyroOn && !down) { yaw += ((gYaw - yaw + Math.PI * 3) % (Math.PI * 2) - Math.PI) * 0.15; pitch += (gPitch - pitch) * 0.15; }
+    if (gyroOn) {
+      if (!qS) qS = qT.clone(); else qS.slerp(qT, 0.1);           // сглаживание: дрожь руки не видна
+      eul2.setFromQuaternion(qS, 'YXZ');
+      if (!g0) g0 = { y: yaw - eul2.y, p: 0 };
+      if (!down) { yaw = eul2.y + g0.y; pitch = eul2.x + g0.p; }
+    }
     else if (!down) { yaw += vYaw; vYaw = vYaw * 0.95 + (touched ? 0 : 0.0006) * 0.05; }
     pitch = Math.max(-maxP, Math.min(maxP, pitch));
     cam.rotation.set(0, 0, 0); cam.rotateY(yaw); cam.rotateX(pitch); cam.updateMatrixWorld();
@@ -153,8 +193,7 @@ window.NKPano = (function () {
       if (vis) b.style.transform = 'translate(' + ((v.x + 1) / 2 * w).toFixed(1) + 'px,' + ((1 - v.y) / 2 * h).toFixed(1) + 'px) translate(-8px,-50%)';
     });
   }
-  function back() {
-    if (hist.length) { show(hist.pop()); return; }
+  function back() {                                    // «Назад» — сразу к фасаду, из любой панорамы
     var f = onBack; close(); if (f) f();
   }
   function open(id, o) {
@@ -169,7 +208,7 @@ window.NKPano = (function () {
   function close() {
     if (!root) return;
     cancelAnimationFrame(raf); root.classList.remove('on'); tip.classList.remove('on');
-    removeEventListener('deviceorientation', onOri); gyroOn = false; g0 = null;
+    removeEventListener('deviceorientation', onOri); gyroOn = false; g0 = null; qS = null;
     root.querySelector('.pano-gyro').innerHTML = 'Поворачивать телефоном <b>›</b>';
   }
   function preload() { if (window.THREE && R) Object.keys(SCENES).forEach(function (k) { tex(SCENES[k].img, function () {}); }); }

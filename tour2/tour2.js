@@ -48,7 +48,7 @@
   function wind(dur, vol) {
     if (!ac) return;
     try {
-      dur = Math.max(1.2, dur); vol = vol || 0.8;
+      dur = Math.max(1.2, dur); vol = vol || 0.16;
       if (!noiseBuf || noiseBuf.sampleRate !== ac.sampleRate) {
         var n = ac.sampleRate * 3, b = ac.createBuffer(2, n, ac.sampleRate);
         for (var ch = 0; ch < 2; ch++) { var d = b.getChannelData(ch), l = 0; for (var i = 0; i < n; i++) { l = (l + 0.02 * (Math.random() * 2 - 1)) / 1.02; d[i] = l * 3.5; } }
@@ -56,8 +56,8 @@
       }
       var t = ac.currentTime, s = ac.createBufferSource(), f = ac.createBiquadFilter(), lp = ac.createBiquadFilter(), g = ac.createGain();
       s.buffer = noiseBuf; s.loop = true; s.playbackRate.value = 0.9 + Math.random() * 0.2;
-      f.type = 'bandpass'; f.Q.value = 0.6; lp.type = 'lowpass'; lp.frequency.value = 2200;
-      f.frequency.setValueAtTime(240, t); f.frequency.linearRampToValueAtTime(620, t + dur * 0.45); f.frequency.linearRampToValueAtTime(300, t + dur);
+      f.type = 'bandpass'; f.Q.value = 0.5; lp.type = 'lowpass'; lp.frequency.value = 900;
+      f.frequency.setValueAtTime(200, t); f.frequency.linearRampToValueAtTime(380, t + dur * 0.45); f.frequency.linearRampToValueAtTime(220, t + dur);
       var up = Math.min(0.9, dur * 0.3);
       g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + up);
       g.gain.setValueAtTime(vol, t + Math.max(up, dur * 0.6)); g.gain.linearRampToValueAtTime(0.0001, t + dur + 0.35);
@@ -180,7 +180,7 @@
     0: { hud: 0, k: 'ЖК', t: 'Новый Квартал', s: 'Моздок · ул. Шевченко, 20', idle: 'idle0', ping: true,
       next: { to: 1, via: ['go1'], l: 'Во двор' } },
     1: { hud: 1, k: 'ДВОР', t: 'Без машин', s: 'Детская площадка · сад · свет', idle: 'idle1',
-      next: { to: 2, via: ['go2a', 'go2b'], l: 'На крышу', x: 36, y: 38 }, back: { to: 0, via: ['b1'] },
+      next: { to: 2, via: ['go2'], l: 'На крышу', x: 36, y: 38 }, back: { to: 0, via: ['b1'] },
       pins: [{ x: 50, y: 82, t: 'Двор без машин', go: { to: 'y', via: ['yin'] } }] },
     2: { hud: 2, k: 'КРОВЛЯ', t: 'Терраса', s: 'Лаунж · перголы · закат над городом', idle: 'idle2',
       next: { to: 3, via: ['go3'], l: 'Кино на крыше' }, back: { to: 1, via: ['b2'] } },
@@ -200,7 +200,7 @@
   // хостинг сайта они не нагружают; один раз скачались — дальше лежат в памяти телефона
   var CDN = /(^|\.)gradosfera\.com$/.test(location.hostname) ? 'https://186-246-61-173.sslip.io/preview/tour2/' : '';
   window.NK_CDN = CDN;
-  var FV = '?v=54';
+  var FV = '?v=55';
   var Fly = (function () {
     // Два видео-слоя (А/Б): следующий кусок грузится в скрытый слой и показывается, только когда его кадр реально нарисован.
     // Все куски заранее скачиваются в память по очереди (iPhone сам заранее не грузит) — поэтому нажатие срабатывает сразу.
@@ -210,7 +210,7 @@
     var blobs = {}, loading = {}, qi = 0, qOn = false;
     // сначала — основной маршрут (по нему считаются проценты на первом экране), потом тихо в фоне — остальное
     // всё грузится ДО старта (иначе боковые переходы и «Назад» подгружались бы на ходу и подвисали)
-    var MAIN = ['idle0', 'back0', 'go1', 'idle1', 'yin', 'idley', 'yout', 'b1', 'go2a', 'go2b', 'idle2', 'b2', 'go3', 'idle3', 'b3', 'go4', 'idle4', 'b4'];
+    var MAIN = ['idle0', 'go1', 'idle1', 'yin', 'idley', 'yout', 'b1', 'go2', 'idle2', 'b2', 'go3', 'idle3', 'b3', 'go4', 'idle4', 'b4'];
     dotsEl.innerHTML = [0, 1, 2, 3, 4].map(function () { return '<i></i>'; }).join('');
     function mk() {
       var v = document.createElement('video');
@@ -221,12 +221,15 @@
     // видео лежат в памяти телефона (Cache Storage): скачиваются один раз, дальше тур открывается сразу.
     // Если видео поменяются — поднять VV (старый кэш удалится сам).
     var VV = '1', VC = 'nk-video-' + VV;
-    var SIZE = { idle0: 3816408, back0: 1955455, go1: 3378439, idle1: 2767907, go2a: 2462580, go2b: 3444163, idle2: 2336497, go3: 3198755, idle3: 2719797, go4: 4405672, idle4: 3420353, b1: 2530656, b2: 4056548, b3: 3816466, b4: 4113738, yin: 6337177, idley: 5795733, yout: 5900037 };
+    var SIZE = { idle0: 3816408, go1: 3378439, idle1: 2767907, go2: 6621919, idle2: 2336497, go3: 4739056, idle3: 2719797, go4: 4405672, idle4: 3420353, b1: 2530656, b2: 4056548, b3: 3816466, b4: 4113738, yin: 6337177, idley: 5795733, yout: 5900037 };
     var EXTRA = Object.keys(SIZE).filter(function (k) { return MAIN.indexOf(k) < 0; });
     var ORDER = MAIN.concat(EXTRA);
     var TOTAL = 0, got = {}, allDone = false, onAll = [];
     MAIN.forEach(function (k) { TOTAL += SIZE[k]; got[k] = 0; });
-    var VER = { go2a: 3, go2b: 4, go3: 4, idle2: 3, go4: 2, idle4: 2 };    // поменяли один кусок — поднять его номер здесь (скачается только он)
+    var VER = { go3: 5, idle2: 3, go4: 2, idle4: 2 };    // поменяли один кусок — поднять его номер здесь (скачается только он)
+    // перелёты идут быстрее (×1,3), неподвижные кадры в начале/конце куска пропускаем — дрон не «зависает»
+    var RATE = 1.3;
+    var CUT = { go1: [0.29, 4.19], go2: [0, 3.85], go3: [0, 0], go4: [0, 3.77], b1: [0.12, 3.15], b2: [0.12, 3.44], b3: [0, 3.1], b4: [0, 0], yin: [0, 3.65], yout: [0, 3.27] };
     function url(n) { return CDN + 'f/' + n + '.mp4?vv=' + VV + (VER[n] ? '.' + VER[n] : ''); }
     function progress() {
       var sum = 0; for (var k in got) sum += Math.min(got[k], SIZE[k]);
@@ -305,9 +308,12 @@
       v.addEventListener('playing', function h() { v.removeEventListener('playing', h); setTimeout(ok, 60); });
       setTimeout(function () { if (v.readyState >= 2) ok(); }, 1200);
     }
-    function swap(v) {
-      front = v; v.classList.add('on');
-      [A, B, poster].forEach(function (x) { if (x !== v) { x.classList.remove('on'); if (x.pause) x.pause(); } });
+    function swap(v, fade) {                   // fade: новый кусок плавно проявляется поверх (переход начинается сразу)
+      var old = front; front = v;
+      v.style.zIndex = 2; if (old && old !== v) old.style.zIndex = 1;
+      v.classList.toggle('fade', !!fade); v.classList.add('on');
+      var rest = function () { [A, B, poster].forEach(function (x) { if (x !== front) { x.classList.remove('on'); if (x.pause) x.pause(); } }); };
+      if (fade) setTimeout(function () { if (front === v) rest(); }, 450); else rest();
       sky.classList.remove('wait');
     }
     function show(name, o, cb) {               // кусок в скрытый слой → играет → как нарисован, показываем
@@ -321,16 +327,17 @@
           var at = typeof o.at === 'function' ? o.at(v) : (o.at || 0);
           try { if (Math.abs(v.currentTime - at) > 0.04) v.currentTime = at; } catch (e) {}
           v.playbackRate = o.rate || 1; run(v);
-          frame(v, function () { if (my === gen) { swap(v); if (cb) cb(v); } });
+          frame(v, function () { if (my === gen) { swap(v, o.fade); if (cb) cb(v); } });
         };
         if (v.getAttribute('src') !== src) { v.src = src; v.addEventListener('loadedmetadata', function h() { v.removeEventListener('loadedmetadata', h); go(); }); }
         else go();
       });
     }
-    function onEnd(v, fn) {                    // конец куска; сторож — если видео встало, не зависаем
+    function onEnd(v, fn, end) {               // конец куска (или точка end); сторож — если видео встало, не зависаем
       var ep = epoch, done = false, last = -1, still = 0;
       var f = function () { if (done) return; done = true; v.onended = null; clearInterval(w); if (ep === epoch) fn(); };
       v.onended = f;
+      if (end) (function chk() { if (done) return; if (v.currentTime >= end - 0.03) f(); else requestAnimationFrame(chk); })();
       var w = setInterval(function () {
         if (v.currentTime === last) still++; else still = 0; last = v.currentTime;
         if (still > 16 || (v.duration && v.currentTime >= v.duration - 0.06)) f();
@@ -371,7 +378,7 @@
         var b = document.createElement('button');
         b.className = 'pin' + (pn.go || pn.pano ? ' go' : ''); b._x = pn.x; b._y = pn.y;
         b.innerHTML = '<i></i><span>' + pn.t + (pn.go || pn.pano ? ' <b>›</b>' : '') + '</span>';
-        b.style.setProperty('--d', (2.6 + j * 0.35) + 's');
+        b.style.setProperty("--d", (0.9 + j * 0.35) + "s");
         b.addEventListener('click', function (e) {
           e.stopPropagation();
           if (pn.go) { travel(pn.go); return; }
@@ -405,38 +412,58 @@
       if (has(nd.next)) { $('towerT').innerHTML = (nd.next.l || 'Дальше') + ' <em>›</em>'; tower.classList.add('on'); if (cur === 0) hint.classList.add('on'); nudge(); }
       if (has(nd.back)) backBtn.classList.add('on');
       pins(cur); if (pinsEl.children.length) pinsEl.classList.add('on');
-      if (nd.apts) aptsEl.classList.add('on');
+      if (nd.apts) aptsOn();
     }
     // фасад: контуры квартир по этажам (кадр 1920×1080, svg «slice» = как видео «cover»).
     // [этаж, номер по фасаду слева направо, точки]. Данные квартир (площадь, цена) — подставить из шахматки.
     var APTS = [[2,0,"272,768 490,794 490,721 272,711"],[2,1,"490,794 655,815 655,728 490,721"],[2,2,"655,815 740,825 955,825 955,732 740,732 655,728"],[2,3,"955,825 1160,825 1300,808 1300,726 1160,732 955,732"],[2,4,"1300,808 1480,785 1480,719 1300,726"],[2,5,"1480,785 1668,762 1668,711 1480,719"],[3,0,"272,711 490,721 490,648 272,655"],[3,1,"490,721 655,728 655,642 490,648"],[3,2,"655,728 740,732 955,732 955,639 740,639 655,642"],[3,3,"955,732 1160,732 1300,726 1300,645 1160,639 955,639"],[3,4,"1300,726 1480,719 1480,653 1300,645"],[3,5,"1480,719 1668,711 1668,660 1480,653"],[4,0,"272,655 490,648 490,574 272,598"],[4,1,"490,648 655,642 655,556 490,574"],[4,2,"655,642 740,639 955,639 955,546 740,546 655,556"],[4,3,"955,639 1160,639 1300,645 1300,564 1160,546 955,546"],[4,4,"1300,645 1480,653 1480,586 1300,564"],[4,5,"1480,653 1668,660 1668,610 1480,586"],[5,0,"272,598 490,574 490,501 272,542"],[5,1,"490,574 655,556 655,470 490,501"],[5,2,"655,556 740,546 955,546 955,454 740,454 655,470"],[5,3,"955,546 1160,546 1300,564 1300,483 1160,454 955,454"],[5,4,"1300,564 1480,586 1480,520 1300,483"],[5,5,"1480,586 1668,610 1668,559 1480,520"],[6,0,"272,542 490,501 490,427 272,486"],[6,1,"490,501 655,470 655,383 490,427"],[6,2,"655,470 740,454 955,454 955,361 740,361 655,383"],[6,3,"955,454 1160,454 1300,483 1300,402 1160,361 955,361"],[6,4,"1300,483 1480,520 1480,454 1300,402"],[6,5,"1480,520 1668,559 1668,509 1480,454"],[7,0,"272,486 490,427 490,354 272,429"],[7,1,"490,427 655,383 655,297 490,354"],[7,2,"655,383 740,361 955,361 955,268 740,268 655,297"],[7,3,"955,361 1160,361 1300,402 1300,320 1160,268 955,268"],[7,4,"1300,402 1480,454 1480,388 1300,320"],[7,5,"1480,454 1668,509 1668,458 1480,388"],[8,0,"272,429 490,354 490,281 272,373"],[8,1,"490,354 655,297 655,211 490,281"],[8,2,"655,297 740,268 955,268 955,175 740,175 655,211"],[8,3,"955,268 1160,268 1300,320 1300,239 1160,175 955,175"],[8,4,"1300,320 1480,388 1480,322 1300,239"],[8,5,"1480,388 1668,458 1668,408 1480,322"]];
-    var aptsEl = $('apts'), card = $('aptCard'), aptSel = null;
-    aptsEl.innerHTML = APTS.map(function (a, j) { return '<polygon data-j="' + j + '" points="' + a[2] + '"/>'; }).join('');
-    function aptsOff() { aptsEl.classList.remove('on'); card.classList.remove('on'); if (aptSel) aptSel.classList.remove('sel'); aptSel = null; }
+    // какая квартира где — как в 3D-модели (js/data.js 3D-тура: планировки проекта); точная раскладка по этажам — после шахматки
+    var FLATS = [['2c', 2, 69.49], ['3a', 3, 104.44], ['2b', 2, 68.50], ['2h', 2, 86.56], ['2e', 2, 52.06], ['1a', 1, 45.64]];
+    var RN = { 1: '1-комнатная', 2: '2-комнатная', 3: '3-комнатная' };
+    var aptsEl = $('apts'), card = $('aptCard'), leg = $('aptLeg'), aptSel = null, aptR = 0;
+    aptsEl.innerHTML = APTS.map(function (a, j) {
+      var fl = FLATS[a[1]];
+      return '<polygon class="r' + fl[1] + '" data-j="' + j + '" style="--ad:' + ((a[0] - 2) * 0.09 + a[1] * 0.025).toFixed(3) + 's" points="' + a[2] + '"/>';
+    }).join('');
+    function aptClose() { card.classList.remove('on'); if (aptSel) aptSel.classList.remove('sel'); aptSel = null; }
+    function aptsOff() { aptsEl.classList.remove('on'); leg.classList.remove('on'); aptClose(); }
+    function aptsOn() {                        // контуры проявляются этаж за этажом снизу вверх, на каждый этаж — тихий щелчок
+      aptsEl.classList.remove('on'); void aptsEl.offsetWidth; aptsEl.classList.add('on'); leg.classList.add('on');
+      if (ac) for (var f = 0; f < 7; f++) key(ac.currentTime + 0.05 + f * 0.09, 0.16);
+    }
+    function aptFilter(r) {
+      aptR = r; aptsEl.setAttribute('data-r', r); aptClose();
+      [].forEach.call(leg.querySelectorAll('button'), function (b) { b.classList.toggle('on', +b.dataset.r === r); });
+    }
+    leg.addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b) return; e.stopPropagation(); play('blip', 0, 0.3); aptFilter(+b.dataset.r); });
     aptsEl.addEventListener('click', function (e) {
-      var p = e.target.closest('polygon'); if (!p || busy) return;
-      e.stopPropagation(); play('blip', 0, 0.4);
+      var p = e.target.closest('polygon'); if (!p) { aptClose(); return; } if (busy) return;
+      e.stopPropagation();
+      if (aptSel === p) { aptClose(); return; }                // второй тап по той же — закрыть
+      play('blip', 0, 0.4);
       if (aptSel) aptSel.classList.remove('sel'); aptSel = p; p.classList.add('sel');
-      var a = APTS[+p.getAttribute('data-j')];
-      $('acK').textContent = a[0] + ' этаж'; card.classList.add('on');
+      var a = APTS[+p.getAttribute('data-j')], fl = FLATS[a[1]];
+      $('acK').textContent = a[0] + ' этаж'; $('acT').textContent = RN[fl[1]];
+      $('acS').textContent = String(fl[2]).replace('.', ',') + ' м² · планировка из проекта'; card.classList.add('on');
       var r = p.getBoundingClientRect(), W = box.clientWidth, H = box.clientHeight;
       var x = Math.max(12, Math.min(W - card.offsetWidth - 12, r.left + r.width / 2 - card.offsetWidth / 2));
       var y = r.top - card.offsetHeight - 14; if (y < 12) y = Math.min(H - card.offsetHeight - 12, r.bottom + 14);
       card.style.left = x + 'px'; card.style.top = y + 'px';
     });
     $('acGo').addEventListener('click', function (e) { e.stopPropagation(); $('acGo').textContent = 'Скоро: прогулка по квартире'; });
-    function ready(id) {                       // на точке: подпись, данные, кнопки
+    var trip = 0, preT = 0;
+    function ready(id) {                       // на точке: подпись, данные, кнопки (за 1,5 с до остановки дрона)
       cur = id; busy = false;
       var nd = NODES[id];
       caption(id); if (window.NKHud) NKHud.arrive(nd.hud, nd.panel);
       var on = function () { if (cur !== id || busy) return; ui(true); };
       if (allDone) on(); else { $('load').classList.add('on'); whenAll(function () { later(on, 500); }); }
     }
-    function arrive(id) { show(NODES[id].idle, { loop: true }); ready(id); }
+    function arrive(id, early) { show(NODES[id].idle, { loop: true }); if (!early) ready(id); }
     function prep() {                          // вызывается прямо в касании «Войти»: оба слоя «разрешаем» на iPhone
       epoch++; gen++; front = null;
       A.loop = true; A.src = blobs.idle0 || url('idle0'); run(A);
-      B.loop = false; B.src = blobs.back0 || url('back0');
+      B.loop = false; B.src = blobs.go1 || url('go1');
       var p = B.play(); if (p && p.then) p.then(function () { if (front !== B) B.pause(); }).catch(function () {});
       pump();
     }
@@ -446,34 +473,36 @@
       var my = gen; frame(A, function () { if (my === gen && !front) swap(A); });
       ready(0);
     }
-    function chain(list, k, to) {              // перелёт: куски подряд, каждый начинается с последнего кадра предыдущего
-      show(list[k], {}, function (v) {
+    function chain(list, k, to, fade, tok) {   // перелёт: куски подряд, каждый начинается с последнего кадра предыдущего
+      var n = list[k], c = CUT[n] || [0, 0];
+      show(n, { at: c[0], rate: RATE, fade: fade }, function (v) {
+        if (tok !== trip) return;
         if (k === 0) [].forEach.call(dotsEl.children, function (d, j) { d.classList.toggle('on', j === NODES[to].hud); });
-        wind(v.duration || 4, list.length > 1 ? 0.75 : 0.9);
-        onEnd(v, function () { if (k + 1 < list.length) chain(list, k + 1, to); else arrive(to); });
+        var end = c[1] || v.duration || 4, left = Math.max(0.3, (end - v.currentTime) / RATE), last = k + 1 === list.length;
+        wind(left);
+        if (last) { clearTimeout(preT); preT = setTimeout(function () { if (tok === trip) ready(to); }, Math.max(0, left - 1.5) * 1000); }
+        onEnd(v, function () { if (tok !== trip) return; if (!last) chain(list, k + 1, to, false, tok); else arrive(to, cur === to && !busy); }, c[1] || 0);
       });
     }
     function travel(e) {                       // любой переход: дальше, назад, в боковое место и обратно
-      if (busy || !e) return; busy = true; clearTimeout(nudgeT);
+      if (busy || !e) return; busy = true; clearTimeout(nudgeT); clearTimeout(preT);
+      var tok = ++trip;
       play('click', 0, 1); soon.classList.remove('on');
       var from = NODES[cur], idle = front || A;
       ui(false);
       if (window.NKHud) NKHud.fly(from.hud, NODES[e.to].hud, NODES[e.to].t);
       e.via.forEach(get);
-      if (from.ping) {                         // небо: плавание туда-обратно — возвращаемся обратным видео от текущей точки
-        var t = idle.currentTime || 0, L = idle.duration || 10;
-        var pos = t < L / 2 ? t : L - t;
-        show('back0', { rate: 2.2, at: function (v) { var T = v.duration || L / 2; return Math.max(0, Math.min(T - 0.05, T - pos)); } },
-          function (v) { onEnd(v, function () { chain(e.via, 0, e.to); }); });
-      } else {                                 // петля: быстро доигрываем до её конца (= исходная точка) и летим
-        idle.loop = false; idle.playbackRate = 2.5;
-        if (idle.paused || idle.ended) chain(e.via, 0, e.to); else onEnd(idle, function () { chain(e.via, 0, e.to); });
-      }
+      // не ждём конца петли: если до её конца меньше полсекунды — доигрываем быстро, иначе полёт плавно проявляется поверх сразу
+      var left = (idle.duration || 0) - (idle.currentTime || 0);
+      if (!from.ping && idle.loop && !idle.paused && left > 0 && left < 2) {
+        idle.loop = false; idle.playbackRate = 4;
+        onEnd(idle, function () { if (tok === trip) chain(e.via, 0, e.to, false, tok); });
+      } else chain(e.via, 0, e.to, true, tok);
     }
     function stop() {
       if (window.NKPano) NKPano.close();
       clearTimeout(nudgeT); if (window.NKHud) NKHud.stop();
-      epoch++; gen++; ivs.forEach(clearInterval); ivs = [];
+      epoch++; gen++; trip++; clearTimeout(preT); ivs.forEach(clearInterval); ivs = [];
       [A, B].forEach(function (v) { try { v.pause(); v.onended = null; v.classList.remove('on'); } catch (e) {} });
       front = null; busy = false; cur = 0; poster.classList.add('on'); sky.classList.remove('wait');
       ui(false); $('load').classList.remove('on');
@@ -482,7 +511,7 @@
     backBtn.addEventListener('click', function () { if (has(NODES[cur].back)) travel(NODES[cur].back); });
     sky.addEventListener('click', function (e) {
       if (!e.target.closest('.pin')) tip.classList.remove('on');
-      if (!e.target.closest('#apts, #aptCard')) { card.classList.remove('on'); if (aptSel) aptSel.classList.remove('sel'); aptSel = null; }
+      if (!e.target.closest('#apts polygon, #aptCard, #aptLeg')) aptClose();   // тап в любое другое место — карточка исчезает
     });
     window.addEventListener('resize', placePins);
     load();
@@ -514,9 +543,9 @@
   window.addEventListener('pagehide', away);
   if (ios && standalone) window.addEventListener('blur', away);   // на iPhone-программе — как только начали уходить
 
-  // повернули в горизонталь — всё сначала
+  // повернули телефон вертикально — тур закрывается сразу (звук, видео); вернуться — заново с первой кнопки
   var mq = window.matchMedia('(orientation: portrait) and (max-width: 900px)');
-  var onChange = function () { if (!mq.matches) reset(); };
+  var onChange = function () { if (mq.matches) reset(); };
   if (mq.addEventListener) mq.addEventListener('change', onChange); else mq.addListener(onChange);
 
   // офлайн и обновления: новая версия подхватывается сама

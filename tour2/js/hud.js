@@ -68,7 +68,8 @@ window.NKHud = (function () {
     flying = false; tgt = { alt: P[i].alt, dst: P[i].dst, hdg: P[i].hdg };
     tabs.forEach(function (x, j) { x.classList.toggle('on', j === i); x.classList.toggle('done', j < i); });
     $('hProg').style.width = (i / (P.length - 1) * 100) + '%';
-    panel(i, d);
+    hud.classList.toggle('first', i === 0 && !d);            // первая точка: справа наверху пусто (без REC и панели)
+    if (i === 0 && !d) $('hPanel').classList.remove('on'); else panel(i, d);
     if (d) log('На месте: ' + d.t.toLowerCase()); else if (i) log('Точка ' + (i + 1) + '/' + P.length + ': ' + NAMES[i]);
   }
   function fly(a, b, label) {
