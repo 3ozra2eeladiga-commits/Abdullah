@@ -200,7 +200,7 @@
   // хостинг сайта они не нагружают; один раз скачались — дальше лежат в памяти телефона
   var CDN = /(^|\.)gradosfera\.com$/.test(location.hostname) ? 'https://186-246-61-173.sslip.io/preview/tour2/' : '';
   window.NK_CDN = CDN;
-  var FV = '?v=62';
+  var FV = '?v=63';
   var Fly = (function () {
     // Два видео-слоя (А/Б): следующий кусок грузится в скрытый слой и показывается, только когда его кадр реально нарисован.
     // Все куски заранее скачиваются в память по очереди (iPhone сам заранее не грузит) — поэтому нажатие срабатывает сразу.
@@ -269,7 +269,7 @@
         .catch(function () { delete loading[n]; count(n); return url(n); }));
     }
     // панорамы паркинга — тоже до старта (в кэш браузера), чтобы паркинг открывался сразу
-    var PANO = { 'pano/p1.jpg?v=2': 1046136, 'pano/p4.jpg?v=2': 1206528, 'pano/p5.jpg?v=2': 1166157, 'pano/p2.jpg?v=2': 1593677, 'pano/p3.jpg?v=1': 1358328, 'pano/y1.jpg?v=2': 2734257, 'pano/y2.jpg?v=2': 2495198 }, panoDone = false;
+    var PANO = { 'pano/p1.jpg?v=2': 1046136, 'pano/p4.jpg?v=2': 1206528, 'pano/p5.jpg?v=2': 1166157, 'pano/p2.jpg?v=2': 1593677, 'pano/p3.jpg?v=1': 1358328, 'pano/y1.jpg?v=2': 2734257, 'pano/y2.jpg?v=2': 2495198, 'pano/r1.jpg?v=1': 1472227 }, panoDone = false;
     Object.keys(PANO).forEach(function (k) { TOTAL += PANO[k]; got[k] = 0; SIZE[k] = PANO[k]; });
     function loadPano(cb) {
       var ks = Object.keys(PANO), i = 0;
@@ -399,7 +399,13 @@
       if (!window.NKPano || !window.THREE) return;
       play('click', 0, 1); clearTimeout(nudgeT); ui(false);
       if (window.NKHud) NKHud.fly(NODES[cur].hud, NODES[cur].hud, label || '360°');
-      NKPano.open(id, { root: sky, onBack: function () { ui(true); if (window.NKHud) NKHud.arrive(NODES[cur].hud, NODES[cur].panel); } });
+      NKPano.open(id, { root: sky, onBack: function () { ui(true); if (window.NKHud) NKHud.arrive(NODES[cur].hud, NODES[cur].panel); },
+        // «Взлететь над домом» с крыши 360°: видео взлёта кончается кадром терраса-с-дрона → под панорамой уже плывёт точка «Терраса», панорама гаснет
+        onFly: function () {
+          trip++; clearTimeout(preT); busy = true; var to = 2;
+          [].forEach.call(dotsEl.children, function (d, j) { d.classList.toggle('on', j === NODES[to].hud); });
+          show(NODES[to].idle, { loop: true }, function () { NKPano.close(); ready(to); });
+        } });
     }
     function has(e) { return !!e && e.via.every(function (k) { return k in SIZE; }); }   // переход есть, только если его видео уже на месте
     function ui(on) {                          // кнопки точки: показать / спрятать

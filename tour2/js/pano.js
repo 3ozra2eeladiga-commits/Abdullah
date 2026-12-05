@@ -39,7 +39,8 @@ window.NKPano = (function () {
       { f: 0.29, v: 0.68, t: 'К качелям и перголе', go: 'yard2' },
       { f: 0.56, v: 0.55, t: 'Пергола', d: 'Тень, стол и лавки — для отдыха и встреч с соседями' },
       { f: 0.7, v: 0.72, t: 'Без машин', d: 'Машины — только в подземном паркинге. Двор — для людей' },
-      { f: 0.97, v: 0.62, t: 'Сад', d: 'Газоны, берёзы, цветники и лавочки в глубине двора' }
+      { f: 0.97, v: 0.62, t: 'Сад', d: 'Газоны, берёзы, цветники и лавочки в глубине двора' },
+      { f: 0.735, v: 0.5, t: 'Подъезд · лифт', lift: 'yard' }
     ] },
     yard2: { img: 'pano/y2.jpg?v=2', t: 'Качели и сад', start: 0.7, spots: [
       { f: 0.16, v: 0.52, t: 'Пергола', d: 'Тень, стол и лавки — для отдыха и встреч с соседями' },
@@ -48,8 +49,15 @@ window.NKPano = (function () {
       { f: 0.79, v: 0.62, t: 'К детской площадке', go: 'yard1' },
       { f: 0.94, v: 0.6, t: 'Качели и песочница', d: 'Мягкое покрытие, качели, горка, карусель' }
     ] },
+    roof: { img: 'pano/r1.jpg?v=1', t: 'Крыша', start: 0.6, spots: [
+      { f: 0.575, v: 0.66, t: 'Лаунж под перголой', d: 'Диваны, столик и гирлянды — тёплые вечера с соседями прямо на крыше' },
+      { f: 0.47, v: 0.47, t: 'Вид на горы', d: 'В ясную погоду с крыши видно Кавказский хребет' },
+      { f: 0.85, v: 0.62, t: 'Шезлонги', d: 'Зонты и шезлонги — отдыхать и загорать над городом' },
+      { f: 0.236, v: 0.55, t: 'Лифт', lift: 'roof' },
+      { f: 0.635, v: 0.3, t: 'Взлететь над домом', fly: true }
+    ] },
     lift: { img: 'pano/p3.jpg?v=1', t: 'Лифтовый холл', start: 0.47, spots: [
-      { f: 0.44, v: 0.48, t: 'Лифт', d: 'С паркинга прямо на свой этаж — без улицы' },
+      { f: 0.44, v: 0.48, t: 'Войти в лифт', lift: 'hall' },
       { f: 0.72, v: 0.55, t: 'В паркинг', go: 'park' }
     ] }
   };
@@ -75,11 +83,20 @@ window.NKPano = (function () {
     '.pano-hint{position:absolute;left:50%;bottom:max(22px,env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ap-bg);color:var(--ap-mu);border-radius:999px;padding:10px 18px;font:400 13px/1 var(--ap-f);box-shadow:0 4px 18px rgba(0,0,0,.18);transition:opacity .8s;white-space:nowrap}' +
     '.pano.touched .pano-hint{opacity:0}' +
     '.pano-load{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#ddd;font:400 14px var(--ap-f);background:#0d0d0f;opacity:0;pointer-events:none;transition:opacity .4s}' +
-    '.pano.loading .pano-load{opacity:1}';
+    '.pano.loading .pano-load{opacity:1}' +
+    '.pano-top,.pano-gyro{z-index:6}.pano.inlift .pano-gyro,.pano.inlift .pano-hint{display:none}' +
+    '.pano-lv{position:absolute;inset:0;z-index:5;background:#0d0d0f;opacity:0;visibility:hidden;transition:opacity .45s ease,visibility 0s .45s}' +
+    '.pano-lv.on{opacity:1;visibility:visible;transition:opacity .45s ease}' +
+    '.pano-lv video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0}.pano-lv video.on{opacity:1}' +
+    '.pano-lb{position:absolute;left:50%;bottom:max(26px,env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;flex-wrap:wrap;justify-content:center;gap:10px;width:max-content;max-width:calc(100% - 32px);opacity:0;pointer-events:none;transition:opacity .4s}' +
+    '.pano-lv.ask .pano-lb{opacity:1;pointer-events:auto}' +
+    '.pano-lb p{flex-basis:100%;text-align:center;margin:0 0 2px;color:#fff;font:500 15px/1.2 var(--ap-f);text-shadow:0 1px 8px rgba(0,0,0,.6)}' +
+    '.pano-lb .pano-chip{padding:13px 20px;font-size:15px}';
   (function () { var st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st); })();
   var R, scene, cam, cyl, mat, root, cv, ui, tip, raf = 0, cur = null, onBack = null, texCache = {};
   var r = 10, H = 2 * Math.PI * r / 4, yaw = 0, pitch = 0, vYaw = 0, maxP = 0, down = false, lx = 0, ly = 0, touched = false;
-  var gyroOn = false, g0 = null, hist = [], caps = [];
+  var gyroOn = false, g0 = null, hist = [], caps = [], onFly = null;
+  var lv, lvA, lvB, lb, lvFront = null, lvTok = 0;
   // гироскоп как в DeviceOrientationControls (кватернионы): без скачков, когда телефон проходит вертикаль, и сглаживание — без дрожи
   var D2R = Math.PI / 180, zee, eul, eul2, q0, q1, qT, qS = null;
   function el(tag, cls, html) { var e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; }
@@ -95,6 +112,9 @@ window.NKPano = (function () {
     var gy = el('button', 'pano-chip pano-gyro', 'Поворачивать телефоном <b>›</b>'); root.appendChild(gy);
     root.appendChild(el('div', 'pano-hint', 'Ведите пальцем, чтобы осмотреться'));
     root.appendChild(el('div', 'pano-load', '<span>Загружаем панораму…</span>'));
+    lv = el('div', 'pano-lv'); lvA = el('video'); lvB = el('video'); lb = el('div', 'pano-lb');
+    [lvA, lvB].forEach(function (v) { v.muted = true; v.defaultMuted = true; v.playsInline = true; v.setAttribute('playsinline', ''); v.setAttribute('muted', ''); v.preload = 'auto'; lv.appendChild(v); });
+    lv.appendChild(lb); root.appendChild(lv);
     top.firstChild.addEventListener('click', back);
     gy.addEventListener('click', function () {
       var go = function () { addEventListener('deviceorientation', onOri); gy.innerHTML = 'Телефон ✓'; };
@@ -173,12 +193,15 @@ window.NKPano = (function () {
     ui.innerHTML = ''; tip.classList.remove('on');
     SCENES[id].spots.forEach(function (s) {
       if (s.go && SCENES[s.go].ready === false) return;
-      var b = el('button', 'pin' + (s.go ? ' go' : ''), '<i></i><span>' + s.t + (s.go ? ' <b>›</b>' : '') + '</span>');
+      var act = s.go || s.lift || s.fly;
+      var b = el('button', 'pin' + (act ? ' go' : ''), '<i></i><span>' + s.t + (act ? ' <b>›</b>' : '') + '</span>');
       var th = 2 * Math.PI * (1 - s.f);
       b._p = new THREE.Vector3(r * Math.sin(th), H * (0.5 - s.v), r * Math.cos(th));
       b.addEventListener('click', function (e) {
         e.stopPropagation();
         if (s.go) { hist.push(cur); show(s.go); return; }
+        if (s.lift) { liftIn(s.lift); return; }
+        if (s.fly) { flyUp(); return; }
         tip.innerHTML = '<b>' + s.t + '</b>' + s.d; tip.classList.add('on');
         var rc = b.getBoundingClientRect();
         tip.style.left = Math.max(12, Math.min(root.clientWidth - 252, rc.left + rc.width / 2 - 120)) + 'px';
@@ -188,8 +211,8 @@ window.NKPano = (function () {
       ui.appendChild(b);
     });
   }
-  function show(id) {
-    cur = id; var sc = SCENES[id]; prep(id);
+  function show(id, cb) {
+    cur = id; var sc = SCENES[id]; prep(id); if (id === 'lift') warm(['in']);
     root.querySelector('.pano-title').textContent = sc.t + ' · 360°';
     root.classList.add('loading'); ui.innerHTML = '';
     tex(sc.img, function (t) {
@@ -199,9 +222,45 @@ window.NKPano = (function () {
       caps.forEach(function (m, j) { m.map = t._caps && t._caps.length ? t._caps[j] : null; m.color.set(m.map ? 0xffffff : 0x2a2a2c); m.needsUpdate = true; });
       yaw = yawOf(sc.start); pitch = 0; vYaw = touched ? 0 : 0.0006; g0 = null;
       root.classList.remove('fade'); void root.offsetWidth; root.classList.add('fade');
-      spots(id);
+      spots(id); if (cb) cb();
     });
   }
+  /* ---------- лифт: видео поверх панорамы ----------
+     холл → (in) → кабина с кнопками → (yard) выход во двор / (roof) крыша; обратно — те же видео задом наперёд (*_r).
+     «Взлететь над домом» (fly) — с крыши плавный взлёт, дальше тур летит сам (onFly). */
+  var LVV = '1';
+  function lurl(n) { return (window.NK_CDN || BASE) + 'f/l_' + n + '.mp4?v=' + LVV; }
+  function warm(list) { list.forEach(function (n) { try { fetch(lurl(n)).catch(function () {}); } catch (e) {} }); }
+  function lplay(n, done) {
+    var tok = ++lvTok, v = lvFront === lvA ? lvB : lvA, fired = false;
+    lv.classList.remove('ask'); lv.classList.add('on'); root.classList.add('inlift'); tip.classList.remove('on');
+    v.onended = null; v.src = lurl(n);
+    var fin = function () { if (fired || tok !== lvTok) return; fired = true; clearInterval(w); done(); };
+    var shown = function () { if (tok !== lvTok) return; v.classList.add('on'); if (lvFront && lvFront !== v) { var o = lvFront; setTimeout(function () { if (lvFront !== o) { o.classList.remove('on'); o.pause(); } }, 120); } lvFront = v; };
+    v.addEventListener('playing', function h() { v.removeEventListener('playing', h); setTimeout(shown, 40); });
+    v.onended = fin; v.onerror = fin;
+    var last = -1, still = 0, w = setInterval(function () {      // сторож: если видео встало — не зависаем
+      if (tok !== lvTok) { clearInterval(w); return; }
+      if (v.currentTime === last) still++; else still = 0; last = v.currentTime;
+      if (still > 24 || (v.duration && v.currentTime >= v.duration - 0.05)) fin();
+    }, 250);
+    var p = v.play(); if (p && p.catch) p.catch(function () {});
+  }
+  function lask(title, btns) {
+    lb.innerHTML = '<p>' + title + '</p>';
+    btns.forEach(function (x) { var b = el('button', 'pano-chip', x[0] + ' <b>›</b>'); b.addEventListener('click', function (e) { e.stopPropagation(); x[1](); }); lb.appendChild(b); });
+    lv.classList.add('ask');
+  }
+  function ltitle(t) { root.querySelector('.pano-title').textContent = t; }
+  function liftIn(from) { ltitle('Лифт'); warm(['yard', 'roof', 'in_r']); lplay(from === 'hall' ? 'in' : from + '_r', cab); }
+  function cab() {
+    ltitle('Лифт'); warm(['yard', 'roof', 'in_r']);
+    lask('Куда едем?', [['Двор без машин', function () { lplay('yard', yexit); }], ['Крыша', function () { warm(['roof_r', 'fly']); lplay('roof', function () { lout('roof'); }); }], ['Паркинг', function () { lplay('in_r', function () { lout('lift'); }); }]]);
+  }
+  function yexit() { ltitle('Выход во двор'); warm(['yard_r']); lask('Двор без машин', [['Выйти во двор', function () { lout('yard1'); }], ['Назад в лифт', function () { lplay('yard_r', cab); }]]); }
+  function lout(id) { lv.classList.remove('ask'); show(id, function () { setTimeout(function () { lvTok++; lv.classList.remove('on'); root.classList.remove('inlift'); }, 80); }); }
+  function flyUp() { ltitle('Над домом'); lplay('fly', function () { var f = onFly; if (f) f(); else back(); }); }
+  function lreset() { lvTok++; if (!lv) return; lv.classList.remove('on', 'ask'); root.classList.remove('inlift'); [lvA, lvB].forEach(function (v) { try { v.pause(); v.onended = null; v.classList.remove('on'); } catch (e) {} }); lvFront = null; }
   function loop() {
     raf = requestAnimationFrame(loop);
     if (gyroOn) {
@@ -228,7 +287,7 @@ window.NKPano = (function () {
   function open(id, o) {
     o = o || {};
     if (!root) build(o.root || document.body);
-    onBack = o.onBack || null; hist = [];
+    onBack = o.onBack || null; onFly = o.onFly || null; hist = []; lreset();
     root.classList.add('on'); size();
     cancelAnimationFrame(raf); raf = requestAnimationFrame(loop);
     show(id || 'park');
@@ -246,7 +305,7 @@ window.NKPano = (function () {
   }
   function close() {
     if (!root) return;
-    cancelAnimationFrame(raf); root.classList.remove('on'); tip.classList.remove('on');
+    cancelAnimationFrame(raf); root.classList.remove('on'); tip.classList.remove('on'); lreset();
     removeEventListener('deviceorientation', onOri); gyroOn = false; g0 = null; qS = null;
     root.querySelector('.pano-gyro').innerHTML = 'Поворачивать телефоном <b>›</b>';
   }
