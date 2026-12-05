@@ -6,8 +6,7 @@
   var timers = [], running = false;
 
   /* ---------- звук: Web Audio, всё по одним часам со сценой ---------- */
-  var FILES = { music: 's/music.mp3', hit: 's/hit.mp3',
-    click: 's/click.mp3', clouds: 's/clouds.mp3', zoom: 's/zoom.mp3' };
+  var FILES = { click: 's/click.mp3' };   // только щелчок на нажатие; музыку Абдулла выберет сам
   var raw = {}, buf = {}, ac = null, master = null, live = [];
   Object.keys(FILES).forEach(function (k) {
     fetch(FILES[k]).then(function (r) { return r.arrayBuffer(); }).then(function (b) { raw[k] = b; }).catch(function () {});
@@ -69,11 +68,6 @@
       var I = window.NKIntro, TL = I.TL;
       var clock = ac ? function () { return ac.currentTime; } : function () { return performance.now() / 1000; };
       var t0 = clock() + 0.15;
-      // музыка: спокойная современная электронная тема идёт, пока рисуется дом; на знак — глубокий мягкий удар
-      // (удар в файле на 3,6 с), потом музыка тихо продолжается под знаком
-      music = play('music', t0 + TL.plan0, 0.85);
-      play('hit', t0 + TL.logo - 3.6, 0.8);
-      fadeMusic(0.4, t0 + TL.logo + 0.4, 0.8);
       if (has3d) I.start(clock, t0, showBrand); else later(showBrand, 600);
     });
   }
@@ -90,7 +84,7 @@
     play('click', 0, 1); fadeMusic(0, 0, 0.35);
     if (navigator.vibrate) navigator.vibrate(12);
     enter.classList.add('press');
-    later(function () { play('clouds', 0, 0.85); doFlash(); }, 220);
+    later(doFlash, 220);
     later(function () {
       show(sky);
       if (window.NKIntro) later(window.NKIntro.stop, 700);
@@ -100,7 +94,7 @@
 
   $('tower').addEventListener('click', function () {
     if (sky.classList.contains('zoom')) return;
-    play('click', 0, 1); play('zoom', 0, 0.8);
+    play('click', 0, 1);
     sky.classList.add('zoom');
     later(function () { soon.classList.add('on'); }, 1900);
   });
