@@ -200,7 +200,7 @@
   // хостинг сайта они не нагружают; один раз скачались — дальше лежат в памяти телефона
   var CDN = /(^|\.)gradosfera\.com$/.test(location.hostname) ? 'https://186-246-61-173.sslip.io/preview/tour2/' : '';
   window.NK_CDN = CDN;
-  var FV = '?v=61';
+  var FV = '?v=62';
   var Fly = (function () {
     // Два видео-слоя (А/Б): следующий кусок грузится в скрытый слой и показывается, только когда его кадр реально нарисован.
     // Все куски заранее скачиваются в память по очереди (iPhone сам заранее не грузит) — поэтому нажатие срабатывает сразу.
@@ -269,7 +269,7 @@
         .catch(function () { delete loading[n]; count(n); return url(n); }));
     }
     // панорамы паркинга — тоже до старта (в кэш браузера), чтобы паркинг открывался сразу
-    var PANO = { 'pano/p1.jpg?v=2': 1046136, 'pano/p4.jpg?v=1': 1023649, 'pano/p5.jpg?v=2': 1166157, 'pano/p2.jpg?v=2': 1593677, 'pano/p3.jpg?v=1': 1358328, 'pano/y1.jpg?v=2': 2734257, 'pano/y2.jpg?v=2': 2495198 }, panoDone = false;
+    var PANO = { 'pano/p1.jpg?v=2': 1046136, 'pano/p4.jpg?v=2': 1206528, 'pano/p5.jpg?v=2': 1166157, 'pano/p2.jpg?v=2': 1593677, 'pano/p3.jpg?v=1': 1358328, 'pano/y1.jpg?v=2': 2734257, 'pano/y2.jpg?v=2': 2495198 }, panoDone = false;
     Object.keys(PANO).forEach(function (k) { TOTAL += PANO[k]; got[k] = 0; SIZE[k] = PANO[k]; });
     function loadPano(cb) {
       var ks = Object.keys(PANO), i = 0;
