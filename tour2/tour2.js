@@ -6,7 +6,10 @@
   var timers = [], running = false;
 
   /* ---------- звук: Web Audio, всё по одним часам со сценой ---------- */
-  var FILES = { music: 's/music.mp3', enter: 's/enter.mp3', click: 's/click.mp3' };
+  var FILES = { music: 's/music.mp3', enter: 's/enter.mp3', click: 's/click.mp3',
+    swoop: 's/swoop.mp3', rise: 's/rise.mp3', impact: 's/impact.mp3', clouds: 's/clouds.mp3', zoom: 's/zoom.mp3' };
+  // где в каждом файле пик (секунды) — пик ставим ровно на момент действия
+  var PEAK = { swoop: 1.6, rise: 3.25, impact: 3.6, clouds: 1.9, zoom: 2.7 };
   var raw = {}, buf = {}, ac = null, master = null, live = [];
   Object.keys(FILES).forEach(function (k) {
     fetch(FILES[k]).then(function (r) { return r.arrayBuffer(); }).then(function (b) { raw[k] = b; }).catch(function () {});
@@ -23,10 +26,13 @@
       }).catch(function () {});
     }));
   }
-  function play(k, at, vol) {
+  function play(k, at, vol, off) {
     if (!ac || !buf[k]) return;
     var s = ac.createBufferSource(), g = ac.createGain(); s.buffer = buf[k]; g.gain.value = vol == null ? 1 : vol;
-    s.connect(g); g.connect(master); s.start(Math.max(at || ac.currentTime, ac.currentTime)); live.push(s);
+    s.connect(g); g.connect(master);
+    var now = ac.currentTime, when = at || now; off = off || 0;
+    if (when < now) { off += now - when; when = now; }          // опоздали — начинаем с нужного места, пик не съезжает
+    s.start(when, Math.min(off, s.buffer.duration - 0.01)); live.push(s);
     return g;
   }
   function stopAll() { live.forEach(function (s) { try { s.stop(); } catch (e) {} }); live = []; music = null; }
@@ -70,6 +76,10 @@
       var t0 = clock() + 0.15;
       // серьёзная оркестровая музыка, нарастает — сразу с касания; сцена идёт под неё, знак — на её финальном ударе
       music = play('music', t0, 0.9);
+      var SP = I.SP, at = function (sceneT, k) { return t0 + sceneT * SP - PEAK[k]; };
+      play('swoop', at((TL.swoop0 + TL.swoop1) / 2, 'swoop'), 0.7);   // камера пролетает к башне
+      play('rise', at(TL.draw1, 'rise'), 0.55);                        // карандаш дорисовывает дом
+      play('impact', at(TL.logo, 'impact'), 0.6);                      // появляется знак
       if (has3d) I.start(clock, t0, showBrand); else later(showBrand, 600);
     });
   }
@@ -84,6 +94,7 @@
   enter.addEventListener('click', function () {
     if (enter.classList.contains('press')) return;
     play('enter', 0, 1); fadeMusic(0, 0, 0.25);
+    play('clouds', 0, 0.8, PEAK.clouds - 0.5);                         // пик — когда открывается небо (0,5 с)
     if (navigator.vibrate) navigator.vibrate(12);
     enter.classList.add('press');
     later(doFlash, 220);
@@ -96,7 +107,7 @@
 
   $('tower').addEventListener('click', function () {
     if (sky.classList.contains('zoom')) return;
-    play('click', 0, 1);
+    play('click', 0, 1); play('zoom', 0, 0.8, PEAK.zoom - 1.05);   // пик — на самой быстрой части приближения
     sky.classList.add('zoom');
     later(function () { soon.classList.add('on'); }, 1900);
   });
