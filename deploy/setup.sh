@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Установка бота на чистый сервер Ubuntu 22.04/24.04 — одной командой:
 #   curl -sSL https://raw.githubusercontent.com/3ozra2eeladiga-commits/Abdullah/main/deploy/setup.sh | sudo bash
-# Скрипт сам спросит ключи, запустит бота и включит автообновление с GitHub (каждые 5 минут).
+# Скрипт сам спросит ключи, запустит бота и включит автообновление с GitHub (каждые 20 секунд).
 set -euo pipefail
 
 REPO="https://github.com/3ozra2eeladiga-commits/Abdullah.git"
@@ -86,7 +86,7 @@ RestartSec=5
 WantedBy=multi-user.target
 UNIT
 
-echo "=== 6/6 Включаю автообновление с GitHub (каждые 5 минут) ==="
+echo "=== 6/6 Включаю автообновление с GitHub (каждые 20 секунд) ==="
 cat > /etc/systemd/system/flowerbot-update.service <<UNIT
 [Unit]
 Description=Update flower shop bot from GitHub
@@ -97,11 +97,12 @@ ExecStart=/bin/bash $DIR/deploy/update.sh --auto
 UNIT
 cat > /etc/systemd/system/flowerbot-update.timer <<UNIT
 [Unit]
-Description=Check GitHub for bot updates every 5 minutes
+Description=Check GitHub for bot updates every 20 seconds
 
 [Timer]
 OnBootSec=2min
-OnUnitActiveSec=5min
+OnUnitActiveSec=20s
+AccuracySec=1s
 
 [Install]
 WantedBy=timers.target
