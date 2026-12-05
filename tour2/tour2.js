@@ -45,6 +45,18 @@
   function stopAll() { live.forEach(function (s) { try { s.stop(); } catch (e) {} }); live = []; music = null; }
   function fadeMusic(to, at, tc) { if (music && ac) { try { music.gain.setTargetAtTime(to, Math.max(at || 0, ac.currentTime), tc); } catch (e) {} } }
   var music = null;
+  // фоновая музыка тура (после «Войти», играет всё время): Kevin MacLeod — «Clean Soul», incompetech.com, CC BY 4.0
+  var bgEl = null;
+  function bgStart() {
+    bgStop(); if (!ac) return;
+    var a = new Audio('s/tour-music.mp3'); a.loop = true; a.preload = 'auto'; a.setAttribute('playsinline', '');
+    try {
+      var g = ac.createGain(); g.gain.value = 0; ac.createMediaElementSource(a).connect(g); g.connect(master);
+      g.gain.setTargetAtTime(0.6, ac.currentTime + 0.4, 1.5);          // мягко нарастает
+    } catch (e) { a.volume = 0.6; }
+    var p = a.play(); if (p && p.catch) p.catch(function () {}); bgEl = a;
+  }
+  function bgStop() { if (bgEl) { try { bgEl.pause(); bgEl.removeAttribute('src'); bgEl.load(); } catch (e) {} bgEl = null; } }
 
   function show(el) { [gate, intro, sky].forEach(function (s) { s.classList.toggle('on', s === el); }); }
   function later(fn, ms) { timers.push(setTimeout(fn, ms)); }
@@ -61,7 +73,7 @@
     timers.forEach(clearTimeout); timers = []; stopAll(); running = false;
     if (window.NKIntro) window.NKIntro.stop();
     brand.classList.remove('on'); intro.classList.remove('branded'); enter.classList.remove('on', 'press', 'nudge');
-    sky.classList.remove('in'); soon.classList.remove('on'); if (Fly) Fly.stop();
+    sky.classList.remove('in'); soon.classList.remove('on'); if (Fly) Fly.stop(); bgStop();
     show(gate);
   }
 
@@ -125,7 +137,7 @@
     play('clouds', 0, 0.8, PEAK.clouds - 0.5);                         // пик — когда открывается небо (0,5 с)
     if (navigator.vibrate) navigator.vibrate(12);
     enter.classList.add('press');
-    Fly.prep();
+    Fly.prep(); bgStart();
     later(doFlash, 220);
     later(function () {
       show(sky);
@@ -194,12 +206,12 @@
       cur = i; busy = false; preload(i);
       var v = vid('idle' + i); v._hold = false; v.loop = true; v.currentTime = 0; v.playbackRate = 1; run(v);
       frame(v, function () { if (!busy && cur === i) only(v); });
-      caption(i);
+      caption(i); if (window.NKHud) NKHud.arrive(i);
       if (STOPS[i + 1]) { tower.classList.add('on'); if (i === 0) hint.classList.add('on'); nudge(); }
       else later(function () { soon.classList.add('on'); }, 3500);
     }
     function prep() { preload(0); var v = vid('idle0'); v.loop = true; run(v); vid('back0')._hold = true; unlock(vid('back0')); }
-    function start() { only(poster); arrive(0); }
+    function start() { only(poster); if (window.NKHud) NKHud.start(); arrive(0); }
     function chain(list, k, n) {               // перелёт: куски подряд, каждый начинается с последнего кадра предыдущего
       var v = vid(list[k]), moved = false; v._hold = false;
       try { v.currentTime = 0; } catch (e) {} v.playbackRate = 1; run(v);
@@ -220,6 +232,7 @@
       play('click', 0, 1); play('swoop', 0, 0.7, PEAK.swoop - 1.2);
       tower.classList.remove('on', 'nudge'); hint.classList.remove('on'); cap.classList.remove('on');
       var n = cur + 1, list = STOPS[n].go, idle = vid('idle' + cur);
+      if (window.NKHud) NKHud.fly(cur, n);
       list.concat('idle' + n).forEach(function (name) { var x = vid(name); x._hold = true; unlock(x); });   // в момент касания
       if (STOPS[cur].back) {                   // небо: плавание туда-обратно — возвращаемся обратным видео от текущей точки
         var back = vid('back' + cur), T = back.duration || 5, L = idle.duration || 2 * T, t = idle.currentTime || 0;
@@ -248,7 +261,7 @@
       }
     }
     function stop() {
-      clearTimeout(nudgeT);
+      clearTimeout(nudgeT); if (window.NKHud) NKHud.stop();
       [].forEach.call(box.querySelectorAll('video'), function (v) { try { v.pause(); v.onended = v.onseeked = null; } catch (e) {} });
       busy = false; cur = 0; only(poster); cap.classList.remove('on'); tower.classList.remove('on', 'nudge'); hint.classList.remove('on');
     }

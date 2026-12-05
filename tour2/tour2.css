@@ -166,3 +166,57 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .brand .enter.on.nudge{animation:nudge 1s ease-in-out 1}
 @keyframes nudge{0%,45%,100%{transform:scale(1);box-shadow:0 0 0 0 rgba(232,105,42,0),0 6px 18px rgba(46,44,41,.25)}
   20%,70%{transform:scale(1.1);background:#e8692a;box-shadow:0 0 0 10px rgba(232,105,42,.25),0 0 36px 6px rgba(232,105,42,.55)}}
+
+/* интерфейс «программы полёта» поверх видео */
+.hud{position:absolute;inset:0;pointer-events:none;color:#fff;font:500 10px/1.3 Onest,sans-serif;zoom:1;letter-spacing:.06em;opacity:0;transition:opacity 1s ease}
+.hud.on{opacity:1}
+.h-bot,.h-rec,.h-log,.h-comp text,.h-panel .v,.h-ph{font-family:ui-monospace,Menlo,"SF Mono",Consolas,monospace;font-weight:400;letter-spacing:.03em}
+.h-top,.h-bot{position:absolute;left:0;right:0;display:flex;align-items:center;gap:clamp(8px,1.6vw,22px);
+  padding:0 max(14px,env(safe-area-inset-right)) 0 max(14px,env(safe-area-inset-left));
+  background:linear-gradient(rgba(16,14,12,.5),rgba(16,14,12,.32));backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.h-top{top:0;height:clamp(24px,4.4vh,34px);border-bottom:1px solid rgba(255,255,255,.12);transform:translateY(-100%);transition:transform .8s cubic-bezier(.2,.8,.2,1) .3s}
+.h-bot{bottom:0;height:clamp(20px,3.8vh,28px);border-top:1px solid rgba(255,255,255,.12);font-size:9.5px;color:rgba(255,255,255,.75);transform:translateY(100%);transition:transform .8s cubic-bezier(.2,.8,.2,1) .4s}
+.hud.on .h-top,.hud.on .h-bot{transform:none}
+.h-bot b{color:#fff;font-weight:400}
+.h-app{display:flex;align-items:center;gap:6px;letter-spacing:.16em;font-size:9.5px}
+.h-app img{height:15px;width:auto}
+.h-app b{font-weight:300;color:#ff8a45}
+.h-file{color:rgba(255,255,255,.6);font-weight:300}
+.h-tabs{display:flex;gap:2px;margin:0 auto}
+.h-tabs i{font-style:normal;padding:3px 9px;border-radius:4px;color:rgba(255,255,255,.5);transition:background .4s,color .4s}
+.h-tabs i.done{color:rgba(255,255,255,.8)}
+.h-tabs i.on{background:rgba(255,255,255,.92);color:#1d1b19}
+.h-rec{display:flex;align-items:center;gap:6px;color:rgba(255,255,255,.8);font-size:9.5px}
+.h-rec em{width:6px;height:6px;border-radius:50%;background:#ff5a36;animation:rec 1.2s ease-in-out infinite}
+@keyframes rec{50%{opacity:.25}}
+.h-bot span{white-space:nowrap}
+.h-prog{flex:1;min-width:30px;height:2px;background:rgba(255,255,255,.18);border-radius:2px;overflow:hidden}
+.h-prog i{display:block;height:100%;width:0;background:#ff8a45;transition:width 1.2s ease}
+.h-mus{color:rgba(255,255,255,.5);font-size:8.5px}
+.h-panel{position:absolute;right:max(14px,env(safe-area-inset-right));top:calc(clamp(24px,4.4vh,34px) + clamp(10px,3vh,24px));width:clamp(170px,22vw,250px);
+  padding:9px 12px 8px;border-radius:8px;background:rgba(16,14,12,.34);border:1px solid rgba(255,255,255,.14);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+  opacity:0;transform:translateX(12px);transition:opacity .6s ease,transform .6s ease}
+.h-panel.on{opacity:1;transform:none}
+.h-ph{display:flex;justify-content:space-between;font-size:8.5px;color:#ff8a45;letter-spacing:.14em;text-transform:uppercase;padding-bottom:6px;margin-bottom:4px;border-bottom:1px solid rgba(255,255,255,.14)}
+.h-ph #hPT{color:rgba(255,255,255,.7)}
+.h-row{display:flex;justify-content:space-between;gap:10px;padding:3px 0;font-size:9.5px;opacity:0;transform:translateY(4px);transition:opacity .5s ease,transform .5s ease}
+.h-row.on{opacity:1;transform:none}
+.h-row .k{color:rgba(255,255,255,.6);font-weight:300}
+.h-row .v{color:#fff;text-align:right}
+.h-comp{position:absolute;left:50%;top:calc(clamp(24px,4.4vh,34px) + 8px);width:clamp(54px,10vh,80px);height:clamp(54px,10vh,80px);margin-left:calc(clamp(54px,10vh,80px) / -2);
+  opacity:0;transition:opacity .8s ease .6s}
+.hud.on .h-comp{opacity:.9}
+.h-comp .c0{fill:rgba(16,14,12,.25);stroke:rgba(255,255,255,.35)}
+.h-comp .c1{fill:#ff8a45}
+.h-comp line{stroke:rgba(255,255,255,.6);stroke-width:1}
+.h-comp .rl{fill:rgba(255,255,255,.85);font:500 8px Onest,sans-serif;text-anchor:middle;dominant-baseline:central}
+.h-comp #hHdg{fill:#fff;font-size:10px;text-anchor:middle}
+.h-log{position:absolute;right:max(14px,env(safe-area-inset-right));bottom:calc(clamp(20px,3.8vh,28px) + 10px);width:min(320px,36vw);text-align:right;font-size:9.5px;color:rgba(255,255,255,.8);text-shadow:0 1px 6px rgba(0,0,0,.5)}
+.h-log p{margin:0;padding:1px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;animation:logIn .35s ease both}
+.h-log p:before{content:"› ";color:#ff8a45}
+.h-log p.old{opacity:.45}
+@keyframes logIn{from{opacity:0;transform:translateY(4px)}}
+#sky .dots{display:none}
+#sky .cap{bottom:calc(clamp(20px,3.8vh,28px) + clamp(16px,5vh,40px))}
+@media (max-height:440px){.h-file,.h-gps{display:none}.h-log p.old:first-child{display:none}}
+@media (min-width:1100px) and (min-height:600px){.hud{zoom:1.18}}

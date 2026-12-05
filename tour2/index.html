@@ -91,6 +91,23 @@
       <img class="fv on" id="flyPoster" src="f/p0.jpg?v=38" alt="ЖК «Новый Квартал» среди облаков">
     </div>
     <div class="veil"></div>
+    <!-- интерфейс «программы полёта»: вкладки-точки, данные дома, телеметрия дрона -->
+    <div class="hud" id="hud">
+      <div class="h-top">
+        <span class="h-app"><img src="m/logo.png" alt="">ГРАДОСФЕРА <b>STUDIO</b></span>
+        <span class="h-file">ЖК «Новый Квартал» · Моздок</span>
+        <nav class="h-tabs" id="hTabs"><i>Облака</i><i>Двор</i><i>Кровля</i><i>Кино</i><i>Башня</i></nav>
+        <span class="h-rec"><em></em>REC <span id="hTime">00:00</span></span>
+      </div>
+      <div class="h-panel" id="hPanel"><div class="h-ph"><span id="hPN">01 / 05</span><span id="hPT">Объект</span></div><div id="hRows"></div></div>
+      <svg class="h-comp" id="hComp" viewBox="-50 -50 100 100"><circle r="44" class="c0"/><g id="hRose"></g><path class="c1" d="M0 -48 L-4 -40 L4 -40 Z"/><text id="hHdg" y="4">000°</text></svg>
+      <div class="h-log" id="hLog"></div>
+      <div class="h-bot">
+        <span>ВЫС <b id="hAlt">0</b> м</span><span>ДИСТ <b id="hDst">0</b> м</span><span>СКОР <b id="hSpd">0,0</b> м/с</span>
+        <span class="h-gps">43,74° N · 44,65° E</span><span class="h-prog"><i id="hProg"></i></span>
+        <span class="h-mus">♪ Kevin MacLeod — Clean Soul · CC BY 4.0</span>
+      </div>
+    </div>
     <div class="cap" id="cap"><small id="capK">ЖК</small><h2 id="capT">Новый Квартал</h2><span id="capS">Моздок · ул. Шевченко, 20</span></div>
     <div class="dots" id="dots"><i class="on"></i><i></i><i></i><i></i><i></i></div>
     <button id="tower" class="tower" aria-label="Дальше"><span></span></button>
@@ -116,6 +133,7 @@
 <script src="js/three.min.js"></script>
 <script src="js/house.js?v=38"></script>
 <script src="js/intro3d.js?v=38"></script>
+<script src="js/hud.js?v=38"></script>
 <script src="tour2.js?v=38"></script>
 </body>
 </html>
