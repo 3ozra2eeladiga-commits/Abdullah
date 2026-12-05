@@ -11,8 +11,8 @@ window.NKIntro = (function () {
   var PAPER = 0xf3f0e9, INK = 0x2e2c29;
 
   // таймлайн (секунды от старта)
-  // вся сцена растянута под музыку: знак (TL.logo) приходится ровно на финальный удар музыки (12,1 с от касания)
-  var SP = 12.1 / 9.6;
+  // вся сцена растянута под музыку: знак (TL.logo) приходится ровно на финальный удар музыки (12,3 с от касания)
+  var SP = 12.3 / 9.6;
   var TL = { plan0: 0.3, plan1: 3.0, swoop0: 2.8, swoop1: 4.9, draw0: 4.4, draw1: 8.8, logo: 9.6 };
 
   var renderer, scene, camera, clip, planLines, planCount = 0, dims, dimCount = 0, edgeMat, paperMat, grid, ink = [];

@@ -68,7 +68,7 @@
       var I = window.NKIntro, TL = I.TL;
       var clock = ac ? function () { return ac.currentTime; } : function () { return performance.now() / 1000; };
       var t0 = clock() + 0.15;
-      // серьёзная музыка (струнные в ритме, как движение стройки) — сразу с касания; сцена идёт под неё, знак — на её финальном ударе
+      // серьёзная оркестровая музыка, нарастает — сразу с касания; сцена идёт под неё, знак — на её финальном ударе
       music = play('music', t0, 0.9);
       if (has3d) I.start(clock, t0, showBrand); else later(showBrand, 600);
     });
@@ -83,7 +83,7 @@
 
   enter.addEventListener('click', function () {
     if (enter.classList.contains('press')) return;
-    play('enter', 0, 1); fadeMusic(0, 0, 0.5);
+    play('enter', 0, 1); fadeMusic(0, 0, 0.25);
     if (navigator.vibrate) navigator.vibrate(12);
     enter.classList.add('press');
     later(doFlash, 220);
