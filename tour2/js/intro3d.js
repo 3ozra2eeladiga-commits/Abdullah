@@ -1,5 +1,5 @@
 /* Начало тура в стиле «эскиз архитектора»: белый лист → карандаш рисует план, размеры и надписи →
-   камера облетает → карандашом прорисовывается весь дом снизу вверх → из рисунка проявляется настоящий дом →
+   камера облетает → карандашом прорисовывается весь дом снизу вверх →
    по центру знак Градосферы. Время берётся из часов звука, поэтому звук и движение совпадают. Наружу: window.NKIntro. */
 window.NKIntro = (function () {
   'use strict';
@@ -11,11 +11,11 @@ window.NKIntro = (function () {
   var PAPER = 0xf3f0e9, INK = 0x2e2c29;
 
   // таймлайн (секунды от старта)
-  var TL = { plan0: 0.3, plan1: 3.0, swoop0: 2.8, swoop1: 4.9, draw0: 4.4, draw1: 8.4, color0: 8.2, color1: 11.4, logo: 11.6 };
+  var TL = { plan0: 0.3, plan1: 3.0, swoop0: 2.8, swoop1: 4.9, draw0: 4.4, draw1: 8.8, logo: 9.6 };
 
-  var glassMats = [], renderer, scene, camera, clip, rev, revInv, planLines, planCount = 0, dims, dimCount = 0, edgeMat, paperMat, grid, ink = [];
+  var renderer, scene, camera, clip, planLines, planCount = 0, dims, dimCount = 0, edgeMat, paperMat, grid, ink = [];
   var t0 = -1, clock = null, raf = 0, onLogo = null, logoFired = false, ready = false, W = 1, H = 1;
-  var REVN = new T.Vector3(-0.55, -0.42, 0.72).normalize(), RMIN = -46, RMAX = 52;
+  var FRONT = Math.atan2(-CZ, -CX);   // направление от центра на внешний угол, где стеклянная башня
 
   function P(x, z, y) { return new T.Vector3(x - CX, y || 0, z - CZ); }
   var POLY = [[0, 0], [SL, 0], [SL, -BD], [AW, -BD], [AW, -AL], [0, -AL]];
@@ -85,15 +85,12 @@ window.NKIntro = (function () {
 
     // дом: настоящая модель + её «бумажная» копия + карандашные рёбра
     clip = new T.Plane(new T.Vector3(0, -1, 0), -0.01);          // докуда уже нарисовано карандашом
-    rev = new T.Plane(REVN.clone(), RMIN);                        // где дом уже «ожил» в цвете
-    revInv = new T.Plane(REVN.clone().negate(), -RMIN);
     var house = window.GKHouse.build(SIZE);
-    Object.keys(house.mats).forEach(function (k) { var m = house.mats[k]; if (m && m.isMaterial) { m.clippingPlanes = [rev]; m.envMapIntensity = /glass/.test(k) ? 1.0 : /marble|metal/.test(k) ? 0.7 : 0.35; if (/^glass[123]$|^shop$/.test(k)) { m.emissive = new T.Color(0xffd29a); glassMats.push(m); } } });
-    scene.add(house.group); house.group.updateMatrixWorld(true);
-    paperMat = new T.MeshBasicMaterial({ color: PAPER, clippingPlanes: [clip, revInv], polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1, toneMapped: false });
+    house.group.updateMatrixWorld(true);                         // в цвете дом не показываем — только карандаш
+    paperMat = new T.MeshBasicMaterial({ color: PAPER, clippingPlanes: [clip], polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1, toneMapped: false });
     paperMat.color.convertSRGBToLinear();
     edgeMat = new T.LineBasicMaterial({ color: INK, transparent: true, opacity: 0.85, clippingPlanes: [clip], depthWrite: false });
-    var skip = /leaf|room|lace|glass0|glassPane/;
+    var skip = /leaf|room|lace/;
     var list = []; house.group.traverse(function (o) { if (o.isMesh) list.push(o); });
     list.forEach(function (o) {
       var pm = new T.Mesh(o.geometry, paperMat); pm.matrixAutoUpdate = false; pm.matrix.copy(o.matrixWorld); scene.add(pm);
@@ -128,7 +125,7 @@ window.NKIntro = (function () {
   function pose(t) {
     // камера: сверху над листом → облёт на угол с башней → медленное кружение
     var s = ease((t - TL.swoop0) / (TL.swoop1 - TL.swoop0));
-    var a = lerp(-0.35 + t * 0.04, -2.36 + 0.5, s) + Math.max(0, t - TL.swoop1) * 0.035;
+    var a = lerp(1.55 + t * 0.04, FRONT + 0.12, s) - Math.max(0, t - TL.swoop1) * 0.022;   // FRONT — со стороны угла с башней
     var dist = lerp(20, 150, s), h = lerp(160 - t * 4, 30, s) + eo((t - TL.draw1) / 3) * 8;
     V.set(Math.cos(a) * dist, h, Math.sin(a) * dist);
     TGT.set(0, lerp(0, YR * 0.45, s), 0);
@@ -144,13 +141,6 @@ window.NKIntro = (function () {
 
     // 2) карандаш рисует дом снизу вверх
     clip.constant = t < TL.draw0 ? -0.01 : lerp(0, YR + 9, sm((t - TL.draw0) / (TL.draw1 - TL.draw0)));
-
-    // 3) из рисунка проявляется цвет (косая волна), карандашные линии остаются тонко поверх
-    var c = sm((t - TL.color0) / (TL.color1 - TL.color0));
-    rev.constant = lerp(RMIN, RMAX, c); revInv.constant = -rev.constant;
-    edgeMat.opacity = 0.85 - 0.6 * c;
-    var L = eo((t - TL.color0 - 1.2) / 2.4);                // тёплый свет в окнах, как вечером
-    for (var gi = 0; gi < glassMats.length; gi++) glassMats[gi].emissiveIntensity = 0.1 + L * 0.85;
 
     // надписи и выноски «пишутся» от руки
     for (var i = 0; i < ink.length; i++) {

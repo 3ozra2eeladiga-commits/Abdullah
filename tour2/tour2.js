@@ -6,7 +6,7 @@
   var timers = [], skipped = false, running = false;
 
   /* ---------- звук: Web Audio, всё по одним часам со сценой ---------- */
-  var FILES = { pencil: 's/pencil.mp3', shimmer: 's/shimmer.mp3', piano: 's/piano.mp3',
+  var FILES = { pencil: 's/pencil.mp3', piano: 's/piano.mp3',
     click: 's/click.mp3', clouds: 's/clouds.mp3', zoom: 's/zoom.mp3' };
   var raw = {}, buf = {}, ac = null, master = null, live = [];
   Object.keys(FILES).forEach(function (k) {
@@ -66,9 +66,8 @@
       var I = window.NKIntro, TL = I.TL;
       var clock = ac ? function () { return ac.currentTime; } : function () { return performance.now() / 1000; };
       var t0 = clock() + 0.15;
-      // звуки точно на действия: карандаш — пока рисуется план и дом, сияние — когда дом оживает в цвете, фортепиано — на знак
+      // звуки точно на действия: карандаш — пока рисуется план и дом, фортепиано — на знак
       play('pencil', t0 + TL.plan0 - 0.05, 0.9);
-      play('shimmer', t0 + (TL.color0 + TL.color1) / 2 - 2.9, 0.7);
       play('piano', t0 + TL.logo - 0.85, 0.85);
       if (has3d) I.start(clock, t0, showBrand); else later(showBrand, 600);
     });
