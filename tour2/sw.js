@@ -1,7 +1,7 @@
 // Офлайн: при первом открытии всё скачивается в память, дальше тур работает без интернета.
-var V = 'nk-tour-11';
-var FILES = ['./', 'index.html', 'tour2.css?v=11', 'tour2.js?v=11', 'manifest.webmanifest',
-  'js/three.min.js', 'js/house.js?v=11', 'js/intro3d.js?v=11',
+var V = 'nk-tour-12';
+var FILES = ['./', 'index.html', 'tour2.css?v=12', 'tour2.js?v=12', 'manifest.webmanifest',
+  'js/three.min.js', 'js/house.js?v=12', 'js/intro3d.js?v=12',
   'fonts/forum-400-cyrillic.woff2', 'fonts/onest-300-cyrillic.woff2', 'fonts/onest-500-cyrillic.woff2',
   'm/logo.png', 'm/logo-ink.png', 'm/sky5.webp', 'm/icon-192.png', 'm/icon-512.png', 'm/icon-180.png',
   's/pencil.mp3', 's/piano.mp3', 's/click.mp3', 's/clouds.mp3', 's/zoom.mp3'];

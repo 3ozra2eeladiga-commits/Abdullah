@@ -1,9 +1,9 @@
 (function () {
   'use strict';
   var $ = function (id) { return document.getElementById(id); };
-  var gate = $('gate'), intro = $('intro'), sky = $('sky'), install = $('install');
+  var gate = $('gate'), intro = $('intro'), sky = $('sky');
   var enter = $('enter'), brand = $('brand'), flash = $('flash'), soon = $('soon');
-  var timers = [], skipped = false, running = false;
+  var timers = [], running = false;
 
   /* ---------- звук: Web Audio, всё по одним часам со сценой ---------- */
   var FILES = { pencil: 's/pencil.mp3', piano: 's/piano.mp3',
@@ -31,7 +31,7 @@
   }
   function stopAll() { live.forEach(function (s) { try { s.stop(); } catch (e) {} }); live = []; }
 
-  function show(el) { [gate, intro, sky, install].forEach(function (s) { s.classList.toggle('on', s === el); }); }
+  function show(el) { [gate, intro, sky].forEach(function (s) { s.classList.toggle('on', s === el); }); }
   function later(fn, ms) { timers.push(setTimeout(fn, ms)); }
   function doFlash() { flash.classList.remove('go'); void flash.offsetWidth; flash.classList.add('go'); }
 
@@ -47,7 +47,7 @@
     if (window.NKIntro) window.NKIntro.stop();
     brand.classList.remove('on'); intro.classList.remove('branded'); enter.classList.remove('on', 'press');
     sky.classList.remove('in', 'zoom'); soon.classList.remove('on');
-    show(ios && !standalone && !skipped ? install : gate);
+    show(gate);
   }
 
   function full() {            // Android/компьютер: на весь экран без строки браузера
@@ -101,9 +101,8 @@
   });
   $('again').addEventListener('click', reset);
 
-  // iPhone/iPad в браузере: сначала экран «как поставить на экран Домой»
-  if (ios && !standalone) show(install);
-  $('insSkip').addEventListener('click', function () { skipped = true; show(gate); });
+  // iPhone/iPad в браузере: маленькая подсказка, как открыть на весь экран (начало всё равно показывается всегда)
+  if (ios && !standalone) $('gateIos').classList.add('on');
 
   // повернули в горизонталь — всё сначала
   var mq = window.matchMedia('(orientation: portrait) and (max-width: 900px)');

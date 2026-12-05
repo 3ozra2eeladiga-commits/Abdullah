@@ -39,9 +39,6 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .enter::after{content:"";position:absolute;inset:-2px;border-radius:inherit;border:2px solid var(--or);opacity:0}
 .enter.press::after{animation:burst .7s ease-out forwards}
 @keyframes burst{0%{opacity:.9;transform:scale(1)}100%{opacity:0;transform:scale(1.9,2.6)}}
-.skip{position:absolute;right:max(18px,env(safe-area-inset-right));bottom:16px;font-size:12px;letter-spacing:.14em;
-  color:#9a948d;padding:8px 12px;text-transform:uppercase;opacity:.75}
-.skip.hide{display:none}
 
 /* 3. небо */
 #sky{background:#2a2530;overflow:hidden}
@@ -162,3 +159,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 50%{box-shadow:0 0 0 7px rgba(232,105,42,.22),0 0 26px 4px rgba(232,105,42,.55);border-color:#ff8a45}}
 .brand .enter:hover{background:#3a3733}
 .brand .enter.press{transform:scale(.93);animation:none;background:#e8692a;box-shadow:0 0 40px 8px rgba(232,105,42,.6)}
+
+.gate-ios{display:none;font-size:11px;letter-spacing:.08em;color:#8a847a;margin-top:6px}
+.gate-ios.on{display:block}
+.gate-ios b{font-weight:500;color:#5a554e}
