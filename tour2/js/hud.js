@@ -48,8 +48,8 @@ window.NKHud = (function () {
     var s = Math.floor((now - t0) / 1000);
     $('hTime').textContent = ('0' + Math.floor(s / 60)).slice(-2) + ':' + ('0' + s % 60).slice(-2);
   }
-  function panel(i) {
-    var p = P[i], rows = $('hRows');
+  function panel(i, d) {
+    var p = d || P[i], rows = $('hRows');
     $('hPN').textContent = '0' + (i + 1) + ' / 0' + P.length; $('hPT').textContent = p.t;
     rows.innerHTML = p.rows.map(function (r) { return '<div class="h-row"><span class="k">' + r[0] + '</span><span class="v">' + r[1] + '</span></div>'; }).join('');
     $('hPanel').classList.add('on');
@@ -64,14 +64,15 @@ window.NKHud = (function () {
     later(function () { log('Связь с дроном установлена'); }, 700);
     later(function () { log('Моздок · ул. Шевченко, 20'); }, 1500);
   }
-  function arrive(i) {
+  function arrive(i, d) {
     flying = false; tgt = { alt: P[i].alt, dst: P[i].dst, hdg: P[i].hdg };
     tabs.forEach(function (x, j) { x.classList.toggle('on', j === i); x.classList.toggle('done', j < i); });
     $('hProg').style.width = (i / (P.length - 1) * 100) + '%';
-    panel(i);
-    if (i) log('Точка ' + (i + 1) + '/' + P.length + ': ' + NAMES[i]);
+    panel(i, d);
+    if (d) log('На месте: ' + d.t.toLowerCase()); else if (i) log('Точка ' + (i + 1) + '/' + P.length + ': ' + NAMES[i]);
   }
-  function fly(a, b) {
+  function fly(a, b, label) {
+    if (a === b) { flying = true; $('hPanel').classList.remove('on'); log('Курс: ' + String(label || '').toLowerCase()); return; }
     flying = true; tgt = { alt: P[b].alt, dst: P[b].dst, hdg: P[b].hdg };
     $('hPanel').classList.remove('on');
     log('Курс: ' + NAMES[a] + ' → ' + NAMES[b]);

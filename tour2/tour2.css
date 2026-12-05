@@ -247,3 +247,35 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .gload p{margin:6px 0 0;font-size:13px;letter-spacing:.3em;text-transform:uppercase}
 .gload small{font-size:11px;line-height:1.6;letter-spacing:.06em;color:#8a847a}
 .rotate .rot-load{margin-top:14px;color:#e8692a;letter-spacing:.14em;animation:none}
+
+/* точки на кадре, «Назад», квартиры на фасаде */
+.pins{position:absolute;inset:0;pointer-events:none;z-index:6}
+.pin{position:absolute;transform:translate(-50%,-50%) scale(.8);opacity:0;pointer-events:none;display:flex;align-items:center;gap:8px;
+  background:none;border:0;color:#fff;font:600 13px/1 Onest,sans-serif;letter-spacing:.06em;transition:opacity .5s ease,transform .5s ease;cursor:pointer}
+.pins.on .pin{opacity:1;transform:translate(-50%,-50%);pointer-events:auto}
+.pin i{position:relative;width:16px;height:16px;border-radius:50%;background:#fff;border:3px solid var(--or);flex:none}
+.pin i::after{content:"";position:absolute;inset:-6px;border-radius:50%;border:1.5px solid rgba(255,255,255,.8);animation:ping 2.2s ease-out infinite}
+.pin span{background:rgba(14,16,20,.72);padding:9px 13px;border-radius:20px;border:1px solid rgba(255,255,255,.18);white-space:nowrap}
+.pin.go span{background:var(--or);border-color:transparent}
+.pin.go b{font-weight:700;margin-left:2px}
+.pin-tip{position:absolute;z-index:7;width:240px;transform:translateY(-100%);background:rgba(14,16,20,.86);color:#e9e2da;border:1px solid rgba(255,196,80,.5);
+  border-radius:14px;padding:12px 14px;font:13px/1.4 Onest,sans-serif;opacity:0;pointer-events:none;transition:opacity .3s}
+.pin-tip b{display:block;color:#ffd38a;font-size:14px;margin-bottom:4px}
+.pin-tip.on{opacity:1}
+.nav-back{position:absolute;z-index:7;left:max(4vw,env(safe-area-inset-left));top:50%;transform:translate(-12px,-50%);display:flex;align-items:center;gap:8px;
+  background:rgba(14,16,20,.62);color:#fff;border:1px solid rgba(255,255,255,.22);border-radius:26px;padding:11px 18px 11px 12px;
+  font:600 13px/1 Onest,sans-serif;letter-spacing:.12em;text-transform:uppercase;opacity:0;pointer-events:none;transition:opacity .5s,transform .5s;cursor:pointer}
+.nav-back i{font-style:normal;font-size:22px;line-height:12px;margin-top:-2px}
+.nav-back.on{opacity:1;transform:translate(0,-50%);pointer-events:auto;transition-delay:.6s}
+.apts{position:absolute;inset:0;width:100%;height:100%;z-index:5;opacity:0;pointer-events:none;transition:opacity 1.2s ease}
+.apts.on{opacity:1;pointer-events:auto}
+.apts polygon{fill:rgba(255,190,60,0);stroke:rgba(255,196,80,.62);stroke-width:2;vector-effect:non-scaling-stroke;cursor:pointer;transition:fill .25s,stroke .25s}
+.apts polygon:hover{fill:rgba(255,190,60,.18)}
+.apts polygon.sel{fill:rgba(255,190,60,.38);stroke:#ffd678;stroke-width:3.5}
+.apt-card{position:absolute;z-index:8;min-width:220px;background:rgba(16,18,22,.88);border:1.5px solid #ffc450;border-radius:16px;padding:14px 16px;color:#fff;
+  font-family:Onest,sans-serif;opacity:0;pointer-events:none;transition:opacity .3s}
+.apt-card.on{opacity:1;pointer-events:auto}
+.apt-card small{display:block;color:#ffd38a;font-size:13px;letter-spacing:.06em}
+.apt-card b{display:block;font-size:20px;margin:4px 0 2px}
+.apt-card span{display:block;font-size:12px;color:#cfc6bc;margin-bottom:10px}
+.apt-card button{width:100%;background:var(--or);color:#fff;border:0;border-radius:20px;padding:10px 14px;font:600 13px Onest,sans-serif;cursor:pointer}
