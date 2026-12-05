@@ -180,7 +180,7 @@
     0: { hud: 0, k: 'ЖК', t: 'Новый Квартал', s: 'Моздок · ул. Шевченко, 20', idle: 'idle0', ping: true,
       next: { to: 1, via: ['go1'], l: 'Во двор' } },
     1: { hud: 1, k: 'ДВОР', t: 'Без машин', s: 'Детская площадка · сад · свет', idle: 'idle1',
-      next: { to: 2, via: ['go2a', 'go2b'], l: 'На крышу' }, back: { to: 0, via: ['b1'] },
+      next: { to: 2, via: ['go2a', 'go2b'], l: 'На крышу', x: 58, y: 36 }, back: { to: 0, via: ['b1'] },
       pins: [{ x: 50, y: 82, t: 'Двор без машин', go: { to: 'y', via: ['yin'] } }] },
     2: { hud: 2, k: 'КРОВЛЯ', t: 'Терраса', s: 'Лаунж · перголы · закат над городом', idle: 'idle2',
       next: { to: 3, via: ['go3'], l: 'Кино на крыше' }, back: { to: 1, via: ['b2'] } },
@@ -196,7 +196,7 @@
       back: { to: 4, via: ['pout'] }, pins: [],
       panel: { t: 'Паркинг', rows: [['Тип', 'подземный, тёплый'], ['Въезд', 'из-под двора'], ['Лифт', 'с паркинга на этаж'], ['Двор', 'остаётся без машин']] } }
   };
-  var FV = '?v=49';
+  var FV = '?v=50';
   var Fly = (function () {
     // Два видео-слоя (А/Б): следующий кусок грузится в скрытый слой и показывается, только когда его кадр реально нарисован.
     // Все куски заранее скачиваются в память по очереди (iPhone сам заранее не грузит) — поэтому нажатие срабатывает сразу.
@@ -334,6 +334,9 @@
     // точки на кадре: координаты в % от кадра 16:9; видео растянуто «cover», поэтому пересчитываем под экран
     function placePins() {
       var W = box.clientWidth, H = box.clientHeight, s = Math.max(W / 16, H / 9), w = 16 * s, h = 9 * s;
+      var nx = NODES[cur] && NODES[cur].next;                 // кнопка «дальше» — там, куда летим (например, на крыше)
+      if (nx && nx.x != null) { tower.style.left = ((W - w) / 2 + w * nx.x / 100) + 'px'; tower.style.top = ((H - h) / 2 + h * nx.y / 100) + 'px'; }
+      else { tower.style.left = ''; tower.style.top = ''; }
       [].forEach.call(pinsEl.children, function (p) {
         var x = (W - w) / 2 + w * p._x / 100, y = (H - h) / 2 + h * p._y / 100;
         x = Math.max(70, Math.min(W - 70, x)); y = Math.max(70, Math.min(H - 60, y));
