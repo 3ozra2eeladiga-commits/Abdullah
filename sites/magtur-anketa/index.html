@@ -12,26 +12,30 @@
 :root{color-scheme:light dark;--bg:light-dark(#f6efe3,#17120d);--card:light-dark(#fffaf1,#221b14);--ink:light-dark(#2b241c,#f3e8d6);--mut:light-dark(#76644f,#b3a189);--line:light-dark(#e6d8c1,#3a3026);--gold:#d9a441;--goldk:light-dark(#fbefd6,#3d2f17);--ok:light-dark(#2f7a4a,#7cc99a)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
-body{background:var(--bg);color:var(--ink);font:16px/1.5 Onest,system-ui,sans-serif;overflow-x:clip;margin:0}
+body{background:var(--bg);color:var(--ink);font:18px/1.5 Onest,system-ui,sans-serif;overflow-x:clip;margin:0}
 .wrap{max-width:760px;margin:0 auto;padding-block:24px 60px;padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
 h1{font-weight:800;font-size:clamp(30px,6vw,44px);line-height:1.05;letter-spacing:-.02em;margin:0 0 10px}
 .lead{color:var(--mut);margin:0 0 18px;max-width:60ch}
+.how{margin:0 0 12px;padding-left:1.4em;font-size:19px}.how li{margin:0 0 8px;padding-left:4px}.how li::marker{font-weight:800;color:var(--gold)}
+.save{display:block;width:100%;margin-top:18px;background:var(--ink);color:var(--bg);border:0;border-radius:14px;padding:16px;font:700 19px Onest,sans-serif;cursor:pointer}
+.big{display:block;width:100%;background:var(--gold);color:#2b241c;border:0;border-radius:16px;padding:20px;font:800 22px Onest,sans-serif;cursor:pointer;margin-top:24px}
+.thanks{font-size:20px;font-weight:600;color:var(--ok);margin:14px 0 0;text-align:center}
 .bar{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);padding:10px 0 12px;border-bottom:1px solid var(--line);margin-bottom:16px}
 .bar b{font-size:15px}.bar small{color:var(--mut);margin-left:8px}
 .track{height:10px;border-radius:99px;background:var(--line);overflow:hidden;margin-top:8px}.track i{display:block;height:100%;width:0;background:var(--gold);border-radius:99px;transition:width .3s}
-.st{font-size:13px;color:var(--mut);margin-top:6px;min-height:1.2em}.st.ok{color:var(--ok)}
+.st{font-size:15px;color:var(--mut);margin-top:6px;min-height:1.2em}.st.ok{color:var(--ok)}
 .card{background:var(--card);border:1px solid var(--line);border-radius:18px;margin:0 0 12px;overflow:hidden}
 .card>summary{list-style:none;cursor:pointer;padding:14px 16px;display:grid;grid-template-columns:28px 1fr;gap:10px;align-items:start}
 .card>summary::-webkit-details-marker{display:none}
 .dot{width:24px;height:24px;border-radius:50%;border:2px solid var(--line);margin-top:2px;display:grid;place-items:center;font-size:13px;color:#2b241c}
 .card.done .dot{background:var(--gold);border-color:var(--gold)}.card.done .dot::after{content:"✓";font-weight:800}
-.tn{font-weight:600;font-size:17px;line-height:1.3}.tm{font-size:13px;color:var(--mut);margin-top:2px}
+.tn{font-weight:700;font-size:19px;line-height:1.3}.tm{font-size:13px;color:var(--mut);margin-top:2px}
 .body{padding:0 16px 16px}
-.q{margin-top:14px}.q>p{margin:0 0 8px;font-weight:600;font-size:15px}
+.q{margin-top:14px}.q>p{margin:0 0 8px;font-weight:700;font-size:18px}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
 .chips label{position:relative}
 .chips input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer}
-.chips span{display:inline-block;padding:9px 14px;border-radius:99px;border:1.5px solid var(--line);font-size:15px;min-height:42px;line-height:22px;user-select:none}
+.chips span{display:inline-block;padding:11px 16px;border-radius:99px;border:2px solid var(--line);font-size:17px;min-height:48px;line-height:22px;user-select:none}
 .chips input:checked+span{background:var(--gold);border-color:var(--gold);color:#2b241c;font-weight:600}
 .chips input:focus-visible+span{outline:2px solid var(--ink);outline-offset:2px}
 .row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:10px}
@@ -47,7 +51,12 @@ h2{font-weight:800;font-size:24px;letter-spacing:-.01em;margin:30px 0 10px}
 </style>
 <div class="wrap">
 <h1>Анкета туров МАГТУР</h1>
-<p class="lead">Для каждого тура отметьте, кому он подходит, где проходит и есть ли джипинг. По ответам на сайте появятся фильтры «С кем», «Как» и «Куда», а для поиска — отдельные страницы, например «Семейные туры в Архыз». Ответы сохраняются сами. Пропускайте, если не уверены.</p>
+<ol class="how">
+<li><b>Нажмите на название тура</b> — он откроется.</li>
+<li><b>Нажмите на кнопки</b>, которые подходят. Выбранная кнопка становится жёлтой. Можно выбрать несколько.</li>
+<li><b>Нажмите «Сохранить»</b> внизу тура — откроется следующий.</li>
+</ol>
+<p class="lead">Если не уверены — пропустите. В самом конце нажмите большую кнопку «Готово».</p>
 <div class="bar"><b id="cnt">Заполнено 0 из 24</b><small id="who"></small><div class="track"><i id="prog"></i></div><div class="st" id="st">Загружаем ответы…</div></div>
 <div id="list"></div>
 <h2>Общие вопросы</h2>
@@ -58,6 +67,7 @@ h2{font-weight:800;font-size:24px;letter-spacing:-.01em;margin:30px 0 10px}
  <div class="q"><p>Индивидуальные туры (под даты и желания клиента)?</p><div class="chips" data-f="indiv" data-one="1"></div></div>
  <div class="q"><p>Ещё что-то, что людям важно знать при выборе</p><textarea id="g_note" placeholder="Например: с собаками можно, есть туры без ночёвок…"></textarea></div>
 </div></div>
+<button class="big" id="done" type="button">Готово — всё заполнил</button><p class="thanks" id="thx" hidden></p>
 <div class="send"><b>Если ответы не сохраняются</b> (например, анкета открыта без входа в Claude): нажмите кнопку, она откроет Telegram с готовым текстом ответов. Отправьте его Абдулле.
 <div><a class="btn" id="tg" href="#">Отправить ответы в Telegram</a><button class="btn alt" id="cp" type="button">Скопировать текст</button></div><p class="note" id="cpst"></p></div>
 </div>
@@ -77,8 +87,8 @@ document.getElementById('list').innerHTML=T.map(t=>`<details class="card" id="c$
 <div class="row"><span class="note">Дети — с</span><input type="number" min="0" max="18" inputmode="numeric" id="kids_${t.id}"><span class="note">лет</span></div></div>
 <div class="q"><p>Где проходит</p><div class="chips">${PLACE.map(v=>chip(`place_${t.id}`,v,'checkbox')).join('')}</div>
 <div class="row"><input type="text" id="other_${t.id}" placeholder="Другое место"></div></div>
-<div class="q"><p>Джипинг</p><div class="chips">${JEEP.map(v=>chip(`jeep_${t.id}`,v,'radio')).join('')}</div></div>
-<div class="q"><textarea id="note_${t.id}" placeholder="Комментарий (если нужно)"></textarea></div></div></details>`).join('');
+<div class="q"><p>Джипинг (поездка на джипах)</p><div class="chips">${JEEP.map(v=>chip(`jeep_${t.id}`,v,'radio')).join('')}</div></div>
+<div class="q"><textarea id="note_${t.id}" placeholder="Комментарий (если нужно)"></textarea></div><button class="save" type="button" data-save="${t.id}">Сохранить ✓</button></div></details>`).join('');
 document.querySelectorAll('#gen [data-f]').forEach(el=>{el.innerHTML=YN[el.dataset.f].map(v=>chip('g_'+el.dataset.f,v,'radio')).join('')});
 const filled=k=>{const a=S[k];return a.who.length>0&&(a.place.length>0||a.other.trim()!=='')};
 function paint(){let n=0;T.forEach(t=>{const d=filled('t'+t.id);if(d)n++;document.getElementById('c'+t.id).classList.toggle('done',d)});
@@ -106,6 +116,11 @@ function text(){const L=['Анкета туров МАГТУР'];T.forEach(t=>{c
  const g=S.general;L.push('\nОбщее:');L.push(`Джип-туры: ${g.jeepTours||'—'}; корпоративы: ${g.corp||'—'}${g.corpMin?' от '+g.corpMin+' чел.':''}; школьники/студенты: ${g.school||'—'}; индивидуальные: ${g.indiv||'—'}`);if(g.note)L.push(g.note);return L.join('\n')}
 function tgLink(){document.getElementById('tg').href='https://t.me/share/url?url='+encodeURIComponent('Анкета туров МАГТУР')+'&text='+encodeURIComponent(text().slice(0,3500))}
 document.getElementById('cp').onclick=async()=>{const s=document.getElementById('cpst');try{await navigator.clipboard.writeText(text());s.textContent='Текст скопирован — вставьте его в сообщение.'}catch(e){s.textContent='Не получилось скопировать. Используйте кнопку Telegram.'}};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-save]');if(!b)return;const id=b.dataset.save,k='t'+id;fromForm(k);paint();clearTimeout(timers[k]);dirty[k]=true;save(k);
+ const c=document.getElementById('c'+id);c.open=false;const nx=c.nextElementSibling;if(nx&&nx.classList.contains('card')){nx.open=true;nx.scrollIntoView({behavior:'smooth',block:'start'})}});
+document.getElementById('done').onclick=async()=>{const th=document.getElementById('thx');th.hidden=false;
+ if(db){Object.keys(S).forEach(k=>{if(dirty[k]){clearTimeout(timers[k]);save(k)}});th.textContent='Спасибо! Всё сохранено, Абдулла увидит ответы.'}
+ else{th.textContent='Спасибо! Теперь нажмите «Отправить ответы в Telegram» ниже и отправьте Абдулле.';document.getElementById('tg').scrollIntoView({behavior:'smooth',block:'center'})}};
 paint();
 (async()=>{const c=window.claude;let d=null,u=null;try{d=c&&await c.use('db');u=c&&await c.use('user')}catch(e){}
  if(!d){status('Ответы не сохраняются в этом окне — в конце нажмите «Отправить ответы в Telegram».');return}
