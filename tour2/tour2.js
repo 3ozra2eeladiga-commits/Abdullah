@@ -84,5 +84,11 @@
   var standalone = navigator.standalone || (window.matchMedia && matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches);
   if (ios && !standalone) $('iosTip').classList.add('on');
   // офлайн-режим (программа без интернета)
-  if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(function () {});
+  if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+    navigator.serviceWorker.register('sw.js').then(function (r) { r.update(); }).catch(function () {});
+    var had = !!navigator.serviceWorker.controller;   // вышла новая версия — один раз перезагружаемся на неё
+    navigator.serviceWorker.addEventListener('controllerchange', function () {
+      if (had && !sessionStorage.getItem('nk-upd')) { try { sessionStorage.setItem('nk-upd', '1'); } catch (e) {} location.reload(); }
+    });
+  }
 })();
