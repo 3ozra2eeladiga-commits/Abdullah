@@ -411,3 +411,6 @@ body.night #sky.fit{background-image:url(f/n_bg4.jpg?v=1)}
 .hud.on ~ .vob{opacity:1;pointer-events:auto}
 .vob svg{width:24px;height:24px}.vob .x{display:none}.vob.off .w{display:none}.vob.off .x{display:block}.vob.off{color:rgba(255,255,255,.6)}
 @media (max-height:440px){.vob{top:calc(clamp(24px,4.4vh,34px) + 10px);width:40px;height:40px;left:calc(max(14px,env(safe-area-inset-left)) + 192px)}}
+
+/* v109: сетка квартир не перекрывает кнопки кадра (двор: «На крышу», точки 360°) — нажимаются только сами клетки */
+.apts.on{pointer-events:none}.apts.on polygon{pointer-events:auto}
