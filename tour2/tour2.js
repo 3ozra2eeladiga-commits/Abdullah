@@ -225,7 +225,7 @@
   // хостинг сайта они не нагружают; один раз скачались — дальше лежат в памяти телефона
   var CDN = /(^|\.)gradosfera\.com$/.test(location.hostname) ? 'https://186-246-61-173.sslip.io/preview/tour2/' : '';
   window.NK_CDN = CDN;
-  var FV = '?v=113';
+  var FV = '?v=114';
   var Fly = (function () {
     // Два видео-слоя (А/Б): следующий кусок грузится в скрытый слой и показывается, только когда его кадр реально нарисован.
     // Все куски заранее скачиваются в память по очереди (iPhone сам заранее не грузит) — поэтому нажатие срабатывает сразу.
@@ -430,9 +430,9 @@
     // паркинг 360°: панорама поверх тура (плавно), «Назад» — обратно на ту же точку, видео продолжает плыть
     function openPano(id, label) {
       if (!window.NKPano || !window.THREE) return;
-      play('click', 0, 1); clearTimeout(nudgeT); ui(false);
+      play('click', 0, 1); clearTimeout(nudgeT); ui(false); boHide();
       if (window.NKHud) NKHud.fly(NODES[cur].hud, NODES[cur].hud, label || '360°');
-      NKPano.open(id, { root: sky, two: id === 'park' && cur !== 4, backLabel: id === 'park' && cur !== 4 ? 'Обратно' : 'Назад', onBack: function () { ui(true); if (window.NKHud) NKHud.arrive(NODES[cur].hud, NODES[cur].panel); },
+      NKPano.open(id, { root: sky, two: id === 'park' && cur !== 4, backLabel: id === 'park' && cur !== 4 ? 'Обратно' : 'Назад', onBack: function () { ui(true); if (window.NKHud) NKHud.arrive(NODES[cur].hud, NODES[cur].panel); boShow(cur, 900); },
         // «Взлететь над домом» с крыши 360°: видео взлёта кончается кадром терраса-с-дрона → под панорамой уже плывёт точка «Терраса», панорама гаснет
         onFly: function () {
           trip++; clearTimeout(preT); busy = true; var to = 2;
@@ -484,12 +484,13 @@
     var NM = { '2e': 'Евро-двушка' }, HASPL = { '1a': 1, '1b': 1, '1c': 1, '1d': 1, '2a': 1, '2b': 1, '2c': 1, '2d': 1, '2e': 1, '2f': 1, '2g': 1, '2h': 1, '3a': 1 };   // у остальных планировка ещё не утверждена
     function nmOf(fl) { return NM[fl[0]] || RN[fl[1]]; }
     var aptsEl = $('apts'), card = $('aptCard'), leg = $('aptLeg'), aptSel = null, aptR = 0;
+    var BORDO = { '1c': 1, '2b': 1 };          // квартиры с ремонтом в стиле «Бордо» (просьба хозяина: вести клиента туда)
     function aptBuild(set) {                   // какая сетка на кадре: фасад (точка 4) или двор (точка 1)
       set = set === 'y' ? 'y' : 'f'; if (set === curSet) return; curSet = set;
       curA = set === 'y' ? APTS_Y : APTS; curF = set === 'y' ? FLATS_Y : FLATS;
       aptsEl.innerHTML = curA.map(function (a, j) {
         var fl = curF[a[1]];
-        return '<polygon class="r' + fl[1] + '" data-j="' + j + '" style="--ad:' + ((a[0] - 2) * 0.09 + a[1] * 0.021).toFixed(3) + 's" points="' + a[2] + '"/>';
+        return '<polygon class="r' + fl[1] + (BORDO[fl[0]] ? ' bd' : '') + '" data-j="' + j + '" style="--ad:' + ((a[0] - 2) * 0.09 + a[1] * 0.021).toFixed(3) + 's" points="' + a[2] + '"/>';
       }).join('');
     }
     aptBuild('f');
@@ -524,7 +525,7 @@
       if (aptSel) aptSel.classList.remove('sel'); aptSel = p; p.classList.add('sel');
       var a = curA[+p.getAttribute('data-j')], fl = curF[a[1]];
       $('acK').textContent = a[0] + ' этаж'; $('acT').textContent = nmOf(fl);
-      $('acS').textContent = fl[2].toFixed(2).replace('.', ',') + ' м² · ' + (fl[3] || (HASPL[fl[0]] ? 'планировка из проекта' : 'планировка уточняется')); card.classList.add('on');
+      $('acS').textContent = fl[2].toFixed(2).replace('.', ',') + ' м² · ' + (fl[3] || (HASPL[fl[0]] ? 'планировка из проекта' : 'планировка уточняется')) + (BORDO[fl[0]] ? ' · ремонт «Бордо» ✦' : ''); card.classList.add('on');
       var r = p.getBoundingClientRect(), W = sky.clientWidth, H = sky.clientHeight;
       var x = Math.max(12, Math.min(W - card.offsetWidth - 12, r.left + r.width / 2 - card.offsetWidth / 2));
       var y = r.top - card.offsetHeight - 14; if (y < 12) y = Math.min(H - card.offsetHeight - 12, r.bottom + 14);
@@ -555,6 +556,7 @@
       vo({ 0: 'n0', 1: 'n1', 2: 'n2', 3: 'n3', 4: 'n4', y: 'yard', p: 'park' }[id], 0.5);
       caption(id); if (window.NKHud) NKHud.arrive(nd.hud, nd.panel);
       dnShow(id);
+      boShow(id);
       var on = function () { if (cur !== id || busy) return; ui(true); };
       if (allDone) on(); else { $('load').classList.add('on'); whenAll(function () { later(on, 500); }); }
     }
@@ -585,7 +587,7 @@
     }
     function travel(e) {                       // любой переход: дальше, назад, в боковое место и обратно
       if (busy || !e) return; busy = true; clearTimeout(nudgeT); clearTimeout(preT); voStop();
-      var tok = ++trip; dnStop();
+      var tok = ++trip; dnStop(); boHide();
       play('click', 0, 1); soon.classList.remove('on');
       var from = NODES[cur], idle = front || A;
       ui(false);
@@ -612,6 +614,21 @@
     function dnMark() { document.body.classList.toggle('night', night); dn.classList.toggle('night', night); [].forEach.call(dn.querySelectorAll('button'), function (i) { i.classList.toggle('on', (i.dataset.m === 'night') === night); }); }
     function dnWarm() { var ks = MAIN.slice(); (function nx() { if (!ks.length) return; get(nm(ks.shift())).then(nx); })(); }
     dnMark();
+    // «Квартиры в стиле «Бордо»»: на точках с выбором квартир (двор сверху, фасад) — плашка с фото; тап — бордовые клетки
+    // загораются на доме и открываются две кнопки прямо в прогулку 360° (1-комн. 1c и 2-комн. 2b)
+    var boEl = $('bordo'), boT = null;
+    function boHide() { clearTimeout(boT); boEl.classList.remove('on', 'open'); }
+    function boShow(id, d) {
+      boHide(); if (!NODES[id] || !NODES[id].apts) return;
+      boT = setTimeout(function () { if (cur !== id || busy) return; boEl.classList.add('on'); if (ac) { var t = ac.currentTime; [0, 0.09, 0.18].forEach(function (k, i) { key(t + 0.1 + k, 0.12 + i * 0.03); }); } }, d || 2600);
+    }
+    $('boChip').addEventListener('click', function (e) {
+      e.stopPropagation(); var op = !boEl.classList.contains('open'); boEl.classList.toggle('open', op); play(op ? 'appear' : 'blip', 0, 0.45);
+      if (op && aptsEl.classList.contains('on') && aptR !== 4) aptFilter(4);
+    });
+    [].forEach.call(boEl.querySelectorAll('.bo-pop button'), function (b) {
+      b.addEventListener('click', function (e) { e.stopPropagation(); openPano(b.dataset.p, b.dataset.l); });
+    });
     // один раз на крыше (если человек сам ещё не трогал кнопку): ночь на пару секунд, снова день, потом кнопка мигает
     var dnTouched = false, dnDemo = false, dnT = [], dnTip = $('dnTip');
     function dnSet(want, auto) {
@@ -649,7 +666,8 @@
     backBtn.addEventListener('click', function () { if (has(NODES[cur].back)) travel(NODES[cur].back); });
     sky.addEventListener('click', function (e) {
       if (!e.target.closest('.pin')) tip.classList.remove('on');
-      if (!e.target.closest('#apts polygon, #aptCard, #aptLeg, #plan')) aptClear();   // тап в любое другое место — карточка и клетки исчезают
+      if (!e.target.closest('#apts polygon, #aptCard, #aptLeg, #plan, #bordo')) aptClear();
+      if (!e.target.closest('#bordo')) boEl.classList.remove('open');   // тап в любое другое место — карточка и клетки исчезают
     });
     // iPhone: тап по небу/кадру надёжно ловим и через касание (на iOS «click» по пустому месту иногда не приходит)
     var tX = 0, tY = 0, tM = false;
