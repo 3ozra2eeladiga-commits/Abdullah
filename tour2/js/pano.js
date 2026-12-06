@@ -394,7 +394,7 @@ window.NKPano = (function () {
     '.pano.on{opacity:1;visibility:visible;transition:opacity .7s ease}' +
     '.pano canvas{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:grab}.pano canvas:active{cursor:grabbing}' +
     '.pano.dark>*{opacity:0!important;transition:opacity .85s ease!important;pointer-events:none!important}.pano.dark{transition:opacity 1.1s ease .15s,visibility 0s 1.25s;background:#000}' +
-    '.pano-note{position:absolute;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);padding:7px 13px;border-radius:999px;background:rgba(20,20,22,.5);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);color:rgba(255,255,255,.88);font:500 12px var(--ap-f);white-space:nowrap;pointer-events:none;display:none}.pano.apt .pano-note{display:block}.pano.apt .pano-hint{bottom:calc(52px + env(safe-area-inset-bottom))}' +
+    '.pano-note{position:absolute;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);padding:7px 13px;border-radius:999px;background:rgba(20,20,22,.5);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);color:rgba(255,255,255,.88);font:500 12px var(--ap-f);white-space:nowrap;pointer-events:none;display:none;transition:opacity .9s}.pano.apt .pano-note{display:block}.pano.noteoff .pano-note{opacity:0}.pano.apt .pano-hint{bottom:calc(52px + env(safe-area-inset-bottom))}' +
     '.pano.fade canvas{animation:panoIn .8s ease}@keyframes panoIn{from{opacity:0}to{opacity:1}}' +
     '.pano-spots{position:absolute;inset:0;pointer-events:none}' +
     '.pano .pin{opacity:1;transition:none;position:absolute;left:0;top:0;display:flex;align-items:center;gap:9px;background:none;border:0;padding:0;font:500 14px/1 var(--ap-f);letter-spacing:-.01em;cursor:pointer;pointer-events:auto;-webkit-tap-highlight-color:transparent}' +
@@ -613,7 +613,7 @@ window.NKPano = (function () {
         root.classList.remove('loading'); var ld = root.querySelector('.pano-load span'); if (ld) ld.textContent = 'Не удалось загрузить панораму — нажмите «Назад» и попробуйте ещё раз';
         root.classList.add('loading'); if (cb) cb(); return;
       }
-      var sp = !!sc.sph; root.classList.toggle('apt', sp); sph.visible = sp; cyl.visible = !sp; capMeshes.forEach(function (m) { m.visible = !sp; });
+      var sp = !!sc.sph; root.classList.toggle('apt', sp); if (sp && !noteT) noteT = setTimeout(function () { root.classList.add('noteoff'); }, 5000);   // подпись «Пример ремонта…» — первые 5 с в квартире, потом плавно уходит sph.visible = sp; cyl.visible = !sp; capMeshes.forEach(function (m) { m.visible = !sp; });
       lim();
       mat.map = t; mat.needsUpdate = true; root.classList.remove('loading');
       if (t.image && !t._caps) t._caps = capTex(t.image) || 1;
@@ -626,6 +626,7 @@ window.NKPano = (function () {
   /* ---------- лифт: видео поверх панорамы ----------
      холл → (in) → кабина с кнопками → (yard) выход во двор / (roof) крыша; обратно — те же видео задом наперёд (*_r).
      «Взлететь над домом» (fly) — с крыши плавный взлёт, дальше тур летит сам (onFly). */
+  var noteT = 0;
   var LVV = '2';
   function lurl(n) { return (window.NK_CDN || BASE) + 'f/l_' + n + '.mp4?v=' + LVV; }
   function warm(list) { list.forEach(function (n) { try { fetch(lurl(n)).catch(function () {}); } catch (e) {} }); }
@@ -715,7 +716,7 @@ window.NKPano = (function () {
   function open(id, o) {
     o = o || {};
     if (!root) build(o.root || document.body);
-    onBack = o.onBack || null; onFly = o.onFly || null; onExit = o.onExit || null; onHome = o.onHome || null; hist = []; lmode = null; base = { two: !!o.two, bl: o.backLabel || 'Назад' }; root.querySelector('.pano-go span').textContent = 'На фасад'; lreset(); root.classList.remove('dark');
+    onBack = o.onBack || null; onFly = o.onFly || null; onExit = o.onExit || null; onHome = o.onHome || null; hist = []; lmode = null; clearTimeout(noteT); noteT = 0; if (root) root.classList.remove('noteoff'); base = { two: !!o.two, bl: o.backLabel || 'Назад' }; root.querySelector('.pano-go span').textContent = 'На фасад'; lreset(); root.classList.remove('dark');
     root.classList.toggle('two', !!o.two);                                  // с точки «Двор»: «Обратно» + «На фасад»
     root.querySelector('.pano-back span').textContent = o.backLabel || 'Назад';
     root.classList.add('on'); size();
