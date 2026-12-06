@@ -419,6 +419,12 @@ window.NKPano = (function () {
     '.pano-load{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#ddd;font:400 14px var(--ap-f);background:#0d0d0f;opacity:0;pointer-events:none;transition:opacity .4s}' +
     '.pano.loading .pano-load{opacity:1}' +
     '.pano-tr{position:absolute;right:max(16px,env(safe-area-inset-right));top:calc(max(14px,env(safe-area-inset-top)) + 50px);z-index:6;display:none}.pano.two .pano-tr{display:block}' +
+    '.pano-nav{display:none;flex-basis:100%;gap:0;align-items:stretch;width:max-content;max-width:calc(100vw - 32px);margin-top:2px;border-radius:14px;overflow:hidden;background:rgba(22,22,24,.62);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border:1px solid rgba(255,255,255,.22);box-shadow:0 4px 18px rgba(0,0,0,.22)}' +
+    '.pano.nav .pano-nav{display:flex}.pano.nav .pano-back,.pano.nav .pano-tr{display:none}.pano.inlift .pano-nav{display:none}.pano-top{flex-wrap:wrap;max-width:calc(100% - 32px)}' +
+    '.pano-nav em{font:600 10px/1 var(--ap-f);letter-spacing:.14em;text-transform:uppercase;color:rgba(255,255,255,.55);padding:0 4px 0 13px;display:flex;align-items:center;font-style:normal}' +
+    '.pano-nav button{background:none;border:0;border-left:1px solid rgba(255,255,255,.16);color:#fff;font:500 13px/1 var(--ap-f);letter-spacing:.01em;padding:11px 13px;cursor:pointer;display:flex;align-items:center;gap:7px;white-space:nowrap;-webkit-tap-highlight-color:transparent}' +
+    '.pano-nav button:first-of-type{border-left:0}.pano-nav button:active{background:rgba(255,255,255,.14)}.pano-nav svg{width:15px;height:15px;flex:none;opacity:.9}' +
+    '@media (max-width:520px){.pano-nav em{display:none}.pano-nav button{padding:11px 10px;font-size:12.5px}.pano-nav svg{display:none}.pano.nav .pano-gyro{top:calc(max(14px,env(safe-area-inset-top)) + 98px);right:auto;left:max(16px,env(safe-area-inset-left))}}' +
     '.pano-go{background:var(--ap-bl);color:#fff;font-weight:600}.pano-go b{color:#fff}.pano.inlift .pano-tr{display:none}' +
     '.pano-top,.pano-gyro{z-index:6}.pano.inlift .pano-gyro,.pano.inlift .pano-hint{display:none}' +
     '.pano-lv{position:absolute;inset:0;z-index:5;background:#0d0d0f;opacity:0;visibility:hidden;transition:opacity .45s ease,visibility 0s .45s}' +
@@ -432,7 +438,21 @@ window.NKPano = (function () {
   var R, scene, cam, cyl, sph, capMeshes = [], mat, root, cv, ui, tip, raf = 0, cur = null, onBack = null, texCache = {};
   var r = 10, H = 2 * Math.PI * r / 4, yaw = 0, pitch = 0, vYaw = 0, maxP = 0, minP = 0, down = false, lx = 0, ly = 0, touched = false;
   var gyroOn = false, g0 = null, hist = [], caps = [], onFly = null, onExit = null, onHome = null, lmode = null, base = { two: false, bl: 'Назад' };
-  var lv, lvA, lvB, lb, lvFront = null, lvTok = 0;
+  var lv, lvA, lvB, lb, lvFront = null, lvTok = 0, navEl, gyAct = false;
+  // паркинг и двор: вместо «Обратно» — строка переходов по туру (тёмная, не похожа на синие кнопки внутри панорамы)
+  var NAVG = { park: 'p', spot: 'p', ramp: 'p', aisle: 'p', lift: 'p', yard1: 'y', yard2: 'y' };
+  var NIC = { f: '<svg viewBox="0 0 24 24"><path d="M5 21V5l7-2v18M12 9l7 2v10M3 21h18M8 8v.01M8 12v.01M8 16v.01M15.5 14v.01M15.5 17.5v.01" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    y: '<svg viewBox="0 0 24 24"><path d="M12 21v-7M12 14c-3.3 0-6-2.4-6-5.4S8.7 3 12 3s6 2.6 6 5.6S15.3 14 12 14zM5 21h14" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    p: '<svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="4" fill="none" stroke="#fff" stroke-width="1.7"/><path d="M10 16.5v-9h2.8a2.7 2.7 0 0 1 0 5.4H10" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    h: '<svg viewBox="0 0 24 24"><path d="M3 9.5h4l1.5 2h7l1.5-2h4M8.5 11.5 6 16M15.5 11.5 18 16M10 14.5h4" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><circle cx="5" cy="8" r="2" fill="none" stroke="#fff" stroke-width="1.5"/><circle cx="19" cy="8" r="2" fill="none" stroke="#fff" stroke-width="1.5"/></svg>' };
+  function nav(id) {
+    var g = NAVG[id]; root.classList.toggle('nav', !!g); if (!g) return;
+    var list = [['f', 'Фасад', function () { exitOut(); }],
+      g === 'p' ? ['y', 'Двор без машин', function () { setMode(null); hist.push(cur); show('yard1'); }] : ['p', 'Паркинг', function () { setMode(null); hist.push(cur); show('park'); }],
+      ['h', 'Дом с высоты', function () { setMode(null); tip.classList.remove('on'); root.classList.add('dark'); setTimeout(function () { var f = onHome || onExit; if (f) f(); else back(); }, 900); }]];
+    navEl.innerHTML = '<em>Перейти</em>';
+    list.forEach(function (x) { var b = el('button', '', NIC[x[0]] + '<span>' + x[1] + '</span>'); b.addEventListener('click', function (e) { e.stopPropagation(); x[2](); }); navEl.appendChild(b); });
+  }
   // гироскоп как в DeviceOrientationControls (кватернионы): без скачков, когда телефон проходит вертикаль, и сглаживание — без дрожи
   var D2R = Math.PI / 180, zee, eul, eul2, q0, q1, qT, qS = null;
   function el(tag, cls, html) { var e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; }
@@ -444,6 +464,7 @@ window.NKPano = (function () {
     var top = el('div', 'pano-top');
     top.appendChild(el('button', 'pano-chip pano-back', '<i>‹</i><span>Назад</span>'));
     top.appendChild(el('span', 'pano-chip pano-title', 'Паркинг · 360°'));
+    navEl = el('div', 'pano-nav'); top.appendChild(navEl);
     root.appendChild(top);
     var tr = el('div', 'pano-tr'); tr.appendChild(el('button', 'pano-chip pano-go', '<span>На фасад</span> <b>›</b>')); root.appendChild(tr);   // вторая кнопка: на большой фасад
     tr.firstChild.addEventListener('click', function () { if (lmode) lmode.go(); else exitOut(); });
@@ -456,7 +477,8 @@ window.NKPano = (function () {
     lv.appendChild(lb); root.appendChild(lv);
     top.firstChild.addEventListener('click', function () { if (lmode) lmode.back(); else back(); });
     gy.addEventListener('click', function () {
-      var go = function () { addEventListener('deviceorientation', onOri); gy.innerHTML = 'Телефон ✓'; };
+      if (gyAct) { gyroOff(); return; }                       // второе нажатие — выйти из режима, снова листаем пальцем
+      var go = function () { gyAct = true; addEventListener('deviceorientation', onOri); gy.innerHTML = '<b>‹</b> Обычный режим'; };
       if (window.DeviceOrientationEvent && DeviceOrientationEvent.requestPermission) DeviceOrientationEvent.requestPermission().then(function (s) { if (s === 'granted') go(); }).catch(go);
       else go();
     });
@@ -477,11 +499,12 @@ window.NKPano = (function () {
     zee = new THREE.Vector3(0, 0, 1); eul = new THREE.Euler(); eul2 = new THREE.Euler(); q0 = new THREE.Quaternion();
     q1 = new THREE.Quaternion(-Math.sqrt(0.5), 0, 0, Math.sqrt(0.5)); qT = new THREE.Quaternion();
     function k() { return cam.fov * Math.PI / 180 / innerHeight; }
+    var SPD = 1.4;   // по горизонтали палец ведёт панораму быстрее (просьба хозяина)
     cv.addEventListener('pointerdown', function (e) { down = true; lx = e.clientX; ly = e.clientY; vYaw = 0; try { cv.setPointerCapture(e.pointerId); } catch (x) {}
       if (!touched) { touched = true; root.classList.add('touched'); } tip.classList.remove('on'); });
     cv.addEventListener('pointermove', function (e) { if (!down) return;
       var dx = e.clientX - lx, dy = e.clientY - ly; lx = e.clientX; ly = e.clientY;
-      yaw += dx * k(); pitch = Math.max(minP, Math.min(maxP, pitch + dy * k())); vYaw = dx * k() * 0.25; });
+      yaw += dx * k() * SPD; pitch = Math.max(minP, Math.min(maxP, pitch + dy * k())); vYaw = dx * k() * SPD * 0.25; });
     ['pointerup', 'pointercancel'].forEach(function (t) { cv.addEventListener(t, function () { down = false; }); });
     addEventListener('resize', size);
   }
@@ -497,8 +520,13 @@ window.NKPano = (function () {
     var e = Math.max(1.5, Math.atan(H / 2 / r) / D2R - half);                                          // край кадра ровно у края экрана
     maxP = (sp ? 30 : e) * D2R; minP = -(sp ? 30 : e) * D2R;
   }
+  function gyroOff() {
+    removeEventListener('deviceorientation', onOri); gyAct = false; gyroOn = false; g0 = null; qS = null; vYaw = 0;
+    pitch = Math.max(minP, Math.min(maxP, pitch));
+    if (root) root.querySelector('.pano-gyro').innerHTML = 'Поворачивать телефоном <b>›</b>';
+  }
   function onOri(e) {
-    if (e.alpha == null || e.beta == null) return;
+    if (!gyAct || e.alpha == null || e.beta == null) return;
     var ang = (screen.orientation && typeof screen.orientation.angle === 'number') ? screen.orientation.angle : (window.orientation || 0);
     eul.set(e.beta * D2R, e.alpha * D2R, -e.gamma * D2R, 'YXZ');
     qT.setFromEuler(eul); qT.multiply(q1); qT.multiply(q0.setFromAxisAngle(zee, -ang * D2R));
@@ -571,7 +599,7 @@ window.NKPano = (function () {
   function im(sc) { return window.NK_NIGHT && sc.imgN ? sc.imgN : sc.img; }   // ночью — ночная панорама, если она есть
   function show(id, cb) {
     if (lmode && lmode.id !== id) setMode(null);
-    cur = id; var sc = SCENES[id]; prep(id); if (id === 'lift') warm(['in']);
+    cur = id; var sc = SCENES[id]; prep(id); nav(id); if (id === 'lift') warm(['in']);
     root.querySelector('.pano-title').textContent = sc.t + ' · 360°';
     root.classList.add('loading'); ui.innerHTML = '';
     tex(im(sc), function (t) {
@@ -700,8 +728,7 @@ window.NKPano = (function () {
     if (!root) return;
     cancelAnimationFrame(raf); root.classList.remove('on'); tip.classList.remove('on'); lreset();
     if (root.classList.contains('dark')) setTimeout(function () { if (!root.classList.contains('on')) root.classList.remove('dark'); }, 1400);
-    removeEventListener('deviceorientation', onOri); gyroOn = false; g0 = null; qS = null;
-    root.querySelector('.pano-gyro').innerHTML = 'Поворачивать телефоном <b>›</b>';
+    gyroOff();
   }
   function preload() { if (window.THREE && R) Object.keys(SCENES).forEach(function (k) { tex(im(SCENES[k]), function () {}); }); }
   return { open: open, close: close, preload: preload, SCENES: SCENES };
