@@ -461,7 +461,7 @@ body:has(.ni-chip.on) .gate-ai{bottom:calc(max(10px,env(safe-area-inset-bottom))
 .xm-t small,.xm-t b,.xm-t em{display:block;font-style:normal}
 .xm-t:before{content:'';position:absolute;left:50%;top:50%;width:min(92vw,980px);height:260%;transform:translate(-50%,-50%);z-index:-1;
   background:radial-gradient(closest-side,rgba(58,32,14,.34),rgba(58,32,14,.14) 55%,transparent);opacity:0;transition:opacity 2.4s ease}.xm-t.on:before{opacity:1}.xm-t.out:before{opacity:0}
-.xm-t small{font:300 clamp(10px,1.05vw,14px) Onest,sans-serif;letter-spacing:.46em;text-transform:uppercase;margin-bottom:.7em;padding-left:.46em}
+.xm-t small{font:500 clamp(12px,1.35vw,17px) Onest,sans-serif;color:#fff3dc;text-shadow:0 1px 10px rgba(0,0,0,.45),0 0 2px rgba(0,0,0,.3);letter-spacing:.36em;text-transform:uppercase;margin-bottom:.7em;padding-left:.36em}
 .xm-t b{font:400 clamp(30px,5.2vw,78px)/1.04 Forum,serif;letter-spacing:.05em}
 .xm-t em{font:300 clamp(11px,1.25vw,17px) Onest,sans-serif;letter-spacing:.16em;margin-top:.9em}
 .xm-t span{display:inline-block;opacity:0;filter:blur(14px);transform:translateY(10px) scale(1.06)}

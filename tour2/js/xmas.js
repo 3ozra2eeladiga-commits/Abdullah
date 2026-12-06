@@ -141,7 +141,9 @@ window.NKXmas = (function () {
     if (on) return; if (!cv) build(r);
     on = true; parts = []; ribbon = []; burst = false; endT = 0; team.snd = 0; comp(true);
     words(); size(); cv.classList.add('on'); txt.classList.remove('on', 'out', 'fast');
-    txt.style.top = Math.max(H * 0.13, V(0.5, 0.235)[1] - txt.offsetHeight * 0.55) + 'px';   // надпись там, куда прилетает огонёк, но ниже верхней панели
+    // и ниже кнопок «День/Ночь», звук, RU/EN, VR — раньше они закрывали «С наступающим Новым годом»
+    var hb = 0; document.querySelectorAll('#hDN, #hVo, .lgb, .vrb').forEach(function (e) { var b = e.getBoundingClientRect(); if (b.width && b.bottom < H * 0.5) hb = Math.max(hb, b.bottom); });
+    txt.style.top = Math.max(H * 0.13, hb + 10, V(0.5, 0.235)[1] - txt.offsetHeight * 0.55) + 'px';   // надпись там, куда прилетает огонёк, но ниже верхней панели
     t0 = performance.now(); cancelAnimationFrame(raf); raf = requestAnimationFrame(frame);
   }
   function stop(done) {                            // done — само закончилось; иначе — человек пошёл дальше: всё быстро гаснет
