@@ -376,10 +376,22 @@ html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}
 .plan-go{align-self:stretch;min-height:48px;border:0;border-radius:999px;background:var(--ap-bl,#0071e3);color:#fff;font:600 16px var(--ap-f);letter-spacing:-.01em;cursor:pointer}
 .plan-go:disabled{background:#c7c7cc;cursor:default}
 .plan-x{position:absolute;top:10px;right:10px;width:36px;height:36px;border-radius:50%;border:0;background:rgba(0,0,0,.07);color:#1d1d1f;font:400 24px/36px var(--ap-f);cursor:pointer}
-@media (orientation:landscape) and (max-height:500px){.plan-box{width:min(720px,100%);display:grid;grid-template-columns:1fr 1.2fr;grid-template-rows:auto auto auto 1fr;column-gap:16px}
-.plan-box small,.plan-box b,.plan-box span{grid-column:1}.plan-im{grid-column:2;grid-row:1/5;margin:0}.plan-im img{max-height:calc(100vh - 70px)}.plan-go{grid-column:1;grid-row:4;align-self:end}}
+@media (orientation:landscape) and (max-height:500px){.plan-box{width:min(720px,100%);display:grid;grid-template-columns:1fr 1.2fr;grid-template-rows:auto auto auto 1fr auto;column-gap:16px}
+.plan-box small,.plan-box b,.plan-box span{grid-column:1}.plan-im{grid-column:2;grid-row:1/6;margin:0}.plan-im img{max-height:calc(100vh - 70px)}.plan-go{grid-column:1;grid-row:5;align-self:end}
+.plan-bd{grid-column:1;grid-row:4;align-self:end;margin:8px 0 10px;padding:8px 10px 8px 8px}.plan-bd img{width:52px;height:52px}.plan-bd p{font-size:11.5px}.plan-box .plan-bd b{font-size:13.5px}}
 
 .plan.nopl .plan-im{display:none}
+.plan-bd{display:none;position:relative;gap:12px;align-items:center;margin:0 0 12px;padding:10px 12px 10px 10px;border-radius:18px;background:linear-gradient(120deg,#5a0f22,#2a1a20);color:#fff;overflow:hidden;box-shadow:0 8px 22px rgba(74,10,26,.35),inset 0 0 0 1px rgba(255,214,160,.4)}
+.plan.bd .plan-bd{display:flex;animation:bdIn .6s cubic-bezier(.2,.8,.2,1) .15s both}
+.plan-bd:after{content:"";position:absolute;top:0;bottom:0;left:-40%;width:30%;background:linear-gradient(100deg,transparent,rgba(255,226,180,.3),transparent);transform:skewX(-18deg);animation:bdShine 3.8s ease-in-out 1s infinite;pointer-events:none}
+.plan-bd img{width:72px;height:72px;border-radius:14px;object-fit:cover;flex:none;box-shadow:0 0 0 2px rgba(255,214,160,.65)}
+.plan-bd div{display:flex;flex-direction:column;gap:3px;min-width:0}
+.plan-box .plan-bd small{color:#ffd9a8;font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;font-weight:600}
+.plan-box .plan-bd b{font-size:15px;margin:0;color:#fff}
+.plan-bd p{margin:0;font-size:12.5px;line-height:1.4;color:rgba(255,255,255,.84)}
+.plan.bd .plan-go{background:linear-gradient(120deg,#8a1a36,#4a0c1d);box-shadow:inset 0 0 0 1px rgba(255,214,160,.45)}
+@keyframes bdIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@keyframes bdShine{0%,60%{left:-40%}100%{left:130%}}
 /* фасад: сетка квартир не видна — фасад чистый; квартира подсвечивается только по нажатию или по кнопке типа */
 .apts.on polygon{fill:rgba(255,255,255,0);stroke:rgba(255,255,255,0);animation:none}
 @media (hover:hover){.apts.on polygon:hover{fill:rgba(var(--ac),.22);stroke:rgba(255,255,255,.55)}}
@@ -434,25 +446,6 @@ body:has(.ni-chip.on) .gate-ai{bottom:calc(max(10px,env(safe-area-inset-bottom))
 .apts[data-r="4"] polygon.bd{fill:rgba(128,22,48,.62);stroke:#ffd9a8;stroke-width:1.6;animation:bdGlow 1.6s ease-in-out infinite}
 .apts[data-r="4"] polygon:not(.bd){fill:rgba(255,255,255,0);stroke:rgba(255,255,255,0);pointer-events:none}
 @keyframes bdGlow{50%{fill:rgba(170,32,64,.82)}}
-.bordo{position:absolute;z-index:8;right:max(14px,env(safe-area-inset-right));top:calc(clamp(24px,4.4vh,34px) + 12px);width:min(330px,46vw);opacity:0;pointer-events:none;transform:translateY(-8px);transition:opacity .6s,transform .6s cubic-bezier(.2,.8,.2,1)}
-.hud.on ~ .bordo.on{opacity:1;pointer-events:auto;transform:none}
-.bo-chip{position:relative;display:flex;align-items:center;gap:10px;width:100%;padding:6px 14px 6px 6px;border:0;border-radius:999px;background:linear-gradient(120deg,rgba(74,10,26,.94),rgba(30,26,30,.92));color:#fff;text-align:left;cursor:pointer;overflow:hidden;box-shadow:0 8px 26px rgba(0,0,0,.35),inset 0 0 0 1px rgba(255,214,160,.38)}
-.bo-chip:after{content:"";position:absolute;top:0;bottom:0;left:-40%;width:30%;background:linear-gradient(100deg,transparent,rgba(255,226,180,.35),transparent);transform:skewX(-18deg);animation:boShine 3.6s ease-in-out 1s infinite;pointer-events:none}
-@keyframes boShine{0%{left:-40%}45%,100%{left:120%}}
-.bo-chip img{width:46px;height:46px;border-radius:50%;object-fit:cover;flex:none;box-shadow:0 0 0 2px rgba(255,214,160,.7)}
-.bo-chip span{display:flex;flex-direction:column;gap:3px;min-width:0;flex:1}
-.bo-chip small{font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:#ffd9a8}
-.bo-chip b{font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.bo-chip em{font-style:normal;font-size:22px;color:#ffd9a8;transition:transform .3s}
-.bordo.open .bo-chip em{transform:rotate(90deg)}
-.bo-pop{margin-top:8px;padding:12px;border-radius:20px;background:rgba(24,20,24,.94);box-shadow:0 10px 30px rgba(0,0,0,.4),inset 0 0 0 1px rgba(255,214,160,.25);display:none;flex-direction:column;gap:8px}
-.bordo.open .bo-pop{display:flex;animation:boIn .35s cubic-bezier(.2,.8,.2,1)}
-@keyframes boIn{from{opacity:0;transform:translateY(-6px)}}
-.bo-pop p{margin:0 2px 2px;font-size:12.5px;line-height:1.4;color:rgba(255,255,255,.82)}
-.bo-pop button{display:flex;justify-content:space-between;align-items:center;border:0;border-radius:14px;padding:12px 14px;background:linear-gradient(120deg,#7a1630,#4a0c1d);color:#fff;font-size:14px;font-weight:600;cursor:pointer;box-shadow:inset 0 0 0 1px rgba(255,214,160,.35)}
-.bo-pop button em{font-style:normal;color:#ffd9a8;font-size:18px}
-.bo-pop button:active{transform:scale(.98)}
-@media(max-height:440px){.bordo{width:min(290px,40vw);top:calc(clamp(24px,4.4vh,34px) + 8px)}.bo-chip img{width:36px;height:36px}.bo-chip b{font-size:12.5px}.bo-chip small{font-size:9px}.bo-pop{padding:9px;gap:6px}.bo-pop p{display:none}.bo-pop button{padding:9px 12px;font-size:13px}}
 
 /* v120 новогоднее волшебство на первом кадре (js/xmas.js) */
 .xm-cv{position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .5s ease}.xm-cv.on{opacity:1}
