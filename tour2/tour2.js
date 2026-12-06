@@ -73,7 +73,7 @@
   var voSaid = {}, voCur = null, voTok = 0, voOff = false;
   function voStop() {
     voTok++;
-    if (voCur) { try { var n = voCur.c.currentTime; voCur.g.gain.setTargetAtTime(0, n, 0.07); voCur.s.stop(n + 0.4); } catch (e) {} voCur = null; }
+    if (voCur) { try { var n = voCur.c.currentTime; voCur.g.gain.setTargetAtTime(0, n, 0.07); voCur.s.stop(n + 0.4); } catch (e) {} voCur = null; bgDuck(false); }
   }
   function vo(k, delay) {
     if (voOff || voSaid[k] || !ac || !master) return;
@@ -83,26 +83,27 @@
         if (tok !== voTok || ac !== c) { delete voSaid[k]; return; }      // ушли раньше, чем фраза началась — скажет в следующий раз
         try {
           var src = c.createBufferSource(), g = c.createGain(); src.buffer = d; g.gain.value = 1; src.connect(g); g.connect(m);
-          src.start(c.currentTime + (delay || 0)); voCur = { s: src, g: g, c: c };
-          src.onended = function () { if (voCur && voCur.s === src) voCur = null; };
+          src.start(c.currentTime + (delay || 0)); voCur = { s: src, g: g, c: c }; bgDuck(true);
+          src.onended = function () { if (voCur && voCur.s === src) { voCur = null; bgDuck(false); } };
         } catch (e) {}
       }, function () { delete voSaid[k]; });
     }).catch(function () { delete voSaid[k]; });
   }
   function voMute(on) { voOff = !!on; if (voOff) voStop(); }
   window.NKVo = { say: vo, stop: voStop, mute: voMute, off: function () { return voOff; } };
-  // фоновая музыка тура (после «Войти», играет всё время): Kevin MacLeod — «Wholesome», incompetech.com, CC BY 4.0
-  var bgEl = null;
+  // фоновая музыка тура (после «Войти», играет всё время): Kevin MacLeod — «Reawakening», incompetech.com, CC BY 4.0 (v108, выбор Абдуллы)
+  var bgEl = null, bgG = null, BGV = 0.5, BGD = 0.2;   // обычная громкость и громкость под голосом диктора
+  function bgDuck(on) { if (bgG && ac) { try { bgG.gain.setTargetAtTime(on ? BGD : BGV, ac.currentTime, on ? 0.25 : 0.8); } catch (e) {} } }
   function bgStart() {
     bgStop(); if (!ac) return;
-    var a = new Audio('s/tour-music.mp3?m=2'); a.loop = true; a.preload = 'auto'; a.setAttribute('playsinline', '');
+    var a = new Audio('s/tour-music.mp3?m=3'); a.loop = true; a.preload = 'auto'; a.setAttribute('playsinline', '');
     try {
       var g = ac.createGain(); g.gain.value = 0; ac.createMediaElementSource(a).connect(g); g.connect(master);
-      g.gain.setTargetAtTime(0.6, ac.currentTime + 0.4, 1.5);          // мягко нарастает
-    } catch (e) { a.volume = 0.6; }
+      bgG = g; g.gain.setTargetAtTime(voCur ? BGD : BGV, ac.currentTime + 0.4, 1.5);          // мягко нарастает
+    } catch (e) { a.volume = 0.35; }
     var p = a.play(); if (p && p.catch) p.catch(function () {}); bgEl = a;
   }
-  function bgStop() { if (bgEl) { try { bgEl.pause(); bgEl.removeAttribute('src'); bgEl.load(); } catch (e) {} bgEl = null; } }
+  function bgStop() { bgG = null; if (bgEl) { try { bgEl.pause(); bgEl.removeAttribute('src'); bgEl.load(); } catch (e) {} bgEl = null; } }
 
   function show(el) { [gate, intro, sky].forEach(function (s) { s.classList.toggle('on', s === el); }); }
   function later(fn, ms) { timers.push(setTimeout(fn, ms)); }
@@ -183,7 +184,7 @@
     play('clouds', 0, 0.8, PEAK.clouds - 0.5);                         // пик — когда открывается небо (0,5 с)
     if (navigator.vibrate) navigator.vibrate(12);
     enter.classList.add('press');
-    Fly.prep();   // v107: прежняя фоновая музыка снята (Абдулла: не подходит) — новая серьёзная будет поставлена сюда через bgStart()
+    Fly.prep(); bgStart();
     later(doFlash, 220);
     later(function () {
       show(sky);
@@ -224,7 +225,7 @@
   // хостинг сайта они не нагружают; один раз скачались — дальше лежат в памяти телефона
   var CDN = /(^|\.)gradosfera\.com$/.test(location.hostname) ? 'https://186-246-61-173.sslip.io/preview/tour2/' : '';
   window.NK_CDN = CDN;
-  var FV = '?v=107';
+  var FV = '?v=108';
   var Fly = (function () {
     // Два видео-слоя (А/Б): следующий кусок грузится в скрытый слой и показывается, только когда его кадр реально нарисован.
     // Все куски заранее скачиваются в память по очереди (iPhone сам заранее не грузит) — поэтому нажатие срабатывает сразу.
