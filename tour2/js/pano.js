@@ -422,8 +422,9 @@ window.NKPano = (function () {
     '.pano-nav{display:none;flex-basis:100%;gap:6px;align-items:stretch;width:max-content;max-width:calc(100vw - 32px);margin-top:2px}' +
     '.pano.nav .pano-nav{display:flex}.pano.nav .pano-back,.pano.nav .pano-tr{display:none}.pano.inlift .pano-nav{display:none}.pano-top{flex-wrap:wrap;max-width:calc(100% - 32px)}' +
     '.pano-nav em{font:600 10px/1 var(--ap-f);letter-spacing:.14em;text-transform:uppercase;color:rgba(255,255,255,.55);padding:0 4px 0 13px;display:flex;align-items:center;font-style:normal}' +
-    '.pano-nav button{background:rgba(22,22,24,.62);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border:1px solid rgba(255,255,255,.22);border-radius:999px;box-shadow:0 4px 14px rgba(0,0,0,.2);color:#fff;font:500 12.5px/1 var(--ap-f);letter-spacing:.01em;padding:8px 12px;cursor:pointer;display:flex;align-items:center;gap:7px;white-space:nowrap;-webkit-tap-highlight-color:transparent}' +
-    '.pano-nav button:active{background:rgba(70,70,74,.8)}.pano-nav svg{width:14px;height:14px;flex:none;opacity:.9}' +
+    '.pano-navi{display:inline-flex;align-items:stretch;border-radius:999px;overflow:hidden;background:rgba(22,22,24,.6);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border:1px solid rgba(255,255,255,.2);box-shadow:0 3px 12px rgba(0,0,0,.2)}' +
+    '.pano-nav button{background:none;border:0;border-left:1px solid rgba(255,255,255,.16);color:#fff;font:500 12px/1 var(--ap-f);letter-spacing:.01em;padding:7px 11px;cursor:pointer;display:flex;align-items:center;gap:7px;white-space:nowrap;-webkit-tap-highlight-color:transparent}' +
+    '.pano-nav button:first-child{border-left:0;padding-left:13px}.pano-nav button:last-child{padding-right:13px}.pano-nav button:active{background:rgba(255,255,255,.14)}.pano-nav svg{width:13px;height:13px;flex:none;opacity:.85}' +
     '@media (max-width:520px){.pano-nav em{display:none}.pano.nav .pano-gyro{top:calc(max(14px,env(safe-area-inset-top)) + 90px);right:auto;left:max(16px,env(safe-area-inset-left))}}' +
     '.pano-go{background:var(--ap-bl);color:#fff;font-weight:600}.pano-go b{color:#fff}.pano.inlift .pano-tr{display:none}' +
     '.pano-top,.pano-gyro{z-index:6}.pano.inlift .pano-gyro,.pano.inlift .pano-hint{display:none}' +
@@ -449,9 +450,9 @@ window.NKPano = (function () {
     var g = NAVG[id]; root.classList.toggle('nav', !!g); if (!g) return;
     var list = [['f', 'Фасад', function () { exitOut(); }],
       g === 'p' ? ['y', 'Двор', function () { setMode(null); hist.push(cur); show('yard1'); }] : ['p', 'Паркинг', function () { setMode(null); hist.push(cur); show('park'); }],
-      ['h', 'Дом сверху', function () { setMode(null); tip.classList.remove('on'); root.classList.add('dark'); setTimeout(function () { var f = onHome || onExit; if (f) f(); else back(); }, 900); }]];
-    navEl.innerHTML = '';
-    list.forEach(function (x) { var b = el('button', '', NIC[x[0]] + '<span>' + x[1] + '</span>'); b.addEventListener('click', function (e) { e.stopPropagation(); x[2](); }); navEl.appendChild(b); });
+      ['h', 'Сверху', function () { setMode(null); tip.classList.remove('on'); root.classList.add('dark'); setTimeout(function () { var f = onHome || onExit; if (f) f(); else back(); }, 900); }]];
+    navEl.innerHTML = ''; var box = el('div', 'pano-navi'); navEl.appendChild(box);
+    list.forEach(function (x) { var b = el('button', '', NIC[x[0]] + '<span>' + x[1] + '</span>'); b.addEventListener('click', function (e) { e.stopPropagation(); x[2](); }); box.appendChild(b); });
   }
   // гироскоп как в DeviceOrientationControls (кватернионы): без скачков, когда телефон проходит вертикаль, и сглаживание — без дрожи
   var D2R = Math.PI / 180, zee, eul, eul2, q0, q1, qT, qS = null;
