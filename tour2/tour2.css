@@ -377,3 +377,9 @@ html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}
 .plan-x{position:absolute;top:10px;right:10px;width:36px;height:36px;border-radius:50%;border:0;background:rgba(0,0,0,.07);color:#1d1d1f;font:400 24px/36px var(--ap-f);cursor:pointer}
 @media (orientation:landscape) and (max-height:500px){.plan-box{width:min(720px,100%);display:grid;grid-template-columns:1fr 1.2fr;grid-template-rows:auto auto auto 1fr;column-gap:16px}
 .plan-box small,.plan-box b,.plan-box span{grid-column:1}.plan-im{grid-column:2;grid-row:1/5;margin:0}.plan-im img{max-height:calc(100vh - 70px)}.plan-go{grid-column:1;grid-row:4;align-self:end}}
+
+.plan.nopl .plan-im{display:none}
+/* фасад: сетка квартир не видна — фасад чистый; квартира подсвечивается только по нажатию или по кнопке типа */
+.apts.on polygon{fill:rgba(255,255,255,0);stroke:rgba(255,255,255,0);animation:none}
+@media (hover:hover){.apts.on polygon:hover{fill:rgba(var(--ac),.22);stroke:rgba(255,255,255,.55)}}
+.apts.on polygon.sel{fill:rgba(var(--ac),.5) !important;stroke:#fff !important;stroke-width:2.2 !important}
