@@ -68,6 +68,29 @@
   function stopAll() { live.forEach(function (s) { try { s.stop(); } catch (e) {} }); live = []; music = null; }
   function fadeMusic(to, at, tc) { if (music && ac) { try { music.gain.setTargetAtTime(to, Math.max(at || 0, ac.currentTime), tc); } catch (e) {} } }
   var music = null;
+  // v107 озвучка (голос «Олена»): каждая фраза звучит один раз за заход; вышли из программы и вошли снова — звучит заново.
+  // Новая фраза или переход обрывают текущую (мягко). Файлы s/vo/<ключ>.mp3: n0..n4 — точки тура, park/yard/roof — 360°, k1a..k3a — квартиры.
+  var voSaid = {}, voCur = null, voTok = 0, voOff = false;
+  function voStop() {
+    voTok++;
+    if (voCur) { try { var n = voCur.c.currentTime; voCur.g.gain.setTargetAtTime(0, n, 0.07); voCur.s.stop(n + 0.4); } catch (e) {} voCur = null; }
+  }
+  function vo(k, delay) {
+    if (voOff || voSaid[k] || !ac || !master) return;
+    voSaid[k] = 1; voStop(); var tok = voTok, c = ac, m = master;
+    fetch('s/vo/' + k + '.mp3?v=1').then(function (r) { if (!r.ok) throw 0; return r.arrayBuffer(); }).then(function (b) {
+      c.decodeAudioData(b, function (d) {
+        if (tok !== voTok || ac !== c) { delete voSaid[k]; return; }      // ушли раньше, чем фраза началась — скажет в следующий раз
+        try {
+          var src = c.createBufferSource(), g = c.createGain(); src.buffer = d; g.gain.value = 1; src.connect(g); g.connect(m);
+          src.start(c.currentTime + (delay || 0)); voCur = { s: src, g: g, c: c };
+          src.onended = function () { if (voCur && voCur.s === src) voCur = null; };
+        } catch (e) {}
+      }, function () { delete voSaid[k]; });
+    }).catch(function () { delete voSaid[k]; });
+  }
+  function voMute(on) { voOff = !!on; if (voOff) voStop(); }
+  window.NKVo = { say: vo, stop: voStop, mute: voMute, off: function () { return voOff; } };
   // фоновая музыка тура (после «Войти», играет всё время): Kevin MacLeod — «Wholesome», incompetech.com, CC BY 4.0
   var bgEl = null;
   function bgStart() {
@@ -160,7 +183,7 @@
     play('clouds', 0, 0.8, PEAK.clouds - 0.5);                         // пик — когда открывается небо (0,5 с)
     if (navigator.vibrate) navigator.vibrate(12);
     enter.classList.add('press');
-    Fly.prep(); bgStart();
+    Fly.prep();   // v107: прежняя фоновая музыка снята (Абдулла: не подходит) — новая серьёзная будет поставлена сюда через bgStart()
     later(doFlash, 220);
     later(function () {
       show(sky);
@@ -201,7 +224,7 @@
   // хостинг сайта они не нагружают; один раз скачались — дальше лежат в памяти телефона
   var CDN = /(^|\.)gradosfera\.com$/.test(location.hostname) ? 'https://186-246-61-173.sslip.io/preview/tour2/' : '';
   window.NK_CDN = CDN;
-  var FV = '?v=106';
+  var FV = '?v=107';
   var Fly = (function () {
     // Два видео-слоя (А/Б): следующий кусок грузится в скрытый слой и показывается, только когда его кадр реально нарисован.
     // Все куски заранее скачиваются в память по очереди (iPhone сам заранее не грузит) — поэтому нажатие срабатывает сразу.
@@ -518,6 +541,7 @@
     function ready(id) {                       // на точке: подпись, данные, кнопки (за 1,5 с до остановки дрона)
       cur = id; busy = false;
       var nd = NODES[id];
+      vo({ 0: 'n0', 1: 'n1', 2: 'n2', 3: 'n3', 4: 'n4', y: 'yard', p: 'park' }[id], 0.5);
       caption(id); if (window.NKHud) NKHud.arrive(nd.hud, nd.panel);
       var on = function () { if (cur !== id || busy) return; ui(true); };
       if (allDone) on(); else { $('load').classList.add('on'); whenAll(function () { later(on, 500); }); }
@@ -548,7 +572,7 @@
       });
     }
     function travel(e) {                       // любой переход: дальше, назад, в боковое место и обратно
-      if (busy || !e) return; busy = true; clearTimeout(nudgeT); clearTimeout(preT);
+      if (busy || !e) return; busy = true; clearTimeout(nudgeT); clearTimeout(preT); voStop();
       var tok = ++trip;
       play('click', 0, 1); soon.classList.remove('on');
       var from = NODES[cur], idle = front || A;
@@ -571,6 +595,7 @@
       ui(false); $('load').classList.remove('on');
     }
     // кнопка «День / Ночь»: на точке кадр плавно меняется на ночной (или дневной); в полёте — со следующего куска
+    var vb = $('hVo'); if (vb) vb.addEventListener('click', function () { voMute(!voOff); vb.classList.toggle('off', voOff); vb.setAttribute('aria-pressed', voOff ? 'true' : 'false'); play('click', 0, 0.8); });
     var dn = $('hDN');
     function dnMark() { document.body.classList.toggle('night', night); dn.classList.toggle('night', night); [].forEach.call(dn.querySelectorAll('button'), function (i) { i.classList.toggle('on', (i.dataset.m === 'night') === night); }); }
     function dnWarm() { var ks = MAIN.slice(); (function nx() { if (!ks.length) return; get(nm(ks.shift())).then(nx); })(); }
@@ -612,7 +637,7 @@
     if (e && e.type === 'visibilitychange' && document.visibilityState !== 'hidden') return;
     if (leaving) return; leaving = true;
     var c = ac, m = master, l = live;
-    ac = null; master = null; buf = {}; live = []; music = null;
+    ac = null; master = null; buf = {}; live = []; music = null; voSaid = {}; voCur = null; voTok++;
     if (c && m) {
       try { var n = c.currentTime; m.gain.cancelScheduledValues(n); m.gain.setValueAtTime(m.gain.value, n); m.gain.linearRampToValueAtTime(0, n + 0.03);
         l.forEach(function (s) { try { s.stop(n + 0.05); } catch (x) {} }); } catch (x) {}

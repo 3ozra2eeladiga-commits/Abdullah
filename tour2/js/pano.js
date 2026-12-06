@@ -601,6 +601,7 @@ window.NKPano = (function () {
   function show(id, cb) {
     if (lmode && lmode.id !== id) setMode(null);
     cur = id; var sc = SCENES[id]; prep(id); nav(id); if (id === 'lift') warm(['in']);
+    if (window.NKVo) { var vk = NAVG[id] === 'p' ? 'park' : NAVG[id] === 'y' ? 'yard' : id === 'roof' ? 'roof' : (/^k\d[a-z]_/.test(id) ? id.slice(0, 3) : ''); if (vk) NKVo.say(vk, 0.7); }   // озвучка: одна фраза на паркинг / двор / крышу / квартиру
     root.querySelector('.pano-title').textContent = sc.t + ' · 360°';
     root.classList.add('loading'); ui.innerHTML = '';
     tex(im(sc), function (t) {
@@ -727,7 +728,7 @@ window.NKPano = (function () {
   }
   function close() {
     if (!root) return;
-    cancelAnimationFrame(raf); root.classList.remove('on'); tip.classList.remove('on'); lreset();
+    cancelAnimationFrame(raf); root.classList.remove('on'); tip.classList.remove('on'); lreset(); if (window.NKVo) NKVo.stop();
     if (root.classList.contains('dark')) setTimeout(function () { if (!root.classList.contains('on')) root.classList.remove('dark'); }, 1400);
     gyroOff();
   }
