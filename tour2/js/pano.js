@@ -66,6 +66,7 @@ window.NKPano = (function () {
     'position:fixed;inset:0;z-index:60;background:#0d0d0f;opacity:0;visibility:hidden;transition:opacity .7s ease,visibility 0s .7s;touch-action:none;-webkit-user-select:none;user-select:none}' +
     '.pano.on{opacity:1;visibility:visible;transition:opacity .7s ease}' +
     '.pano canvas{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:grab}.pano canvas:active{cursor:grabbing}' +
+    '.pano.dark>*{opacity:0!important;transition:opacity .85s ease!important;pointer-events:none!important}.pano.dark{transition:opacity 1.1s ease .15s,visibility 0s 1.25s;background:#000}' +
     '.pano.fade canvas{animation:panoIn .8s ease}@keyframes panoIn{from{opacity:0}to{opacity:1}}' +
     '.pano-spots{position:absolute;inset:0;pointer-events:none}' +
     '.pano .pin{opacity:1;transition:none;position:absolute;left:0;top:0;display:flex;align-items:center;gap:9px;background:none;border:0;padding:0;font:500 14px/1 var(--ap-f);letter-spacing:-.01em;cursor:pointer;pointer-events:auto;-webkit-tap-highlight-color:transparent}' +
@@ -256,11 +257,15 @@ window.NKPano = (function () {
   function liftIn(from) { ltitle('Лифт'); warm(['yard', 'roof', 'in_r']); lplay(from === 'hall' ? 'in' : from + '_r', cab); }
   function cab() {
     ltitle('Лифт'); warm(['yard', 'roof', 'in_r']);
-    lask('Куда едем?', [['Двор без машин', function () { lplay('yard', yexit); }], ['Крыша', function () { warm(['roof_r', 'fly']); lplay('roof', function () { lout('roof'); }); }], ['Паркинг', function () { lplay('in_r', function () { lout('lift'); }); }]]);
+    lask('Куда едем?', [['Двор без машин', function () { lplay('yard', yexit); }], ['Крыша', function () { warm(['roof_r']); lplay('roof', function () { lout('roof'); }); }], ['Паркинг', function () { lplay('in_r', function () { lout('lift'); }); }]]);
   }
   function yexit() { ltitle('Выход во двор'); warm(['yard_r']); lask('Двор без машин', [['Выйти во двор', function () { lout('yard1'); }], ['Назад в лифт', function () { lplay('yard_r', cab); }]]); }
   function lout(id) { lv.classList.remove('ask'); show(id, function () { setTimeout(function () { lvTok++; lv.classList.remove('on'); root.classList.remove('inlift'); }, 80); }); }
-  function flyUp() { ltitle('Над домом'); lplay('fly', function () { var f = onFly; if (f) f(); else back(); }); }
+  // «Взлететь над домом»: без склейки двух разных террас — экран мягко уходит в темноту, из темноты проявляется вид с дрона
+  function flyUp() {
+    ltitle('Над домом'); tip.classList.remove('on'); root.classList.add('dark');
+    setTimeout(function () { var f = onFly; if (f) f(); else back(); }, 900);
+  }
   function lreset() { lvTok++; if (!lv) return; lv.classList.remove('on', 'ask'); root.classList.remove('inlift'); [lvA, lvB].forEach(function (v) { try { v.pause(); v.onended = null; v.classList.remove('on'); } catch (e) {} }); lvFront = null; }
   function loop() {
     raf = requestAnimationFrame(loop);
@@ -288,7 +293,7 @@ window.NKPano = (function () {
   function open(id, o) {
     o = o || {};
     if (!root) build(o.root || document.body);
-    onBack = o.onBack || null; onFly = o.onFly || null; hist = []; lreset();
+    onBack = o.onBack || null; onFly = o.onFly || null; hist = []; lreset(); root.classList.remove('dark');
     root.classList.add('on'); size();
     cancelAnimationFrame(raf); raf = requestAnimationFrame(loop);
     show(id || 'park');
@@ -307,6 +312,7 @@ window.NKPano = (function () {
   function close() {
     if (!root) return;
     cancelAnimationFrame(raf); root.classList.remove('on'); tip.classList.remove('on'); lreset();
+    if (root.classList.contains('dark')) setTimeout(function () { if (!root.classList.contains('on')) root.classList.remove('dark'); }, 1400);
     removeEventListener('deviceorientation', onOri); gyroOn = false; g0 = null; qS = null;
     root.querySelector('.pano-gyro').innerHTML = 'Поворачивать телефоном <b>›</b>';
   }
