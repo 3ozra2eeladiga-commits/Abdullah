@@ -119,6 +119,38 @@ window.NKPano = (function () {
       { f: 0.34, v: 0.62, t: 'Ванна', d: 'Встроенная ванна в мраморе' },
       { f: 0.62, v: 0.55, t: 'Раковина', d: 'Тумба с раковиной и зеркало с подсветкой' }
     ] },
+    // квартира 3a: все комнаты из 3D-модели, кнопки на дверях (apt/spots.js)
+    k3a_living: { img: 'pano/k3a_living.jpg?v=1', t: 'Зал · 20,53 м²', sph: 1, start: 0.5, spots: [
+      { f: 0.516, v: 0.56, t: 'Лоджия', go: 'k3a_loggia' },
+      { f: 0.993, v: 0.56, t: 'Прихожая', go: 'k3a_hall' }
+    ] },
+    k3a_kitchen: { img: 'pano/k3a_kitchen.jpg?v=1', t: 'Кухня · 16,65 м²', sph: 1, start: 0.5, spots: [
+      { f: 0.917, v: 0.56, t: 'Прихожая', go: 'k3a_hall' }
+    ] },
+    k3a_bed: { img: 'pano/k3a_bed.jpg?v=1', t: 'Спальня · 17,36 м²', sph: 1, start: 0.5, spots: [
+      { f: 0.956, v: 0.56, t: 'Прихожая', go: 'k3a_hall' }
+    ] },
+    k3a_bed2: { img: 'pano/k3a_bed2.jpg?v=1', t: 'Вторая спальня · 16,64 м²', sph: 1, start: 0.5, spots: [
+      { f: 0.132, v: 0.56, t: 'Прихожая', go: 'k3a_hall' }
+    ] },
+    k3a_bath: { img: 'pano/k3a_bath.jpg?v=1', t: 'Санузел · 5,27 м²', sph: 1, start: 0.5, spots: [
+      { f: 0.174, v: 0.56, t: 'Прихожая', go: 'k3a_hall' }
+    ] },
+    k3a_wc: { img: 'pano/k3a_wc.jpg?v=1', t: 'Туалет · 3,04 м²', sph: 1, start: 0.5, spots: [
+      { f: 0.128, v: 0.56, t: 'Прихожая', go: 'k3a_hall' }
+    ] },
+    k3a_loggia: { img: 'pano/k3a_loggia.jpg?v=1', t: 'Лоджия · 3,88 м²', sph: 1, start: 0.5, spots: [
+      { f: 0.966, v: 0.56, t: 'Зал', go: 'k3a_living' }
+    ] },
+    k3a_hall: { img: 'pano/k3a_hall.jpg?v=1', t: 'Прихожая · 21,07 м²', sph: 1, start: 0.5, spots: [
+      { f: 0.247, v: 0.56, t: 'Туалет', go: 'k3a_wc' },
+      { f: 0.287, v: 0.64, t: 'Кухня', go: 'k3a_kitchen' },
+      { f: 0.448, v: 0.56, t: 'Зал', go: 'k3a_living' },
+      { f: 0.448, v: 0.64, t: 'Вторая спальня', go: 'k3a_bed2' },
+      { f: 0.499, v: 0.56, t: 'Санузел', go: 'k3a_bath' },
+      { f: 0.538, v: 0.64, t: 'Спальня', go: 'k3a_bed' },
+      { f: 0.999, v: 0.5, t: 'Выйти · к фасаду', exit: true }
+    ] },
     lift: { img: 'pano/p3.jpg?v=1', t: 'Лифтовый холл', start: 0.47, spots: [
       { f: 0.44, v: 0.48, t: 'Войти в лифт', lift: 'hall' },
       { f: 0.72, v: 0.55, t: 'В паркинг', go: 'park' }
