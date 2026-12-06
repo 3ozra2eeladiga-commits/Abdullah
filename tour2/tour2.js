@@ -201,7 +201,7 @@
   // хостинг сайта они не нагружают; один раз скачались — дальше лежат в памяти телефона
   var CDN = /(^|\.)gradosfera\.com$/.test(location.hostname) ? 'https://186-246-61-173.sslip.io/preview/tour2/' : '';
   window.NK_CDN = CDN;
-  var FV = '?v=92';
+  var FV = '?v=93';
   var Fly = (function () {
     // Два видео-слоя (А/Б): следующий кусок грузится в скрытый слой и показывается, только когда его кадр реально нарисован.
     // Все куски заранее скачиваются в память по очереди (iPhone сам заранее не грузит) — поэтому нажатие срабатывает сразу.
@@ -496,7 +496,7 @@
       card.style.left = x + 'px'; card.style.top = y + 'px';
     });
     // планировки проекта (те же, что в 3D-модели на сайте); прогулка 360° пока есть у 1-комн. 45,64 м²
-    var PLAN = { '1a': 'k1a_hall', '2h': 'k2h_living', '3a': 'k3a_living', '1b': 'k1b_living', '1d': 'k1d_living' }, planEl = $('plan'), plFl = null, plFloor = 0;
+    var PLAN = { '1a': 'k1a_hall', '2h': 'k2h_living', '3a': 'k3a_living', '1b': 'k1b_living', '1d': 'k1d_living', '1c': 'k1c_living' }, planEl = $('plan'), plFl = null, plFloor = 0;
     function planOpen(fl, floor) {
       plFl = fl; plFloor = floor;
       $('plK').textContent = floor + ' этаж'; $('plT').textContent = nmOf(fl) + ' · ' + String(fl[2]).replace('.', ',') + ' м²';
