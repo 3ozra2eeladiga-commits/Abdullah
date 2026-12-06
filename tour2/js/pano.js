@@ -395,7 +395,7 @@ window.NKPano = (function () {
     '.pano canvas{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:grab}.pano canvas:active{cursor:grabbing}' +
     '.pano.dark>*{opacity:0!important;transition:opacity .85s ease!important;pointer-events:none!important}.pano.dark{transition:opacity 1.1s ease .15s,visibility 0s 1.25s;background:#000}' +
     '.pano .pano-dn{left:auto;right:max(16px,env(safe-area-inset-right));top:58px;z-index:6;opacity:1;pointer-events:auto;transform:none;display:none}.pano.hasn .pano-dn{display:flex}.pano.inlift .pano-dn{display:none}' +
-    '.pano-note{position:absolute;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);padding:7px 13px;border-radius:999px;background:rgba(20,20,22,.5);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);color:rgba(255,255,255,.88);font:500 12px var(--ap-f);white-space:nowrap;pointer-events:none;display:none;transition:opacity .9s}.pano.apt .pano-note{display:block}.pano.noteoff .pano-note{opacity:0}.pano.apt .pano-hint{bottom:calc(52px + env(safe-area-inset-bottom))}' +
+    '.pano-note{position:absolute;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);padding:7px 13px;border-radius:999px;background:rgba(20,20,22,.5);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);color:rgba(255,255,255,.88);font:500 12px var(--ap-f);white-space:nowrap;pointer-events:none;display:none;transition:opacity .9s}.pano.apt .pano-note{display:block}.pano.noteoff .pano-note{opacity:0}' +
     '.pano.fade canvas{animation:panoIn .8s ease}@keyframes panoIn{from{opacity:0}to{opacity:1}}' +
     '.pano-spots{position:absolute;inset:0;pointer-events:none}' +
     '.pano .pin{opacity:1;transition:none;position:absolute;left:0;top:0;display:flex;align-items:center;gap:9px;background:none;border:0;padding:0;font:500 14px/1 var(--ap-f);letter-spacing:-.01em;cursor:pointer;pointer-events:auto;-webkit-tap-highlight-color:transparent}' +
@@ -485,7 +485,6 @@ window.NKPano = (function () {
       });
     }
     root.appendChild(el('div', 'pano-hint', 'Ведите пальцем, чтобы осмотреться'));
-    root.appendChild(el('div', 'pano-note', 'Пример ремонта и мебели'));
     root.appendChild(el('div', 'pano-load', '<span>Загружаем панораму…</span>'));
     lv = el('div', 'pano-lv'); lvA = el('video'); lvB = el('video'); lb = el('div', 'pano-lb');
     [lvA, lvB].forEach(function (v) { v.muted = true; v.defaultMuted = true; v.playsInline = true; v.setAttribute('playsinline', ''); v.setAttribute('muted', ''); v.preload = 'auto'; lv.appendChild(v); });
