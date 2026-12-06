@@ -125,7 +125,7 @@ window.NKPano = (function () {
     '.pano-lb .pano-chip{padding:13px 20px;font-size:15px}';
   (function () { var st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st); })();
   var R, scene, cam, cyl, sph, capMeshes = [], mat, root, cv, ui, tip, raf = 0, cur = null, onBack = null, texCache = {};
-  var r = 10, H = 2 * Math.PI * r / 4, yaw = 0, pitch = 0, vYaw = 0, maxP = 0, down = false, lx = 0, ly = 0, touched = false;
+  var r = 10, H = 2 * Math.PI * r / 4, yaw = 0, pitch = 0, vYaw = 0, maxP = 0, minP = 0, down = false, lx = 0, ly = 0, touched = false;
   var gyroOn = false, g0 = null, hist = [], caps = [], onFly = null;
   var lv, lvA, lvB, lb, lvFront = null, lvTok = 0;
   // гироскоп как в DeviceOrientationControls (кватернионы): без скачков, когда телефон проходит вертикаль, и сглаживание — без дрожи
@@ -174,7 +174,7 @@ window.NKPano = (function () {
       if (!touched) { touched = true; root.classList.add('touched'); } tip.classList.remove('on'); });
     cv.addEventListener('pointermove', function (e) { if (!down) return;
       var dx = e.clientX - lx, dy = e.clientY - ly; lx = e.clientX; ly = e.clientY;
-      yaw += dx * k(); pitch += dy * k(); vYaw = dx * k() * 0.25; if (g0) { g0.y += dx * k(); g0.p += dy * k(); } });
+      yaw += dx * k(); pitch = Math.max(minP, Math.min(maxP, pitch + dy * k())); vYaw = dx * k() * 0.25; });
     ['pointerup', 'pointercancel'].forEach(function (t) { cv.addEventListener(t, function () { down = false; }); });
     addEventListener('resize', size);
   }
@@ -182,7 +182,13 @@ window.NKPano = (function () {
     if (!R) return;
     var w = root.clientWidth || innerWidth, h = root.clientHeight || innerHeight; R.setSize(w, h, false); cam.aspect = w / h;
     cam.fov = w < h ? 75 : 62; cam.updateProjectionMatrix();
-    maxP = (cur && SCENES[cur] && SCENES[cur].sph ? 30 : 65) * D2R;                                    // вверх/вниз почти до конца — там крышка-продолжение кадра
+    lim();
+  }
+  // пределы наклона: вверх/вниз — только чуть-чуть, чтобы край кадра (растянутая «крышка») не был виден; квартиры-шары — ±30°
+  function lim() {
+    var sp = !!(cur && SCENES[cur] && SCENES[cur].sph), half = cam.fov / 2;
+    var e = Math.max(1.5, Math.atan(H / 2 / r) / D2R - half);                                          // край кадра ровно у края экрана
+    maxP = (sp ? 30 : e) * D2R; minP = -(sp ? 30 : e) * D2R;
   }
   function onOri(e) {
     if (e.alpha == null || e.beta == null) return;
@@ -254,7 +260,7 @@ window.NKPano = (function () {
     tex(im(sc), function (t) {
       if (cur !== id) return;
       var sp = !!sc.sph; root.classList.toggle('apt', sp); sph.visible = sp; cyl.visible = !sp; capMeshes.forEach(function (m) { m.visible = !sp; });
-      maxP = (sp ? 30 : 65) * D2R;
+      lim();
       mat.map = t; mat.needsUpdate = true; root.classList.remove('loading');
       if (t.image && !t._caps) t._caps = capTex(t.image) || 1;
       caps.forEach(function (m, j) { m.map = t._caps && t._caps.length ? t._caps[j] : null; m.color.set(m.map ? 0xffffff : 0x2a2a2c); m.needsUpdate = true; });
@@ -310,9 +316,10 @@ window.NKPano = (function () {
       eul2.setFromQuaternion(qS, 'YXZ');
       if (!g0) g0 = { y: yaw - eul2.y, p: 0 };
       if (!down) { yaw = eul2.y + g0.y; pitch = eul2.x + g0.p; }
+      else { g0.y = yaw - eul2.y; g0.p = Math.max(minP, Math.min(maxP, pitch)) - eul2.x; }   // пальцем двигаем — поправка без «мёртвой зоны»
     }
     else if (!down) { yaw += vYaw; vYaw = vYaw * 0.95 + (touched ? 0 : 0.0006) * 0.05; }
-    pitch = Math.max(-maxP, Math.min(maxP, pitch));
+    pitch = Math.max(minP, Math.min(maxP, pitch));
     cam.rotation.set(0, 0, 0); cam.rotateY(yaw); cam.rotateX(pitch); cam.updateMatrixWorld();
     R.render(scene, cam);
     var w = root.clientWidth, h = root.clientHeight, v = new THREE.Vector3();
