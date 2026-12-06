@@ -18,9 +18,7 @@ window.NKXmas = (function () {
   function build(r) {
     root = r; cv = document.createElement('canvas'); cv.className = 'xm-cv'; ctx = cv.getContext('2d');
     txt = document.createElement('div'); txt.className = 'xm-t';
-    var w = function (s) { return s.split(' ').map(function (x, i) { return '<span style="--i:' + i + '">' + x + '</span>'; }).join(' '); };
-    var d = new Date(), ny = d.getMonth() === 11 ? 'С наступающим Новым годом' : 'С Новым годом';   // до 1 января — «с наступающим»
-    txt.innerHTML = '<small>' + w(ny) + '</small><b>' + w('Ваша новая мечта') + '</b><em>' + w('встречайте праздник в новом доме') + '</em>';
+
     var fl = r.querySelector('#fly'); r.insertBefore(cv, fl ? fl.nextSibling : r.firstChild); r.insertBefore(txt, cv.nextSibling);   // над видео, под кнопками
     window.addEventListener('resize', function () { if (on) size(); });
   }
@@ -133,11 +131,16 @@ window.NKXmas = (function () {
     if (t > TX[0] && !txt.classList.contains('on') && !endT) txt.classList.add('on');
     if (t > TX[1] && !txt.classList.contains('out')) txt.classList.add('out');
   }
+  function words() {                               // надпись на языке тура (кнопка RU/EN) — собирается при каждом показе
+    var en = window.NKLang === 'en', w = function (s) { return s.split(' ').map(function (x, i) { return '<span style="--i:' + i + '">' + x + '</span>'; }).join(' '); };
+    var dec = new Date().getMonth() === 11;          // до 1 января — «с наступающим»
+    txt.innerHTML = '<small>' + w(en ? (dec ? 'Happy holidays' : 'Happy New Year') : (dec ? 'С наступающим Новым годом' : 'С Новым годом')) + '</small><b>' + w(en ? 'Your new dream' : 'Ваша новая мечта') + '</b><em>' + w(en ? 'celebrate in your new home' : 'встречайте праздник в новом доме') + '</em>';
+  }
   function comp(hide) { var h = document.getElementById('hud'); if (h) h.classList.toggle('xmc', hide); }   // компас не мешает надписи: на время поздравления плавно прячется
   function play(r) {
     if (on) return; if (!cv) build(r);
     on = true; parts = []; ribbon = []; burst = false; endT = 0; team.snd = 0; comp(true);
-    size(); cv.classList.add('on'); txt.classList.remove('on', 'out', 'fast');
+    words(); size(); cv.classList.add('on'); txt.classList.remove('on', 'out', 'fast');
     txt.style.top = Math.max(H * 0.13, V(0.5, 0.235)[1] - txt.offsetHeight * 0.55) + 'px';   // надпись там, куда прилетает огонёк, но ниже верхней панели
     t0 = performance.now(); cancelAnimationFrame(raf); raf = requestAnimationFrame(frame);
   }
