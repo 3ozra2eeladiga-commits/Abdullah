@@ -208,6 +208,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
   opacity:0;transition:opacity .8s ease .6s}
 .hud.on .h-comp{opacity:.9}
 .hud.on.nocomp .h-comp{opacity:0;transition-delay:0s}
+.hud.on.xmc .h-comp{opacity:0;transition:opacity .8s ease}
 .h-comp .c0{fill:rgba(16,14,12,.25);stroke:rgba(255,255,255,.35)}
 .h-comp .c1{fill:#ff8a45}
 .h-comp line{stroke:rgba(255,255,255,.6);stroke-width:1}

@@ -19,7 +19,8 @@ window.NKXmas = (function () {
     root = r; cv = document.createElement('canvas'); cv.className = 'xm-cv'; ctx = cv.getContext('2d');
     txt = document.createElement('div'); txt.className = 'xm-t';
     var w = function (s) { return s.split(' ').map(function (x, i) { return '<span style="--i:' + i + '">' + x + '</span>'; }).join(' '); };
-    txt.innerHTML = '<small>' + w('С Новым годом') + '</small><b>' + w('Ваша новая мечта') + '</b><em>' + w('встречайте праздник в новом доме') + '</em>';
+    var d = new Date(), ny = d.getMonth() === 11 ? 'С наступающим Новым годом' : 'С Новым годом';   // до 1 января — «с наступающим»
+    txt.innerHTML = '<small>' + w(ny) + '</small><b>' + w('Ваша новая мечта') + '</b><em>' + w('встречайте праздник в новом доме') + '</em>';
     var fl = r.querySelector('#fly'); r.insertBefore(cv, fl ? fl.nextSibling : r.firstChild); r.insertBefore(txt, cv.nextSibling);   // над видео, под кнопками
     window.addEventListener('resize', function () { if (on) size(); });
   }
@@ -83,7 +84,7 @@ window.NKXmas = (function () {
     glow(lx, ly, 14 * k / 0.6, 0.55 + 0.1 * Math.sin(tt * 9));
   }
   // ---------- кадр ----------
-  var TR = [0.9, 6.6], SA = [12.2, 22.5], TX = [6.1, 12.6], END = 25;
+  var TR = [0.9, 6.6], SA = [0.8, 8.2], TX = [7.4, 13.8], END = 16.5;   // v133: сани сразу, вместе с огоньком (человек успевает увидеть), надпись — когда сани улетели
   function frame() {
     raf = requestAnimationFrame(frame);
     var t = (performance.now() - t0) / 1000, dt = 1 / 60;
@@ -132,17 +133,18 @@ window.NKXmas = (function () {
     if (t > TX[0] && !txt.classList.contains('on') && !endT) txt.classList.add('on');
     if (t > TX[1] && !txt.classList.contains('out')) txt.classList.add('out');
   }
+  function comp(hide) { var h = document.getElementById('hud'); if (h) h.classList.toggle('xmc', hide); }   // компас не мешает надписи: на время поздравления плавно прячется
   function play(r) {
     if (on) return; if (!cv) build(r);
-    on = true; parts = []; ribbon = []; burst = false; endT = 0; team.snd = 0;
+    on = true; parts = []; ribbon = []; burst = false; endT = 0; team.snd = 0; comp(true);
     size(); cv.classList.add('on'); txt.classList.remove('on', 'out', 'fast');
     txt.style.top = Math.max(H * 0.13, V(0.5, 0.235)[1] - txt.offsetHeight * 0.55) + 'px';   // надпись там, куда прилетает огонёк, но ниже верхней панели
     t0 = performance.now(); cancelAnimationFrame(raf); raf = requestAnimationFrame(frame);
   }
   function stop(done) {                            // done — само закончилось; иначе — человек пошёл дальше: всё быстро гаснет
     if (!on) return;
-    if (!done) { if (!endT) { endT = performance.now(); txt.classList.add('fast', 'out'); cv.classList.remove('on'); } return; }
-    on = false; cancelAnimationFrame(raf); raf = 0; cv.classList.remove('on'); txt.classList.add('out');
+    if (!done) { if (!endT) { endT = performance.now(); comp(false); txt.classList.add('fast', 'out'); cv.classList.remove('on'); } return; }
+    on = false; comp(false); cancelAnimationFrame(raf); raf = 0; cv.classList.remove('on'); txt.classList.add('out');
     setTimeout(function () { if (!on) { ctx && ctx.clearRect(0, 0, cv.width, cv.height); txt.classList.remove('on', 'out', 'fast'); } }, 2600);
   }
   return { play: play, stop: function () { stop(false); } };
