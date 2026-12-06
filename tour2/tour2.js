@@ -201,7 +201,7 @@
   // хостинг сайта они не нагружают; один раз скачались — дальше лежат в памяти телефона
   var CDN = /(^|\.)gradosfera\.com$/.test(location.hostname) ? 'https://186-246-61-173.sslip.io/preview/tour2/' : '';
   window.NK_CDN = CDN;
-  var FV = '?v=85';
+  var FV = '?v=86';
   var Fly = (function () {
     // Два видео-слоя (А/Б): следующий кусок грузится в скрытый слой и показывается, только когда его кадр реально нарисован.
     // Все куски заранее скачиваются в память по очереди (iPhone сам заранее не грузит) — поэтому нажатие срабатывает сразу.
@@ -236,7 +236,7 @@
     function url(n) { return CDN + 'f/' + n + '.mp4?vv=' + VV + (VER[n] ? '.' + VER[n] : ''); }
     // ночь: те же 13 кусков полёта, перекрашенные в ночь (f/n_*.mp4) — тот же путь дрона, кадр в кадр. Лифт и паркинг — только день.
     var NS = {}; Object.keys(SIZE).forEach(function (k) { NS[k] = 1; });
-    var night = false; try { night = localStorage.getItem('nk-night') === '1'; } catch (e) {}
+    var night = false;   // тур всегда начинается днём; ночь — только кнопкой
     window.NK_NIGHT = night;
     function nm(n) { return night && NS[n] ? 'n_' + n : n; }
     function progress() {

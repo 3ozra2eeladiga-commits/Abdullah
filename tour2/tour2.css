@@ -396,3 +396,9 @@ html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}
 body.night #sky.fit{background-image:url(f/n_bg4.jpg?v=1)}
 #sky.fit .fly{-webkit-mask-image:linear-gradient(90deg,transparent,#000 9%,#000 91%,transparent);mask-image:linear-gradient(90deg,transparent,#000 9%,#000 91%,transparent)}
 #sky .fly,#sky .apts{cursor:pointer}
+
+/* подпись на первом экране: тихо, с мягким бликом */
+.gate-ai{position:absolute;left:0;right:0;bottom:calc(max(10px,env(safe-area-inset-bottom)) + 22px);margin:0;text-align:center;font-size:10px;letter-spacing:.2em;text-transform:uppercase;color:#2e2c29;opacity:0;animation:gai 2.4s 1.2s ease forwards}
+.gate-ai span{opacity:.55}.gate-ai b{margin-left:.7em;font-weight:600;letter-spacing:.24em;background:linear-gradient(90deg,#8a7a63 0%,#d9a066 40%,#f4e3c8 50%,#d9a066 60%,#8a7a63 100%);background-size:250% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:gaish 5s 2s ease-in-out infinite}
+@keyframes gai{to{opacity:.85}}@keyframes gaish{0%{background-position:100% 0}60%,100%{background-position:0 0}}
+@media (max-width:420px){.gate-ai{font-size:9px;letter-spacing:.14em}}
