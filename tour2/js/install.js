@@ -13,6 +13,7 @@
   var ios = /iP(hone|ad|od)/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   var ipad = /iPad/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   var iosOther = ios && /CriOS|FxiOS|EdgiOS|YaBrowser|OPiOS/.test(ua);
+  var inApp = /Instagram|FBAN|FBAV|FB_IAB|WhatsApp|Telegram|VKClient|vkontakte|Line\/|MicroMessenger|OKApp/i.test(ua);   // браузер внутри мессенджера: там нет «На экран „Домой“»
   var android = /Android/.test(ua), samsung = /SamsungBrowser/.test(ua), yandex = /YaBrowser/.test(ua);
   var mac = !ios && /Macintosh/.test(ua), safari = /Safari/.test(ua) && !/Chrome|Chromium|CriOS|Edg|OPR|YaBrowser/.test(ua);
   var firefox = /Firefox|FxiOS/.test(ua);
@@ -32,8 +33,12 @@
   function step(n, icon, html) { return '<li><span class="ni-n">' + n + '</span><span class="ni-i">' + icon + '</span><span class="ni-t">' + html + '</span></li>'; }
   var LAST = function (n) { return step(n, I.home, 'Готово! На главном экране появится значок <b>«Новый Квартал»</b>. Открывайте тур <b>только с него</b> — на весь экран, без загрузки.'); };
   var steps = '', note = '';
-  if (ios && !iosOther) {
-    steps = step(1, I.share, (ipad ? 'Нажмите кнопку <b>«Поделиться»</b> — квадрат со стрелкой вверх, <b>справа вверху</b>.' : 'Нажмите кнопку <b>«Поделиться»</b> — квадрат со стрелкой вверх, <b>внизу экрана</b>.') + '<small>Не видно кнопки? Нажмите <b>⋯</b> рядом с адресом сайта, там будет «Поделиться».</small>') +
+  var SAF = step(1, I.dots, 'Сначала откройте эту страницу в <b>Safari</b>: нажмите <b>⋯</b> (или значок компаса) и выберите <b>«Открыть в Safari»</b>.<small>В Telegram, WhatsApp и Instagram кнопки «На экран „Домой“» нет — она есть только в Safari.</small>');
+  if (ios && inApp) {
+    steps = SAF + step(2, I.share, 'В Safari нажмите <b>«Поделиться»</b> — квадрат со стрелкой вверх.') +
+      step(3, I.plus, 'Пролистайте вниз и нажмите <b>«На экран „Домой“»</b>.') + step(4, I.ok, 'Нажмите <b>«Добавить»</b>.') + LAST(5);
+  } else if (ios && !iosOther) {
+    steps = step(1, I.share, (ipad ? 'Нажмите кнопку <b>«Поделиться»</b> — квадрат со стрелкой вверх, <b>справа вверху</b>.' : 'Нажмите кнопку <b>«Поделиться»</b> — квадрат со стрелкой вверх, <b>внизу экрана</b>.') + '<small>Не видно кнопки? Нажмите <b>⋯</b> рядом с адресом сайта, там будет «Поделиться». Открыли ссылку из Telegram или WhatsApp и кнопки «На экран „Домой“» нет — сначала нажмите <b>«Открыть в Safari»</b>.</small>') +
       step(2, I.plus, 'Пролистайте список вниз и нажмите <b>«На экран „Домой“»</b>.') +
       step(3, I.ok, 'Справа вверху нажмите <b>«Добавить»</b>.') + LAST(4);
   } else if (iosOther) {
