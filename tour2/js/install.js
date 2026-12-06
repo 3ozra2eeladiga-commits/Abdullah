@@ -8,7 +8,7 @@
   function mark() { try { localStorage.setItem(KEY, '1'); } catch (e) {} }
   function seen() { try { return localStorage.getItem(KEY) === '1'; } catch (e) { return false; } }
   if (standalone) { mark(); return; }                       // открыто как программа — подсказка не нужна
-  if (seen()) return;
+  // v127: тур работает только как программа — в браузере это окно обязательное, закрыть его нельзя (см. js/app.js)
 
   var ios = /iP(hone|ad|od)/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   var ipad = /iPad/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -47,6 +47,10 @@
   } else if (iosOther) {
     steps = step(1, I.share, 'Нажмите значок <b>«Поделиться»</b> (квадрат со стрелкой) — <b>справа в строке с адресом</b>.<small>Если его нет — откройте эту страницу в <b>Safari</b>.</small>') +
       step(2, I.plus, 'Нажмите <b>«На экран „Домой“»</b>.') + step(3, I.ok, 'Нажмите <b>«Добавить»</b>.') + LAST(4);
+  } else if (android && inApp) {
+    steps = step(1, I.dots, 'Вы открыли тур внутри Telegram / WhatsApp / Instagram — здесь установить нельзя. Нажмите <b>⋮ (три точки)</b> справа вверху → <b>«Открыть в браузере»</b> (лучше всего <b>Chrome</b>).<small>Или скопируйте ссылку и вставьте её в Chrome:</small>' + COPY) +
+      step(2, I.dots, 'В Chrome нажмите <b>⋮</b> справа вверху → <b>«Установить приложение»</b> или <b>«Добавить на главный экран»</b>.') +
+      step(3, I.ok, 'Нажмите <b>«Установить»</b>.') + LAST(4);
   } else if (android && samsung) {
     steps = step(1, I.menu, 'Нажмите <b>☰ (три полоски)</b> — <b>внизу справа</b>.') +
       step(2, I.plus, 'Нажмите <b>«Добавить страницу на»</b> → <b>«Главный экран»</b>.') + step(3, I.ok, 'Нажмите <b>«Добавить»</b>.') + LAST(4);
@@ -54,19 +58,22 @@
     steps = step(1, I.dots, 'Нажмите <b>⋮ (три точки)</b> — <b>справа вверху</b>' + (yandex ? ' или внизу' : '') + '.') +
       step(2, I.plus, 'Нажмите <b>«Установить приложение»</b> или <b>«Добавить на главный экран»</b>.') +
       step(3, I.ok, 'Нажмите <b>«Установить»</b>.') + LAST(4);
+  } else if (mac && safari && +((/Version\/(\d+)/.exec(ua) || [0, 17])[1]) < 17) {
+    note = 'Эта версия Safari не умеет устанавливать программы с сайта. Откройте эту страницу в <b>Google Chrome</b> — там справа в строке адреса будет значок <b>«Установить»</b>. Или обновите macOS до версии 14 и новее.';
   } else if (mac && safari) {
     steps = step(1, I.menu, 'Вверху экрана нажмите меню <b>«Файл»</b>.') +
       step(2, I.plus, 'Нажмите <b>«Добавить в Dock»</b>.') + step(3, I.ok, 'Нажмите <b>«Добавить»</b>.') +
       step(4, I.home, 'Готово! Значок <b>«Новый Квартал»</b> — в Dock внизу экрана. Открывайте тур с него.');
   } else if (firefox) {
-    note = 'Firefox не умеет ставить сайт как программу. Откройте эту страницу в <b>Chrome</b>, <b>Edge</b> или <b>Safari</b> — или смотрите тур прямо здесь.';
+    note = 'Firefox не умеет устанавливать программы с сайта. Откройте эту страницу в <b>' + (android ? 'Chrome' : mac ? 'Safari или Chrome' : 'Edge или Chrome') + '</b> и установите тур оттуда.' + COPY;
   } else {
     steps = step(1, I.inst, 'Справа в строке с адресом нажмите значок <b>«Установить»</b> (монитор со стрелкой).<small>Нет значка? Нажмите <b>⋮</b> справа вверху → <b>«Установить»</b> (или «Приложения» → «Установить»).</small>') +
       step(2, I.ok, 'Нажмите <b>«Установить»</b>.') +
       step(3, I.home, 'Готово! Тур откроется отдельным окном, значок будет на рабочем столе.');
   }
 
-  var CSS = '.ni{--f:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Onest,sans-serif;position:fixed;inset:0;z-index:200;display:flex;align-items:center;justify-content:center;padding:16px;' +
+  var CSS = '.ni-ok{background:#e9f8ee;border-radius:12px;padding:10px 12px;color:#1d1d1f !important}.ni-had{font-size:13px !important;text-align:center}' +
+    '.ni{--f:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Onest,sans-serif;position:fixed;inset:0;z-index:200;display:flex;align-items:center;justify-content:center;padding:16px;' +
     'background:rgba(20,20,22,.35);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);opacity:0;visibility:hidden;transition:opacity .4s ease,visibility 0s .4s;font-family:var(--f)}' +
     '.ni.on{opacity:1;visibility:visible;transition:opacity .4s ease}' +
     '.ni-box{width:100%;max-width:440px;max-height:100%;overflow:auto;background:rgba(250,250,252,.97);color:#1d1d1f;border-radius:24px;padding:22px 22px 18px;box-shadow:0 20px 60px rgba(0,0,0,.25);transform:translateY(14px) scale(.98);transition:transform .45s cubic-bezier(.2,.8,.2,1)}' +
@@ -93,9 +100,9 @@
   var box = document.createElement('div'); box.className = 'ni';
   box.innerHTML = '<div class="ni-box" role="dialog" aria-label="Установить тур">' +
     '<div class="ni-top"><img src="m/icon-180.png" alt=""><h3>Установите тур на ' + (dev === 'компьютер' || dev === 'Mac' ? 'свой ' + dev : 'свой ' + dev) + '</h3></div>' +
-    '<p>Так тур откроется <b style="color:#1d1d1f;font-weight:600">на весь экран</b> и <b style="color:#1d1d1f;font-weight:600">сразу, без загрузки</b>. Это бесплатно и займёт 10 секунд.</p>' +
+    '<p>Тур работает <b style="color:#1d1d1f;font-weight:600">только как программа</b> — на весь экран и сразу, без загрузки. Установка бесплатная и займёт 10 секунд.</p>' +
     (note ? '<p>' + note + '</p>' : '<div class="ni-auto" hidden><div class="ni-btns"><button class="ni-go">Установить</button></div><p style="text-align:center;font-size:13px">Нажмите «Установить» — и ещё раз «Установить» в окошке.</p></div><ol>' + steps + '</ol>') +
-    '<div class="ni-btns"><button class="ni-later">Позже, смотреть сейчас</button><button class="ni-done">Я уже установил — больше не показывать</button></div></div>';
+    '<p class="ni-ok" hidden></p><p class="ni-had">Уже установили? Откройте тур значком <b style="color:#1d1d1f;font-weight:600">«Новый Квартал»</b> ' + (dev === 'Mac' ? 'в Dock или в Launchpad' : dev === 'компьютер' ? 'на рабочем столе или в меню «Пуск»' : 'на экране телефона') + '.</p></div>';
   var chip = document.createElement('button'); chip.className = 'ni-chip'; chip.innerHTML = '＋ Установить тур на ' + dev + ' <b>Как?</b>';
   var arrow = document.createElement('div'); arrow.className = 'ni-arrow'; arrow.textContent = '↓';
   function add() { document.body.appendChild(box); document.body.appendChild(chip); document.body.appendChild(arrow); }
@@ -110,11 +117,13 @@
     if (ios && !iosOther && !ipad) { arrow.style.left = 'calc(50% - 23px)'; arrow.style.bottom = 'max(8px, env(safe-area-inset-bottom))'; arrow.classList.add('on'); }
   }
   var gone = false;
-  function never() { gone = true; mark(); box.classList.remove('on'); arrow.classList.remove('on'); chip.classList.remove('on'); }
+  function never() {                                       // установили: окно остаётся (тур во вкладке не открывается) — говорим, где значок
+    gone = true; mark(); chip.classList.remove('on');
+    var ok = box.querySelector('.ni-ok'); if (ok) { ok.hidden = false; ok.innerHTML = '<b style="color:#1d1d1f;font-weight:600">✓ Тур установлен.</b> Откройте его значком «Новый Квартал» ' + (dev === 'Mac' ? 'в Dock или в Launchpad' : dev === 'компьютер' ? 'на рабочем столе' : 'на экране') + '.'; }
+    var a = box.querySelector('.ni-auto'); if (a) a.hidden = true;
+  }
   box.addEventListener('click', function (e) {
-    if (e.target === box || e.target.closest('.ni-later')) close();
-    else if (e.target.closest('.ni-done')) never();
-    else if (e.target.closest('.ni-copy')) copyLink(e.target.closest('.ni-copy'));
+    if (e.target.closest('.ni-copy')) copyLink(e.target.closest('.ni-copy'));
     else if (e.target.closest('.ni-go') && deferred) {
       deferred.prompt(); deferred.userChoice.then(function (c) { if (c && c.outcome === 'accepted') never(); }).catch(function () {}); deferred = null;
     }
@@ -142,12 +151,8 @@
   // Android Chrome: если уже установлен — не показываем
   if (navigator.getInstalledRelatedApps) navigator.getInstalledRelatedApps().then(function (l) { if (l && l.length) never(); }).catch(function () {});
 
-  // первый экран: один раз за заход окно открывается само, дальше — кнопка «Установить тур» внизу
-  if (gate && window.MutationObserver) new MutationObserver(sync).observe(gate, { attributes: true, attributeFilter: ['class'] });
-  setTimeout(function () {
-    if (gone || !onGate()) return sync();
-    var shown = false; try { shown = sessionStorage.getItem('nk-ins-shown') === '1'; } catch (e) {}
-    if (!shown) open(); else sync();
-  }, 900);
+  // окно установки — сразу и навсегда (пока тур не открыт как программа)
+  function show() { box.classList.add('on'); }
+  if (document.body) setTimeout(show, 30); else document.addEventListener('DOMContentLoaded', function () { setTimeout(show, 30); });
   window.NKInstall = { open: open };
 })();

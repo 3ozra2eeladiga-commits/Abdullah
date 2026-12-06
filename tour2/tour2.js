@@ -1,5 +1,9 @@
 (function () {
   'use strict';
+  if (window.NKWeb) {                       // открыто во вкладке браузера — тур не запускаем (только экран установки, см. js/app.js)
+    if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(function () {});
+    return;
+  }
   var $ = function (id) { return document.getElementById(id); };
   var gate = $('gate'), intro = $('intro'), sky = $('sky');
   var enter = $('enter'), brand = $('brand'), flash = $('flash'), soon = $('soon');
@@ -230,7 +234,7 @@
   // хостинг сайта они не нагружают; один раз скачались — дальше лежат в памяти телефона
   var CDN = /(^|\.)gradosfera\.com$/.test(location.hostname) ? 'https://186-246-61-173.sslip.io/preview/tour2/' : '';
   window.NK_CDN = CDN;
-  var FV = '?v=126';
+  var FV = '?v=127';
   var Fly = (function () {
     // Два видео-слоя (А/Б): следующий кусок грузится в скрытый слой и показывается, только когда его кадр реально нарисован.
     // Все куски заранее скачиваются в память по очереди (iPhone сам заранее не грузит) — поэтому нажатие срабатывает сразу.

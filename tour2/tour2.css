@@ -467,3 +467,7 @@ body:has(.ni-chip.on) .gate-ai{bottom:calc(max(10px,env(safe-area-inset-bottom))
 /* пока звучит голос: отдельные квартиры мягко загораются тёплым светом и гаснут — «можно выбрать» */
 .apts.on polygon.glow{animation:aptGlow 2.4s ease-in-out}
 @keyframes aptGlow{0%{fill:rgba(255,206,120,0);stroke:rgba(255,236,200,0)}40%{fill:rgba(255,206,120,.42);stroke:rgba(255,240,210,.85)}100%{fill:rgba(255,206,120,0);stroke:rgba(255,236,200,0)}}
+
+/* обычная вкладка браузера: тур не показываем — только экран «Установите тур» на фоне неба */
+html.web #app{display:none !important}
+html.web body{background:#f3f0e9 url(m/sky5.webp) center/cover no-repeat}
