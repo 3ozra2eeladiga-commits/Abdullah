@@ -120,6 +120,8 @@ window.NKPano = (function () {
     '.pano.touched .pano-hint{opacity:0}' +
     '.pano-load{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#ddd;font:400 14px var(--ap-f);background:#0d0d0f;opacity:0;pointer-events:none;transition:opacity .4s}' +
     '.pano.loading .pano-load{opacity:1}' +
+    '.pano-tr{position:absolute;right:max(16px,env(safe-area-inset-right));top:calc(max(14px,env(safe-area-inset-top)) + 50px);z-index:6;display:none}.pano.two .pano-tr{display:block}' +
+    '.pano-go{background:var(--ap-bl);color:#fff;font-weight:600}.pano-go b{color:#fff}.pano.inlift .pano-tr{display:none}' +
     '.pano-top,.pano-gyro{z-index:6}.pano.inlift .pano-gyro,.pano.inlift .pano-hint{display:none}' +
     '.pano-lv{position:absolute;inset:0;z-index:5;background:#0d0d0f;opacity:0;visibility:hidden;transition:opacity .45s ease,visibility 0s .45s}' +
     '.pano-lv.on{opacity:1;visibility:visible;transition:opacity .45s ease}' +
@@ -145,6 +147,8 @@ window.NKPano = (function () {
     top.appendChild(el('button', 'pano-chip pano-back', '<i>‹</i><span>Назад</span>'));
     top.appendChild(el('span', 'pano-chip pano-title', 'Паркинг · 360°'));
     root.appendChild(top);
+    var tr = el('div', 'pano-tr'); tr.appendChild(el('button', 'pano-chip pano-go', '<span>На фасад</span> <b>›</b>')); root.appendChild(tr);   // вторая кнопка: на большой фасад
+    tr.firstChild.addEventListener('click', function () { exitOut(); });
     var gy = el('button', 'pano-chip pano-gyro', 'Поворачивать телефоном <b>›</b>'); root.appendChild(gy);
     root.appendChild(el('div', 'pano-hint', 'Ведите пальцем, чтобы осмотреться'));
     root.appendChild(el('div', 'pano-note', 'Пример ремонта и мебели · планировка — точно по проекту'));
@@ -350,6 +354,8 @@ window.NKPano = (function () {
     o = o || {};
     if (!root) build(o.root || document.body);
     onBack = o.onBack || null; onFly = o.onFly || null; onExit = o.onExit || null; hist = []; lreset(); root.classList.remove('dark');
+    root.classList.toggle('two', !!o.two);                                  // с точки «Двор»: «Обратно» + «На фасад»
+    root.querySelector('.pano-back span').textContent = o.backLabel || 'Назад';
     root.classList.add('on'); size();
     cancelAnimationFrame(raf); raf = requestAnimationFrame(loop);
     show(id || 'park');
