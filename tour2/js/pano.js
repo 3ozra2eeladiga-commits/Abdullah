@@ -415,7 +415,7 @@ window.NKPano = (function () {
     '.pano-chip{background:var(--ap-bg);color:var(--ap-tx);border:0;border-radius:999px;padding:10px 16px;font:500 14px/1 var(--ap-f);letter-spacing:-.01em;box-shadow:0 4px 18px rgba(0,0,0,.18);cursor:pointer;display:inline-flex;align-items:center;gap:6px}' +
     '.pano-chip b{color:var(--ap-bl);font-weight:500}.pano-back i{font-style:normal;font-size:20px;line-height:12px;margin-top:-2px;color:var(--ap-bl)}.pano-title{cursor:default}' +
     '.pano-gyro{position:absolute;right:max(16px,env(safe-area-inset-right));top:max(14px,env(safe-area-inset-top))}' +
-    '.pano-msg{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);max-width:min(440px,80vw);background:var(--ap-bg);color:var(--ap-tx);border-radius:16px;padding:12px 18px;font:500 14px/1.35 var(--ap-f);text-align:center;box-shadow:0 6px 24px rgba(0,0,0,.25);opacity:0;pointer-events:none;transition:opacity .4s;z-index:7}.pano-msg.on{opacity:1}.pano-hint{position:absolute;left:50%;bottom:max(22px,env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ap-bg);color:var(--ap-mu);border-radius:999px;padding:10px 18px;font:400 13px/1 var(--ap-f);box-shadow:0 4px 18px rgba(0,0,0,.18);transition:opacity .8s;white-space:nowrap}' +
+    '.pano-sch{position:absolute;left:50%;top:calc(50% + 40px);width:min(56vw,720px,calc((100vh - 150px) * 1.777));transform:translate(-50%,-50%) scale(.96);opacity:0;transition:opacity .6s,transform .8s;z-index:6;pointer-events:none;border-radius:18px;overflow:hidden;background:#0b0d12;box-shadow:0 20px 60px rgba(0,0,0,.45),0 0 0 1px rgba(255,255,255,.12)}.pano-sch.on{opacity:1;transform:translate(-50%,-50%) scale(1);pointer-events:auto}.pano-sch video{display:block;width:100%;aspect-ratio:16/9}.pano-sch small{position:absolute;left:14px;top:12px;z-index:1;font:600 11px/1 var(--ap-f);letter-spacing:.16em;text-transform:uppercase;color:#f4c99a;background:rgba(0,0,0,.45);padding:6px 10px;border-radius:999px}.pano-msg{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);max-width:min(440px,80vw);background:var(--ap-bg);color:var(--ap-tx);border-radius:16px;padding:12px 18px;font:500 14px/1.35 var(--ap-f);text-align:center;box-shadow:0 6px 24px rgba(0,0,0,.25);opacity:0;pointer-events:none;transition:opacity .4s;z-index:7}.pano-msg.on{opacity:1}.pano-hint{position:absolute;left:50%;bottom:max(22px,env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ap-bg);color:var(--ap-mu);border-radius:999px;padding:10px 18px;font:400 13px/1 var(--ap-f);box-shadow:0 4px 18px rgba(0,0,0,.18);transition:opacity .8s;white-space:nowrap}' +
     '.pano.touched .pano-hint{opacity:0}' +
     '.pano-load{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#ddd;font:400 14px var(--ap-f);background:#0d0d0f;opacity:0;pointer-events:none;transition:opacity .4s}' +
     '.pano.loading .pano-load{opacity:1}' +
@@ -640,11 +640,30 @@ window.NKPano = (function () {
   // переход в комнату квартиры — свой короткий звук: кухня — чашка, ванная — капли, лоджия — ветер и птица…
   var RSND = { kitchen: 'rkitchen', studio: 'rkitchen', bath: 'rbath', wc: 'rbath', loggia: 'rloggia', loggia2: 'rloggia', bed: 'rbed', bed2: 'rbed', living: 'rliving', hall: 'rhall' };
   function roomSnd(id) { var m = /^k\d[a-z]_([a-z0-9]+)$/.exec(id), k = m && RSND[m[1]]; if (k && window.NKSfx) NKSfx(k, k === 'rhall' ? 0.9 : 0.6, 0.05); }
+  // паркинг: один раз за заход, пока диктор говорит, — 3–4 секунды «Схемы» из 3D-модели (как всё устроено: зал, лифты на этажи), потом плавно уходит
+  var schDone = false, schT = 0;
+  function scheme() {
+    schDone = true;
+    var box = el('div', 'pano-sch', '<small>Схема паркинга</small>'), v = document.createElement('video');
+    v.crossOrigin = 'anonymous'; v.muted = true; v.defaultMuted = true; v.playsInline = true; v.setAttribute('playsinline', ''); v.setAttribute('muted', ''); v.preload = 'auto';
+    v.src = (window.NK_CDN || BASE) + 'm/park_scheme.mp4?v=1'; box.appendChild(v); root.appendChild(box);
+    var gone = false, t0 = Date.now();
+    var hide = function () { if (gone) return; gone = true; clearTimeout(schT); box.classList.remove('on'); setTimeout(function () { box.remove(); }, 800); };
+    var go = function () {
+      if (gone || !isOn() || NAVG[cur] !== 'p') return hide();
+      if (v.readyState < 3) { if (Date.now() - t0 > 6000) return hide(); schT = setTimeout(go, 200); return; }   // плохая связь — не показываем вовсе
+      v.playbackRate = 0.85; var pr = v.play(); if (pr && pr.catch) pr.catch(hide);
+      box.classList.add('on');
+    };
+    v.addEventListener('ended', hide); v.addEventListener('error', hide); box.addEventListener('click', hide);
+    schT = setTimeout(go, 1600);
+  }
   function im(sc) { return window.NK_NIGHT && sc.imgN ? sc.imgN : sc.img; }   // ночью — ночная панорама, если она есть
   function show(id, cb) {
     if (lmode && lmode.id !== id) setMode(null);
     cur = id; var sc = SCENES[id]; prep(id); nav(id); if (id === 'lift') warm(['in']);
     if (window.NKVo) { var vk = NAVG[id] === 'p' ? 'park' : NAVG[id] === 'y' ? 'yard' : id === 'roof' ? 'roof' : (/^k\d[a-z]_/.test(id) ? id.slice(0, 3) : ''); if (vk) NKVo.say(vk, 0.7); }   // озвучка: одна фраза на паркинг / двор / крышу / квартиру
+    if (NAVG[id] === 'p' && !schDone) scheme();
     root.querySelector('.pano-title').textContent = sc.t + ' · 360°'; root.classList.toggle('hasn', !!sc.imgN); dnMark();
     root.classList.add('loading'); ui.innerHTML = '';
     tex(im(sc), function (t) {
