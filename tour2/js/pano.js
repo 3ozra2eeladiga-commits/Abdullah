@@ -133,7 +133,7 @@ window.NKPano = (function () {
   (function () { var st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st); })();
   var R, scene, cam, cyl, sph, capMeshes = [], mat, root, cv, ui, tip, raf = 0, cur = null, onBack = null, texCache = {};
   var r = 10, H = 2 * Math.PI * r / 4, yaw = 0, pitch = 0, vYaw = 0, maxP = 0, minP = 0, down = false, lx = 0, ly = 0, touched = false;
-  var gyroOn = false, g0 = null, hist = [], caps = [], onFly = null, onExit = null;
+  var gyroOn = false, g0 = null, hist = [], caps = [], onFly = null, onExit = null, onHome = null, lmode = null, base = { two: false, bl: 'Назад' };
   var lv, lvA, lvB, lb, lvFront = null, lvTok = 0;
   // гироскоп как в DeviceOrientationControls (кватернионы): без скачков, когда телефон проходит вертикаль, и сглаживание — без дрожи
   var D2R = Math.PI / 180, zee, eul, eul2, q0, q1, qT, qS = null;
@@ -148,7 +148,7 @@ window.NKPano = (function () {
     top.appendChild(el('span', 'pano-chip pano-title', 'Паркинг · 360°'));
     root.appendChild(top);
     var tr = el('div', 'pano-tr'); tr.appendChild(el('button', 'pano-chip pano-go', '<span>На фасад</span> <b>›</b>')); root.appendChild(tr);   // вторая кнопка: на большой фасад
-    tr.firstChild.addEventListener('click', function () { exitOut(); });
+    tr.firstChild.addEventListener('click', function () { if (lmode) lmode.go(); else exitOut(); });
     var gy = el('button', 'pano-chip pano-gyro', 'Поворачивать телефоном <b>›</b>'); root.appendChild(gy);
     root.appendChild(el('div', 'pano-hint', 'Ведите пальцем, чтобы осмотреться'));
     root.appendChild(el('div', 'pano-note', 'Пример ремонта и мебели · планировка — точно по проекту'));
@@ -156,7 +156,7 @@ window.NKPano = (function () {
     lv = el('div', 'pano-lv'); lvA = el('video'); lvB = el('video'); lb = el('div', 'pano-lb');
     [lvA, lvB].forEach(function (v) { v.muted = true; v.defaultMuted = true; v.playsInline = true; v.setAttribute('playsinline', ''); v.setAttribute('muted', ''); v.preload = 'auto'; lv.appendChild(v); });
     lv.appendChild(lb); root.appendChild(lv);
-    top.firstChild.addEventListener('click', back);
+    top.firstChild.addEventListener('click', function () { if (lmode) lmode.back(); else back(); });
     gy.addEventListener('click', function () {
       var go = function () { addEventListener('deviceorientation', onOri); gy.innerHTML = 'Телефон ✓'; };
       if (window.DeviceOrientationEvent && DeviceOrientationEvent.requestPermission) DeviceOrientationEvent.requestPermission().then(function (s) { if (s === 'granted') go(); }).catch(go);
@@ -272,6 +272,7 @@ window.NKPano = (function () {
   }
   function im(sc) { return window.NK_NIGHT && sc.imgN ? sc.imgN : sc.img; }   // ночью — ночная панорама, если она есть
   function show(id, cb) {
+    if (lmode && lmode.id !== id) setMode(null);
     cur = id; var sc = SCENES[id]; prep(id); if (id === 'lift') warm(['in']);
     root.querySelector('.pano-title').textContent = sc.t + ' · 360°';
     root.classList.add('loading'); ui.innerHTML = '';
@@ -323,13 +324,24 @@ window.NKPano = (function () {
     ltitle('Лифт'); warm(['yard', 'roof', 'in_r']);
     lask('Куда едем?', [['Двор без машин', function () { pre('yard1'); lplay('yard', yexit); }], ['Крыша', function () { warm(['roof_r']); pre('roof'); lplay('roof', function () { lout('roof'); }); }], ['Паркинг', function () { lplay('in_r', function () { lout('lift'); }); }]]);
   }
-  function yexit() { ltitle('Выход во двор'); warm(['yard_r']); lask('Двор без машин', [['Выйти во двор', function () { lout('yard1'); }], ['Назад в лифт', function () { lplay('yard_r', cab); }]]); }
+  function yexit() { ltitle('Выход во двор'); warm(['yard_r']); lask('Двор без машин', [['Выйти во двор', function () { lout('yard1', yardTwo); }], ['Назад в лифт', function () { lplay('yard_r', cab); }]]); }
   function pre(id) { if (SCENES[id]) tex(im(SCENES[id]), function () {}); }   // пока едет лифт — панорама уже грузится
-  function lout(id) {                                 // выход из лифта: пока грузится панорама — подпись «Открываем…», и не дольше 20 с
+  // двор, куда вышли из лифта: вместо «Назад» две кнопки — «‹ В лифт» и «К дому ›» (второй кадр тура, дом издалека)
+  function setMode(m) {
+    lmode = m; root.classList.toggle('two', m ? true : base.two);
+    root.querySelector('.pano-back span').textContent = m ? m.bl : base.bl;
+    root.querySelector('.pano-go span').textContent = m ? m.gl : 'На фасад';
+  }
+  function yardTwo() {
+    setMode({ id: 'yard1', bl: 'В лифт', gl: 'К дому',
+      back: function () { setMode(null); liftIn('yard'); },
+      go: function () { setMode(null); tip.classList.remove('on'); root.classList.add('dark'); setTimeout(function () { var f = onHome; if (f) f(); else back(); }, 900); } });
+  }
+  function lout(id, then) {                                 // выход из лифта: пока грузится панорама — подпись «Открываем…», и не дольше 20 с
     lb.innerHTML = '<p>Открываем · ' + (SCENES[id] ? SCENES[id].t : '') + '…</p>'; lv.classList.add('ask');
     var tok = lvTok, gone = false, out = function () { if (gone) return; gone = true; if (tok !== lvTok) return; lvTok++; lv.classList.remove('on', 'ask'); root.classList.remove('inlift'); };
     var guard = setTimeout(out, 20000);
-    show(id, function () { clearTimeout(guard); setTimeout(out, 80); });
+    show(id, function () { clearTimeout(guard); if (then) then(); setTimeout(out, 80); });
   }
   // «Взлететь над домом»: без склейки двух разных террас — экран мягко уходит в темноту, из темноты проявляется вид с дрона
   function exitOut() {                               // «Вход в дом / Выйти» — плавно в темноту и к большому фасаду
@@ -368,7 +380,7 @@ window.NKPano = (function () {
   function open(id, o) {
     o = o || {};
     if (!root) build(o.root || document.body);
-    onBack = o.onBack || null; onFly = o.onFly || null; onExit = o.onExit || null; hist = []; lreset(); root.classList.remove('dark');
+    onBack = o.onBack || null; onFly = o.onFly || null; onExit = o.onExit || null; onHome = o.onHome || null; hist = []; lmode = null; base = { two: !!o.two, bl: o.backLabel || 'Назад' }; root.querySelector('.pano-go span').textContent = 'На фасад'; lreset(); root.classList.remove('dark');
     root.classList.toggle('two', !!o.two);                                  // с точки «Двор»: «Обратно» + «На фасад»
     root.querySelector('.pano-back span').textContent = o.backLabel || 'Назад';
     root.classList.add('on'); size();
