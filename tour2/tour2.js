@@ -200,7 +200,7 @@
   // хостинг сайта они не нагружают; один раз скачались — дальше лежат в памяти телефона
   var CDN = /(^|\.)gradosfera\.com$/.test(location.hostname) ? 'https://186-246-61-173.sslip.io/preview/tour2/' : '';
   window.NK_CDN = CDN;
-  var FV = '?v=79';
+  var FV = '?v=80';
   var Fly = (function () {
     // Два видео-слоя (А/Б): следующий кусок грузится в скрытый слой и показывается, только когда его кадр реально нарисован.
     // Все куски заранее скачиваются в память по очереди (iPhone сам заранее не грузит) — поэтому нажатие срабатывает сразу.
@@ -462,12 +462,21 @@
       aptR = r; aptsEl.setAttribute('data-r', r); aptClose();
       [].forEach.call(leg.querySelectorAll('button'), function (b) { b.classList.toggle('on', +b.dataset.r === r); });
     }
-    leg.addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b) return; e.stopPropagation(); play('blip', 0, 0.3); aptFilter(+b.dataset.r === aptR ? 0 : +b.dataset.r); });   // второе нажатие — снять
+    function aptClear() {                      // тап мимо квартир: выбранная клетка и подсветка типа квартир исчезают (с тихим звуком)
+      if (!aptSel && !aptR) return;
+      if (ac) key(ac.currentTime + 0.02, 0.22); aptFilter(0);
+    }
+    leg.addEventListener('click', function (e) {
+      var b = e.target.closest('button'); if (!b) return; e.stopPropagation();
+      var r = +b.dataset.r === aptR ? 0 : +b.dataset.r; aptFilter(r);
+      if (r) { play('appear', 0, 0.45); if (ac) for (var f = 0; f < 7; f++) key(ac.currentTime + 0.08 + f * 0.07, 0.14); }   // клетки этого типа проявились — звук
+      else play('blip', 0, 0.5);
+    });   // второе нажатие — снять   // второе нажатие — снять
     aptsEl.addEventListener('click', function (e) {
-      var p = e.target.closest('polygon'); if (!p) { aptClose(); return; } if (busy) return;
+      var p = e.target.closest('polygon'); if (!p) { aptClear(); return; } if (busy) return;
       e.stopPropagation();
-      if (aptSel === p) { aptClose(); return; }                // второй тап по той же — закрыть
-      play('blip', 0, 0.4);
+      if (aptSel === p) { aptClear(); return; }                // второй тап по той же — закрыть
+      play('blip', 0, 0.7); play('appear', 0.08, 0.4);         // выбрали квартиру — щелчок и звук появления карточки
       if (aptSel) aptSel.classList.remove('sel'); aptSel = p; p.classList.add('sel');
       var a = APTS[+p.getAttribute('data-j')], fl = FLATS[a[1]];
       $('acK').textContent = a[0] + ' этаж'; $('acT').textContent = nmOf(fl);
@@ -569,7 +578,7 @@
     backBtn.addEventListener('click', function () { if (has(NODES[cur].back)) travel(NODES[cur].back); });
     sky.addEventListener('click', function (e) {
       if (!e.target.closest('.pin')) tip.classList.remove('on');
-      if (!e.target.closest('#apts polygon, #aptCard, #aptLeg')) aptClose();   // тап в любое другое место — карточка исчезает
+      if (!e.target.closest('#apts polygon, #aptCard, #aptLeg, #plan')) aptClear();   // тап в любое другое место — карточка и клетки исчезают
     });
     window.addEventListener('resize', function () { if (sky.classList.contains('fit') || (NODES[cur] && NODES[cur].apts && $('apts').classList.contains('on'))) fitSet(1); placePins(); });
     load();
