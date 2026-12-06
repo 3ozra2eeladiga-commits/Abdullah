@@ -10,7 +10,8 @@
     swoop: 's/swoop.mp3', rise: 's/rise.mp3', impact: 's/impact.mp3', clouds: 's/clouds.mp3', zoom: 's/zoom.mp3', key: 's/key.mp3', blip: 's/blip.mp3', appear: 's/appear.mp3',
     // звонок в дверь (вход в квартиру), лифт, свой звук у каждой комнаты (свой синтез, scratchpad/sfx/mk.py)
     bell: 's/bell.mp3?v=1', lding: 's/lding.mp3?v=1', ldoor: 's/ldoor.mp3?v=1', rkitchen: 's/rkitchen.mp3?v=1', rbath: 's/rbath.mp3?v=1',
-    rloggia: 's/rloggia.mp3?v=1', rbed: 's/rbed.mp3?v=1', rliving: 's/rliving.mp3?v=1', rhall: 's/rhall.mp3?v=1' };
+    rloggia: 's/rloggia.mp3?v=1', rbed: 's/rbed.mp3?v=1', rliving: 's/rliving.mp3?v=1', rhall: 's/rhall.mp3?v=1',
+    xstar: 's/xstar.mp3?v=1', xbells: 's/xbells.mp3?v=1' };   // новогодний огонёк и бубенцы саней (первый кадр)
   // где в каждом файле пик (секунды) — пик ставим ровно на момент действия
   var PEAK = { swoop: 1.6, rise: 3.25, impact: 3.6, clouds: 1.9, zoom: 2.7 };
   var raw = {}, buf = {}, ac = null, master = null, live = [];
@@ -229,7 +230,7 @@
   // хостинг сайта они не нагружают; один раз скачались — дальше лежат в памяти телефона
   var CDN = /(^|\.)gradosfera\.com$/.test(location.hostname) ? 'https://186-246-61-173.sslip.io/preview/tour2/' : '';
   window.NK_CDN = CDN;
-  var FV = '?v=119';
+  var FV = '?v=120';
   var Fly = (function () {
     // Два видео-слоя (А/Б): следующий кусок грузится в скрытый слой и показывается, только когда его кадр реально нарисован.
     // Все куски заранее скачиваются в память по очереди (iPhone сам заранее не грузит) — поэтому нажатие срабатывает сразу.
@@ -435,7 +436,7 @@
     function openPano(id, label) {
       if (!window.NKPano || !window.THREE) return;
       play('click', 0, 1); if (/^k\d/.test(id)) play('bell', ac ? ac.currentTime + 0.15 : 0, 0.55);   // вошли в квартиру — «тин-тин»
-      clearTimeout(nudgeT); ui(false); boHide();
+      clearTimeout(nudgeT); ui(false); boHide(); if (window.NKXmas) NKXmas.stop();
       if (window.NKHud) NKHud.fly(NODES[cur].hud, NODES[cur].hud, label || '360°');
       NKPano.open(id, { root: sky, two: id === 'park' && cur !== 4, backLabel: id === 'park' && cur !== 4 ? 'Обратно' : 'Назад', onBack: function () { ui(true); if (window.NKHud) NKHud.arrive(NODES[cur].hud, NODES[cur].panel); boShow(cur, 900); },
         // «Взлететь над домом» с крыши 360°: видео взлёта кончается кадром терраса-с-дрона → под панорамой уже плывёт точка «Терраса», панорама гаснет
@@ -554,7 +555,7 @@
       e.stopPropagation(); var t = plFl && PLAN[plFl[0]]; if (!t) return;
       planClose(); openPano(t, 'Квартира ' + String(plFl[2]).replace('.', ',') + ' м²');
     });
-    var trip = 0, preT = 0;
+    var trip = 0, preT = 0; var xmasDone = false;
     function ready(id) {                       // на точке: подпись, данные, кнопки (за 1,5 с до остановки дрона)
       cur = id; busy = false;
       var nd = NODES[id];
@@ -562,6 +563,7 @@
       caption(id); if (window.NKHud) NKHud.arrive(nd.hud, nd.panel);
       dnShow(id);
       boShow(id);
+      if (id === 0 && !xmasDone && window.NKXmas) { xmasDone = true; later(function () { if (cur === 0 && !busy) NKXmas.play(sky); }, 1200); }   // новогоднее волшебство — один раз за заход
       var on = function () { if (cur !== id || busy) return; ui(true); };
       if (allDone) on(); else { $('load').classList.add('on'); whenAll(function () { later(on, 500); }); }
     }
@@ -592,7 +594,7 @@
     }
     function travel(e) {                       // любой переход: дальше, назад, в боковое место и обратно
       if (busy || !e) return; busy = true; clearTimeout(nudgeT); clearTimeout(preT); voStop();
-      var tok = ++trip; dnStop(); boHide();
+      var tok = ++trip; dnStop(); boHide(); if (window.NKXmas) NKXmas.stop();
       play('click', 0, 1); soon.classList.remove('on');
       var from = NODES[cur], idle = front || A;
       ui(false);
