@@ -151,6 +151,46 @@ window.NKPano = (function () {
       { f: 0.538, v: 0.64, t: 'Спальня', go: 'k3a_bed' },
       { f: 0.999, v: 0.5, t: 'Выйти · к фасаду', exit: true }
     ] },
+    // квартира 1b: все комнаты из 3D-модели, кнопки на дверях (apt/spots.js)
+    k1b_living: { img: 'pano/k1b_living.jpg?v=1', t: 'Зал · 19,86 м²', sph: 1, start: 0.5, spots: [
+      { f: 0.511, v: 0.56, t: 'Лоджия', go: 'k1b_loggia' },
+      { f: 0.874, v: 0.56, t: 'Прихожая', go: 'k1b_hall' }
+    ] },
+    k1b_kitchen: { img: 'pano/k1b_kitchen.jpg?v=1', t: 'Кухня · 13,68 м²', sph: 1, start: 0.5, spots: [
+      { f: 0.980, v: 0.56, t: 'Прихожая', go: 'k1b_hall' }
+    ] },
+    k1b_bath: { img: 'pano/k1b_bath.jpg?v=1', t: 'Санузел · 4,84 м²', sph: 1, start: 0.5, spots: [
+      { f: 0.125, v: 0.56, t: 'Прихожая', go: 'k1b_hall' }
+    ] },
+    k1b_loggia: { img: 'pano/k1b_loggia.jpg?v=1', t: 'Лоджия · 3,88 м²', sph: 1, start: 0.5, spots: [
+      { f: 0.927, v: 0.56, t: 'Зал', go: 'k1b_living' }
+    ] },
+    k1b_hall: { img: 'pano/k1b_hall.jpg?v=1', t: 'Прихожая · 4,24 м²', sph: 1, start: 0.5, spots: [
+      { f: 0.369, v: 0.56, t: 'Зал', go: 'k1b_living' },
+      { f: 0.500, v: 0.56, t: 'Кухня', go: 'k1b_kitchen' },
+      { f: 0.646, v: 0.56, t: 'Санузел', go: 'k1b_bath' },
+      { f: 0.000, v: 0.5, t: 'Выйти · к фасаду', exit: true }
+    ] },
+    // квартира 1d: все комнаты из 3D-модели, кнопки на дверях (apt/spots.js)
+    k1d_living: { img: 'pano/k1d_living.jpg?v=1', t: 'Зал · 21,50 м²', sph: 1, start: 0.5, spots: [
+      { f: 0.509, v: 0.56, t: 'Лоджия', go: 'k1d_loggia' },
+      { f: 0.859, v: 0.56, t: 'Прихожая', go: 'k1d_hall' }
+    ] },
+    k1d_kitchen: { img: 'pano/k1d_kitchen.jpg?v=1', t: 'Кухня · 13,77 м²', sph: 1, start: 0.5, spots: [
+      { f: 0.975, v: 0.56, t: 'Прихожая', go: 'k1d_hall' }
+    ] },
+    k1d_bath: { img: 'pano/k1d_bath.jpg?v=1', t: 'Санузел · 4,84 м²', sph: 1, start: 0.5, spots: [
+      { f: 0.100, v: 0.56, t: 'Прихожая', go: 'k1d_hall' }
+    ] },
+    k1d_loggia: { img: 'pano/k1d_loggia.jpg?v=1', t: 'Лоджия · 3,95 м²', sph: 1, start: 0.5, spots: [
+      { f: 0.935, v: 0.56, t: 'Зал', go: 'k1d_living' }
+    ] },
+    k1d_hall: { img: 'pano/k1d_hall.jpg?v=1', t: 'Прихожая · 4,20 м²', sph: 1, start: 0.5, spots: [
+      { f: 0.344, v: 0.56, t: 'Зал', go: 'k1d_living' },
+      { f: 0.500, v: 0.56, t: 'Кухня', go: 'k1d_kitchen' },
+      { f: 0.675, v: 0.56, t: 'Санузел', go: 'k1d_bath' },
+      { f: 0.000, v: 0.5, t: 'Выйти · к фасаду', exit: true }
+    ] },
     lift: { img: 'pano/p3.jpg?v=1', t: 'Лифтовый холл', start: 0.47, spots: [
       { f: 0.44, v: 0.48, t: 'Войти в лифт', lift: 'hall' },
       { f: 0.72, v: 0.55, t: 'В паркинг', go: 'park' }
