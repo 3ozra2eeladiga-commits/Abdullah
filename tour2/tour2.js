@@ -200,7 +200,7 @@
   // хостинг сайта они не нагружают; один раз скачались — дальше лежат в памяти телефона
   var CDN = /(^|\.)gradosfera\.com$/.test(location.hostname) ? 'https://186-246-61-173.sslip.io/preview/tour2/' : '';
   window.NK_CDN = CDN;
-  var FV = '?v=71';
+  var FV = '?v=72';
   var Fly = (function () {
     // Два видео-слоя (А/Б): следующий кусок грузится в скрытый слой и показывается, только когда его кадр реально нарисован.
     // Все куски заранее скачиваются в память по очереди (iPhone сам заранее не грузит) — поэтому нажатие срабатывает сразу.
@@ -409,6 +409,14 @@
         // «Взлететь над домом» с крыши 360°: видео взлёта кончается кадром терраса-с-дрона → под панорамой уже плывёт точка «Терраса», панорама гаснет
         onFly: function () {
           trip++; clearTimeout(preT); busy = true; var to = 2;
+          [].forEach.call(dotsEl.children, function (d, j) { d.classList.toggle('on', j === NODES[to].hud); });
+          show(NODES[to].idle, { loop: true }, function () { NKPano.close(); ready(to); });
+        },
+        // «Вход в дом · к фасаду» во дворе / «Выйти» из квартиры: из темноты — большой фасад
+        onExit: function () {
+          var to = 4;
+          if (cur === to) { NKPano.close(); ui(true); if (window.NKHud) NKHud.arrive(NODES[to].hud, NODES[to].panel); return; }
+          trip++; clearTimeout(preT); busy = true;
           [].forEach.call(dotsEl.children, function (d, j) { d.classList.toggle('on', j === NODES[to].hud); });
           show(NODES[to].idle, { loop: true }, function () { NKPano.close(); ready(to); });
         } });

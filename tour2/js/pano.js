@@ -45,7 +45,7 @@ window.NKPano = (function () {
     yard2: { img: 'pano/y2.jpg?v=2', imgN: 'pano/y2n.jpg?v=1', t: 'Качели и сад', start: 0.7, spots: [
       { f: 0.16, v: 0.52, t: 'Пергола', d: 'Тень, стол и лавки — для отдыха и встреч с соседями' },
       { f: 0.48, v: 0.66, t: 'Цветники', d: 'Розы и кустарники вдоль дорожек' },
-      { f: 0.59, v: 0.53, t: 'Входы в дом', d: 'Подъезды и магазины первого этажа — прямо со двора' },
+      { f: 0.59, v: 0.53, t: 'Вход в дом · к фасаду', exit: true },
       { f: 0.79, v: 0.62, t: 'К детской площадке', go: 'yard1' },
       { f: 0.94, v: 0.6, t: 'Качели и песочница', d: 'Мягкое покрытие, качели, горка, карусель' }
     ] },
@@ -62,7 +62,7 @@ window.NKPano = (function () {
       { f: 0.63, v: 0.56, t: 'Зал', go: 'k1a_living' },
       { f: 0.345, v: 0.56, t: 'Санузел', go: 'k1a_bath' },
       { f: 0.83, v: 0.5, t: 'Шкаф-купе', d: 'Встроенный шкаф с зеркальной дверью, полка для обуви и банкетка' },
-      { f: 0.03, v: 0.5, t: 'Входная дверь', d: 'Металлическая дверь, у входа — плитка, дальше паркет' }
+      { f: 0.03, v: 0.5, t: 'Выйти · к фасаду', exit: true }
     ] },
     k1a_living: { img: 'pano/k1a_living.jpg?v=2', t: 'Зал · 19,25 м²', sph: 1, start: 0.47, spots: [
       { f: 0.5, v: 0.58, t: 'Лоджия', go: 'k1a_loggia' },
@@ -104,7 +104,12 @@ window.NKPano = (function () {
     '.pano .pin i::after{content:"";position:absolute;inset:-8px;border-radius:50%;border:1px solid rgba(255,255,255,.75);animation:panoPing 2.6s ease-out infinite}' +
     '@keyframes panoPing{0%{transform:scale(.6);opacity:1}100%{transform:scale(1.8);opacity:0}}' +
     '.pano .pin span{background:var(--ap-bg);color:var(--ap-tx);padding:10px 16px;border-radius:999px;white-space:nowrap;box-shadow:0 4px 18px rgba(0,0,0,.16)}' +
-    '.pano .pin.go b{font-weight:500;color:var(--ap-bl);margin-left:3px}' +
+    '.pano .pin.go i,.pano .pin.out i{width:30px;height:30px;display:grid;place-items:center;box-shadow:0 4px 14px rgba(0,0,0,.25)}.pano .pin.go i svg,.pano .pin.out i svg{width:16px;height:16px}' +
+    '.pano .pin.go i{background:var(--ap-bl);box-shadow:0 0 0 4px rgba(0,113,227,.28),0 4px 14px rgba(0,0,0,.25)}.pano .pin.go i::after{border-color:rgba(0,113,227,.8)}' +
+    '.pano .pin.go span{background:var(--ap-bl);color:#fff;font-weight:600}' +
+    '.pano .pin.out i{background:#1d1d1f;box-shadow:0 0 0 4px rgba(255,255,255,.35),0 4px 14px rgba(0,0,0,.3)}.pano .pin.out i::after{border-color:rgba(255,214,140,.9)}' +
+    '.pano .pin.out span{background:rgba(22,22,24,.84);color:#fff;font-weight:600;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}' +
+    '.pano .pin.info span{font-size:13px}' +
     '.pano .pin-tip{position:absolute;z-index:3;width:240px;transform:translateY(-100%);background:var(--ap-bg);color:var(--ap-mu);border-radius:18px;padding:14px 16px;font:400 13px/1.4 var(--ap-f);box-shadow:0 8px 30px rgba(0,0,0,.18);opacity:0;pointer-events:none;transition:opacity .3s}' +
     '.pano .pin-tip b{display:block;color:var(--ap-tx);font-size:15px;font-weight:600;margin-bottom:3px}.pano .pin-tip.on{opacity:1}' +
     '.pano-top{position:absolute;left:max(16px,env(safe-area-inset-left));top:max(14px,env(safe-area-inset-top));display:flex;gap:8px;align-items:center}' +
@@ -126,7 +131,7 @@ window.NKPano = (function () {
   (function () { var st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st); })();
   var R, scene, cam, cyl, sph, capMeshes = [], mat, root, cv, ui, tip, raf = 0, cur = null, onBack = null, texCache = {};
   var r = 10, H = 2 * Math.PI * r / 4, yaw = 0, pitch = 0, vYaw = 0, maxP = 0, minP = 0, down = false, lx = 0, ly = 0, touched = false;
-  var gyroOn = false, g0 = null, hist = [], caps = [], onFly = null;
+  var gyroOn = false, g0 = null, hist = [], caps = [], onFly = null, onExit = null;
   var lv, lvA, lvB, lb, lvFront = null, lvTok = 0;
   // гироскоп как в DeviceOrientationControls (кватернионы): без скачков, когда телефон проходит вертикаль, и сглаживание — без дрожи
   var D2R = Math.PI / 180, zee, eul, eul2, q0, q1, qT, qS = null;
@@ -233,8 +238,11 @@ window.NKPano = (function () {
     ui.innerHTML = ''; tip.classList.remove('on');
     SCENES[id].spots.forEach(function (s) {
       if (s.go && SCENES[s.go].ready === false) return;
-      var act = s.go || s.lift || s.fly;
-      var b = el('button', 'pin' + (act ? ' go' : ''), '<i></i><span>' + s.t + (act ? ' <b>›</b>' : '') + '</span>');
+      // три вида: пояснение (белая точка), переход в другую панораму (синяя стрелка), выход/лифт/полёт (тёмная, значок дома)
+      var kind = s.go ? 'go' : (s.exit || s.lift || s.fly) ? 'out' : 'info';
+      var ic = kind === 'go' ? '<i><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></i>'
+        : kind === 'out' ? '<i><svg viewBox="0 0 24 24"><path d="M4 11.2 12 4.5l8 6.7V20h-5.2v-5.6H9.2V20H4z" fill="#fff"/></svg></i>' : '<i></i>';
+      var b = el('button', 'pin ' + kind, ic + '<span>' + s.t + '</span>'); b._o = kind === 'info' ? 6 : 15;
       var th = 2 * Math.PI * (1 - s.f);
       if (SCENES[id].sph) { var la = Math.PI * (0.5 - s.v); b._p = new THREE.Vector3(r * Math.cos(la) * Math.sin(th), r * Math.sin(la), r * Math.cos(la) * Math.cos(th)); }
       else b._p = new THREE.Vector3(r * Math.sin(th), H * (0.5 - s.v), r * Math.cos(th));
@@ -243,6 +251,7 @@ window.NKPano = (function () {
         if (s.go) { hist.push(cur); if (SCENES[s.go].sph) root.classList.add('step'); show(s.go, function () { root.classList.remove('step'); }); return; }
         if (s.lift) { liftIn(s.lift); return; }
         if (s.fly) { flyUp(); return; }
+        if (s.exit) { exitOut(s.t); return; }
         tip.innerHTML = '<b>' + s.t + '</b>' + s.d; tip.classList.add('on');
         var rc = b.getBoundingClientRect();
         tip.style.left = Math.max(12, Math.min(root.clientWidth - 252, rc.left + rc.width / 2 - 120)) + 'px';
@@ -304,6 +313,10 @@ window.NKPano = (function () {
   function yexit() { ltitle('Выход во двор'); warm(['yard_r']); lask('Двор без машин', [['Выйти во двор', function () { lout('yard1'); }], ['Назад в лифт', function () { lplay('yard_r', cab); }]]); }
   function lout(id) { lv.classList.remove('ask'); show(id, function () { setTimeout(function () { lvTok++; lv.classList.remove('on'); root.classList.remove('inlift'); }, 80); }); }
   // «Взлететь над домом»: без склейки двух разных террас — экран мягко уходит в темноту, из темноты проявляется вид с дрона
+  function exitOut() {                               // «Вход в дом / Выйти» — плавно в темноту и к большому фасаду
+    tip.classList.remove('on'); root.classList.add('dark');
+    setTimeout(function () { var f = onExit; if (f) f(); else back(); }, 900);
+  }
   function flyUp() {
     ltitle('Над домом'); tip.classList.remove('on'); root.classList.add('dark');
     setTimeout(function () { var f = onFly; if (f) f(); else back(); }, 900);
@@ -327,7 +340,7 @@ window.NKPano = (function () {
       v.copy(b._p).project(cam);
       var vis = v.z < 1 && Math.abs(v.x) < 1.15 && Math.abs(v.y) < 1.15;
       b.style.display = vis ? '' : 'none';
-      if (vis) b.style.transform = 'translate(' + ((v.x + 1) / 2 * w).toFixed(1) + 'px,' + ((1 - v.y) / 2 * h).toFixed(1) + 'px) translate(-8px,-50%)';
+      if (vis) b.style.transform = 'translate(' + ((v.x + 1) / 2 * w).toFixed(1) + 'px,' + ((1 - v.y) / 2 * h).toFixed(1) + 'px) translate(' + (-b._o) + 'px,-50%)';
     });
   }
   function back() {                                    // «Назад» — сразу к фасаду, из любой панорамы
@@ -336,7 +349,7 @@ window.NKPano = (function () {
   function open(id, o) {
     o = o || {};
     if (!root) build(o.root || document.body);
-    onBack = o.onBack || null; onFly = o.onFly || null; hist = []; lreset(); root.classList.remove('dark');
+    onBack = o.onBack || null; onFly = o.onFly || null; onExit = o.onExit || null; hist = []; lreset(); root.classList.remove('dark');
     root.classList.add('on'); size();
     cancelAnimationFrame(raf); raf = requestAnimationFrame(loop);
     show(id || 'park');
