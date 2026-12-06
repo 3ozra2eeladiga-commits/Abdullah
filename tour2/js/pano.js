@@ -419,12 +419,12 @@ window.NKPano = (function () {
     '.pano-load{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#ddd;font:400 14px var(--ap-f);background:#0d0d0f;opacity:0;pointer-events:none;transition:opacity .4s}' +
     '.pano.loading .pano-load{opacity:1}' +
     '.pano-tr{position:absolute;right:max(16px,env(safe-area-inset-right));top:calc(max(14px,env(safe-area-inset-top)) + 50px);z-index:6;display:none}.pano.two .pano-tr{display:block}' +
-    '.pano-nav{display:none;flex-basis:100%;gap:0;align-items:stretch;width:max-content;max-width:calc(100vw - 32px);margin-top:2px;border-radius:14px;overflow:hidden;background:rgba(22,22,24,.62);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border:1px solid rgba(255,255,255,.22);box-shadow:0 4px 18px rgba(0,0,0,.22)}' +
+    '.pano-nav{display:none;flex-basis:100%;gap:6px;align-items:stretch;width:max-content;max-width:calc(100vw - 32px);margin-top:2px}' +
     '.pano.nav .pano-nav{display:flex}.pano.nav .pano-back,.pano.nav .pano-tr{display:none}.pano.inlift .pano-nav{display:none}.pano-top{flex-wrap:wrap;max-width:calc(100% - 32px)}' +
     '.pano-nav em{font:600 10px/1 var(--ap-f);letter-spacing:.14em;text-transform:uppercase;color:rgba(255,255,255,.55);padding:0 4px 0 13px;display:flex;align-items:center;font-style:normal}' +
-    '.pano-nav button{background:none;border:0;border-left:1px solid rgba(255,255,255,.16);color:#fff;font:500 13px/1 var(--ap-f);letter-spacing:.01em;padding:11px 13px;cursor:pointer;display:flex;align-items:center;gap:7px;white-space:nowrap;-webkit-tap-highlight-color:transparent}' +
-    '.pano-nav button:first-of-type{border-left:0}.pano-nav button:active{background:rgba(255,255,255,.14)}.pano-nav svg{width:15px;height:15px;flex:none;opacity:.9}' +
-    '@media (max-width:520px){.pano-nav em{display:none}.pano-nav button{padding:11px 10px;font-size:12.5px}.pano-nav svg{display:none}.pano.nav .pano-gyro{top:calc(max(14px,env(safe-area-inset-top)) + 98px);right:auto;left:max(16px,env(safe-area-inset-left))}}' +
+    '.pano-nav button{background:rgba(22,22,24,.62);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border:1px solid rgba(255,255,255,.22);border-radius:999px;box-shadow:0 4px 14px rgba(0,0,0,.2);color:#fff;font:500 12.5px/1 var(--ap-f);letter-spacing:.01em;padding:8px 12px;cursor:pointer;display:flex;align-items:center;gap:7px;white-space:nowrap;-webkit-tap-highlight-color:transparent}' +
+    '.pano-nav button:active{background:rgba(70,70,74,.8)}.pano-nav svg{width:14px;height:14px;flex:none;opacity:.9}' +
+    '@media (max-width:520px){.pano-nav em{display:none}.pano.nav .pano-gyro{top:calc(max(14px,env(safe-area-inset-top)) + 90px);right:auto;left:max(16px,env(safe-area-inset-left))}}' +
     '.pano-go{background:var(--ap-bl);color:#fff;font-weight:600}.pano-go b{color:#fff}.pano.inlift .pano-tr{display:none}' +
     '.pano-top,.pano-gyro{z-index:6}.pano.inlift .pano-gyro,.pano.inlift .pano-hint{display:none}' +
     '.pano-lv{position:absolute;inset:0;z-index:5;background:#0d0d0f;opacity:0;visibility:hidden;transition:opacity .45s ease,visibility 0s .45s}' +
@@ -448,9 +448,9 @@ window.NKPano = (function () {
   function nav(id) {
     var g = NAVG[id]; root.classList.toggle('nav', !!g); if (!g) return;
     var list = [['f', 'Фасад', function () { exitOut(); }],
-      g === 'p' ? ['y', 'Двор без машин', function () { setMode(null); hist.push(cur); show('yard1'); }] : ['p', 'Паркинг', function () { setMode(null); hist.push(cur); show('park'); }],
-      ['h', 'Дом с высоты', function () { setMode(null); tip.classList.remove('on'); root.classList.add('dark'); setTimeout(function () { var f = onHome || onExit; if (f) f(); else back(); }, 900); }]];
-    navEl.innerHTML = '<em>Перейти</em>';
+      g === 'p' ? ['y', 'Двор', function () { setMode(null); hist.push(cur); show('yard1'); }] : ['p', 'Паркинг', function () { setMode(null); hist.push(cur); show('park'); }],
+      ['h', 'Дом сверху', function () { setMode(null); tip.classList.remove('on'); root.classList.add('dark'); setTimeout(function () { var f = onHome || onExit; if (f) f(); else back(); }, 900); }]];
+    navEl.innerHTML = '';
     list.forEach(function (x) { var b = el('button', '', NIC[x[0]] + '<span>' + x[1] + '</span>'); b.addEventListener('click', function (e) { e.stopPropagation(); x[2](); }); navEl.appendChild(b); });
   }
   // гироскоп как в DeviceOrientationControls (кватернионы): без скачков, когда телефон проходит вертикаль, и сглаживание — без дрожи
