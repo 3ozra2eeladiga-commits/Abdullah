@@ -234,7 +234,7 @@
   // хостинг сайта они не нагружают; один раз скачались — дальше лежат в памяти телефона
   var CDN = /(^|\.)gradosfera\.com$/.test(location.hostname) ? 'https://186-246-61-173.sslip.io/preview/tour2/' : '';
   window.NK_CDN = CDN;
-  var FV = '?v=138';
+  var FV = '?v=139';
   var Fly = (function () {
     // Два видео-слоя (А/Б): следующий кусок грузится в скрытый слой и показывается, только когда его кадр реально нарисован.
     // Все куски заранее скачиваются в память по очереди (iPhone сам заранее не грузит) — поэтому нажатие срабатывает сразу.
@@ -570,11 +570,12 @@
       var x = Math.max(12, Math.min(W - card.offsetWidth - 12, r.left + r.width / 2 - card.offsetWidth / 2));
       var y = r.top - card.offsetHeight - 14; if (y < 12) y = Math.min(H - card.offsetHeight - 12, r.bottom + 14);
       card.style.left = x + 'px'; card.style.top = y + 'px';
+      $('acW').href = want(fl, a[0]);
     });
     // планировки проекта (те же, что в 3D-модели на сайте); прогулка 360° пока есть у 1-комн. 45,64 м²
     var PLAN = { '1a': 'k1a_hall', '2h': 'k2h_living', '3a': 'k3a_living', '1b': 'k1b_living', '1d': 'k1d_living', '1c': 'k1c_living', '2e': 'k2e_studio', '2a': 'k2a_living', '2b': 'k2b_living', '2c': 'k2c_living', '2d': 'k2d_living', '2f': 'k2f_living', '2g': 'k2g_living' }, planEl = $('plan'), plFl = null, plFloor = 0;
     function planOpen(fl, floor) {
-      plFl = fl; plFloor = floor;
+      plFl = fl; plFloor = floor; $('plW').href = want(fl, floor);
       $('plK').textContent = floor + ' этаж'; $('plT').textContent = nmOf(fl) + ' · ' + fl[2].toFixed(2).replace('.', ',') + ' м²';
       var hp = !!HASPL[fl[0]]; $('plS').textContent = hp ? 'Планировка из проекта' : 'Планировка этой квартиры скоро появится';
       planEl.classList.toggle('nopl', !hp); if (hp) $('plI').src = 'm/plan-' + fl[0] + '.webp'; else $('plI').removeAttribute('src');
@@ -583,6 +584,9 @@
       aptClose(); planEl.classList.add('on'); play('blip', 0, 0.4);
     }
     function planClose() { planEl.classList.remove('on'); }
+    // «Хочу эту квартиру»: на главную сайта застройщика (сайт всегда открывается с начала — правило Абдуллы); в ссылке — какая квартира и этаж (видно в статистике сайта)
+    function want(fl, floor) { return 'https://gradosfera.com/?utm_source=tour&utm_medium=want&utm_content=' + encodeURIComponent(fl[0] + '-' + floor + 'fl'); }
+    ['acW', 'plW'].forEach(function (id) { $(id).addEventListener('click', function (e) { e.stopPropagation(); play('blip', 0, 0.5); }); });
     $('acGo').addEventListener('click', function (e) { e.stopPropagation(); if (!aptSel) return; var a = curA[+aptSel.getAttribute('data-j')]; planOpen(curF[a[1]], a[0]); });
     $('planX').addEventListener('click', function (e) { e.stopPropagation(); planClose(); });
     planEl.addEventListener('click', function (e) { e.stopPropagation(); if (e.target === planEl) planClose(); });

@@ -14,7 +14,7 @@
     'Не удалось загрузить панораму — нажмите «Назад» и попробуйте ещё раз': 'Couldn’t load the panorama — tap “Back” and try again',
     'Ведите пальцем, чтобы осмотреться': 'Drag to look around', 'Поворачивать телефоном': 'Move your phone to look around', 'Обычный режим': 'Drag to look around',
     'День': 'Day', 'Ночь': 'Night', 'День или ночь': 'Day or night', 'Голос диктора': 'Narrator voice', 'Попробуйте сами — нажмите «Ночь» или «День»': 'Try it — tap “Night” or “Day”',
-    'Так терраса выглядит ночью': 'This is the terrace at night', 'Показать:': 'Show:', 'Планировка': 'Floor plan', 'Планировка квартиры': 'Apartment floor plan',
+    'Так терраса выглядит ночью': 'This is the terrace at night', 'Показать:': 'Show:', 'Планировка': 'Floor plan', 'Хочу эту квартиру': 'I want this apartment', 'Планировка квартиры': 'Apartment floor plan',
     'Планировка из проекта': 'Floor plan from the project', 'планировка из проекта': 'floor plan from the project', 'Планировка этой квартиры скоро появится': 'The floor plan for this apartment is coming soon',
     'планировка уточняется': 'floor plan to be confirmed', 'Прогулка по квартире 360°': 'Apartment walk-through 360°', 'Прогулка по квартире — скоро': 'Apartment walk-through — coming soon',
     'Квартира': 'Apartment', 'Квартиры': 'Apartments', 'КВАРТИРЫ': 'APARTMENTS', '1-комн.': '1 room', '2-комн.': '2 rooms', '3-комн.': '3 rooms',

@@ -382,6 +382,12 @@ html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}
 .plan-bd{grid-column:1;grid-row:4;align-self:end;margin:8px 0 10px;padding:8px 10px 8px 8px}.plan-bd img{width:52px;height:52px}.plan-bd p{font-size:11.5px}.plan-box .plan-bd b{font-size:13.5px}}
 
 .plan.nopl .plan-im{display:none}
+/* «Хочу эту квартиру» — тихая ссылка на сайт застройщика (контакты); в VR не показываем */
+.want{display:block;margin-top:9px;font:500 12.5px/1.2 var(--ap-f);color:var(--ap-mu,#6e6e73);text-decoration:underline;text-decoration-color:rgba(110,110,115,.35);text-underline-offset:3px;-webkit-tap-highlight-color:transparent}
+.want:after{content:" \2192"}.want:active{opacity:.6}
+.plan-box .want{align-self:center;margin-top:10px}
+html.vr .want{display:none!important}
+@media (orientation:landscape) and (max-height:500px){.plan-box{grid-template-rows:auto auto auto 1fr auto auto}.plan-im{grid-row:1/7}.plan-box .want{grid-column:1;grid-row:6;margin-top:7px}}
 .plan-bd{display:none;position:relative;gap:12px;align-items:center;margin:0 0 12px;padding:10px 12px 10px 10px;border-radius:18px;background:linear-gradient(120deg,#5a0f22,#2a1a20);color:#fff;overflow:hidden;box-shadow:0 8px 22px rgba(74,10,26,.35),inset 0 0 0 1px rgba(255,214,160,.4)}
 .plan.bd .plan-bd{display:flex;animation:bdIn .6s cubic-bezier(.2,.8,.2,1) .15s both}
 .plan-bd:after{content:"";position:absolute;top:0;bottom:0;left:-40%;width:30%;background:linear-gradient(100deg,transparent,rgba(255,226,180,.3),transparent);transform:skewX(-18deg);animation:bdShine 3.8s ease-in-out 1s infinite;pointer-events:none}
