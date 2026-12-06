@@ -437,7 +437,7 @@ window.NKPano = (function () {
     '.pano-lb p{flex-basis:100%;text-align:center;margin:0 0 2px;color:#fff;font:500 15px/1.2 var(--ap-f);text-shadow:0 1px 8px rgba(0,0,0,.6)}' +
     '.pano-lb .pano-chip{padding:13px 20px;font-size:15px}';
   (function () { var st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st); })();
-  var R, scene, cam, cyl, sph, capMeshes = [], mat, root, cv, ui, tip, raf = 0, cur = null, onBack = null, texCache = {};
+  var R, scene, cam, cyl, sph, nad, nadM, NADA = 58 * Math.PI / 180, capMeshes = [], mat, root, cv, ui, tip, raf = 0, cur = null, onBack = null, texCache = {};
   var r = 10, H = 2 * Math.PI * r / 4, yaw = 0, pitch = 0, vYaw = 0, maxP = 0, minP = 0, down = false, lx = 0, ly = 0, touched = false;
   var gyroOn = false, g0 = null, hist = [], caps = [], onFly = null, onExit = null, onHome = null, lmode = null, base = { two: false, bl: 'Назад' };
   var lv, lvA, lvB, lb, lvFront = null, lvTok = 0, navEl, gyAct = false;
@@ -504,6 +504,11 @@ window.NKPano = (function () {
     cyl = new THREE.Mesh(new THREE.CylinderGeometry(r, r, H, 128, 1, true), mat); scene.add(cyl);
     // квартиры: полная круговая панорама 2:1 на шаре (как в кадре cyl: начало кадра спереди, по кругу вправо)
     sph = new THREE.Mesh(new THREE.SphereGeometry(r, 96, 64), mat); sph.rotation.y = Math.PI / 2; sph.visible = false; scene.add(sph);
+    // «заплатка» под ногами: на круговых снимках пол прямо внизу размазан воронкой — закрываем его мягким кругом цвета пола
+    // (цвет берём из пола этого же снимка чуть выше пятна, к центру — плавно в общий цвет, края прозрачные)
+    nadM = new THREE.MeshBasicMaterial({ side: THREE.BackSide, transparent: true, depthWrite: false });
+    nad = new THREE.Mesh(new THREE.SphereGeometry(r * 0.99, 96, 16, 0, Math.PI * 2, Math.PI - NADA, NADA), nadM);
+    nad.rotation.y = Math.PI / 2; nad.visible = false; nad.renderOrder = 2; scene.add(nad);
     // «крышка» сверху и снизу: продолжение краёв кадра (потолок/пол), чтобы можно было посмотреть вверх и вниз
     var CH = r * 0.75;
     [[0, r, H / 2 + CH / 2], [r, 0, -H / 2 - CH / 2]].forEach(function (c) {
@@ -532,8 +537,8 @@ window.NKPano = (function () {
   function lim() {
     var sp = !!(cur && SCENES[cur] && SCENES[cur].sph), half = cam.fov / 2;
     var e = Math.max(1.5, Math.atan(H / 2 / r) / D2R - half);                                          // край кадра ровно у края экрана
-    // квартиры: вниз — только пока низ экрана не дошёл до 33° под горизонтом; ниже на шаре пол под ногами размазан (жалоба хозяина)
-    maxP = (sp ? 30 : e) * D2R; minP = -(sp ? Math.max(3, 33 - half) : e) * D2R;
+    // квартиры: вниз — только пока низ экрана не дошёл до 31° (ниже ещё и мягкая «заплатка») под горизонтом; ниже на шаре пол под ногами размазан (жалоба хозяина)
+    maxP = (sp ? 30 : e) * D2R; minP = -(sp ? Math.max(3, 31 - half) : e) * D2R;
   }
   function gyroOff() {
     removeEventListener('deviceorientation', onOri); gyAct = false; gyroOn = false; g0 = null; qS = null; vYaw = 0;
@@ -548,6 +553,23 @@ window.NKPano = (function () {
     gyroOn = true;
   }
   // края кадра → «крышка»: верхний/нижний ряд панорамы плавно переходит в средний цвет потолка/пола
+  function nadTex(img) {                            // NADA = 58°: круг начинается на 32° ниже горизонта, к 44° — уже полностью закрыт
+    try {
+      var W = 256, N = 64, c = document.createElement('canvas'); c.width = W; c.height = 4;
+      var x = c.getContext('2d'), y0 = Math.round(img.height * (0.5 + 27 / 180)), hh = Math.max(2, Math.round(img.height * 4 / 180));
+      x.drawImage(img, 0, y0, img.width, hh, 0, 0, W, 1);                    // полоса пола на 27–31° ниже горизонта — ещё чёткая
+      var d = x.getImageData(0, 0, W, 1).data, col = [], avg = [0, 0, 0], i, j, k;
+      for (i = 0; i < W; i++) { var a = [0, 0, 0], n = 0; for (var q = -10; q <= 10; q++) { var ii = ((i + q) % W + W) % W; for (k = 0; k < 3; k++) a[k] += d[ii * 4 + k]; n++; } col.push([a[0] / n, a[1] / n, a[2] / n]); for (k = 0; k < 3; k++) avg[k] += d[i * 4 + k] / W; }
+      var cc = document.createElement('canvas'); cc.width = W; cc.height = N; var y = cc.getContext('2d'), im = y.createImageData(W, N);
+      for (j = 0; j < N; j++) {
+        var f = j / (N - 1), al = Math.min(1, f / 0.2); al = al * al * (3 - 2 * al);   // верх полосы = край круга (прозрачно), низ = точка под ногами
+        var m = Math.min(1, f * 1.6);
+        for (i = 0; i < W; i++) { for (k = 0; k < 3; k++) im.data[(j * W + i) * 4 + k] = col[i][k] + (avg[k] - col[i][k]) * m; im.data[(j * W + i) * 4 + 3] = 255 * al; }
+      }
+      y.putImageData(im, 0, 0);
+      var t = new THREE.CanvasTexture(cc); t.wrapS = THREE.RepeatWrapping; t.repeat.x = -1; if (THREE.sRGBEncoding && R.outputEncoding !== undefined) t.encoding = THREE.sRGBEncoding; return t;
+    } catch (e) { return null; }
+  }
   function capTex(img) {
     try {
       var W = 512, c = document.createElement('canvas'); c.width = W; c.height = 8;
@@ -631,6 +653,8 @@ window.NKPano = (function () {
       lim();
       mat.map = t; mat.needsUpdate = true; root.classList.remove('loading');
       if (t.image && !t._caps) t._caps = capTex(t.image) || 1;
+      if (sp && t.image && !t._nad) t._nad = nadTex(t.image) || 1;
+      nadM.map = sp && t._nad && t._nad !== 1 ? t._nad : null; nadM.needsUpdate = true; nad.visible = !!nadM.map;
       caps.forEach(function (m, j) { m.map = t._caps && t._caps.length ? t._caps[j] : null; m.color.set(m.map ? 0xffffff : 0x2a2a2c); m.needsUpdate = true; });
       yaw = yawOf(sc.start); pitch = 0; vYaw = touched ? 0 : 0.0006; g0 = null;
       root.classList.remove('fade'); void root.offsetWidth; root.classList.add('fade');
