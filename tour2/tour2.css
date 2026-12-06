@@ -207,6 +207,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .h-comp{position:absolute;left:50%;top:calc(clamp(24px,4.4vh,34px) + 8px);width:clamp(54px,10vh,80px);height:clamp(54px,10vh,80px);margin-left:calc(clamp(54px,10vh,80px) / -2);
   opacity:0;transition:opacity .8s ease .6s}
 .hud.on .h-comp{opacity:.9}
+.hud.on.nocomp .h-comp{opacity:0;transition-delay:0s}
 .h-comp .c0{fill:rgba(16,14,12,.25);stroke:rgba(255,255,255,.35)}
 .h-comp .c1{fill:#ff8a45}
 .h-comp line{stroke:rgba(255,255,255,.6);stroke-width:1}

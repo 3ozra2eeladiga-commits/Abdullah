@@ -229,7 +229,7 @@
   // хостинг сайта они не нагружают; один раз скачались — дальше лежат в памяти телефона
   var CDN = /(^|\.)gradosfera\.com$/.test(location.hostname) ? 'https://186-246-61-173.sslip.io/preview/tour2/' : '';
   window.NK_CDN = CDN;
-  var FV = '?v=118';
+  var FV = '?v=119';
   var Fly = (function () {
     // Два видео-слоя (А/Б): следующий кусок грузится в скрытый слой и показывается, только когда его кадр реально нарисован.
     // Все куски заранее скачиваются в память по очереди (iPhone сам заранее не грузит) — поэтому нажатие срабатывает сразу.
@@ -715,6 +715,16 @@
   if (mq.addEventListener) mq.addEventListener('change', onChange); else mq.addListener(onChange);
 
   // офлайн и обновления: новая версия подхватывается сама
+  // тур на телефоне (особенно «на экране Домой») может неделями висеть в фоне со старой версией:
+  // вернулись после перерыва больше 5 минут — проверяем, нет ли новой версии, и если есть — перезагружаем
+  var hidAt = 0;
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) { hidAt = Date.now(); return; }
+    if (!hidAt || Date.now() - hidAt < 300000) return; hidAt = 0;
+    fetch('./?vc=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.text() : ''; }).then(function (s) {
+      var m = /tour2\.js\?v=(\d+)/.exec(s || ''); if (m && FV !== '?v=' + m[1]) location.reload();
+    }).catch(function () {});
+  });
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
     navigator.serviceWorker.register('sw.js').then(function (r) { r.update(); }).catch(function () {});
     var had = !!navigator.serviceWorker.controller;

@@ -66,6 +66,7 @@ window.NKHud = (function () {
   }
   function arrive(i, d) {
     flying = false; tgt = { alt: P[i].alt, dst: P[i].dst, hdg: P[i].hdg };
+    hud.classList.toggle('nocomp', i === 4);                 // на фасаде компас не нужен — он висит прямо на башне
     tabs.forEach(function (x, j) { x.classList.toggle('on', j === i); x.classList.toggle('done', j < i); });
     $('hProg').style.width = (i / (P.length - 1) * 100) + '%';
     hud.classList.toggle('first', i === 0 && !d);            // первая точка: справа наверху пусто (без REC и панели)
@@ -75,6 +76,7 @@ window.NKHud = (function () {
   function fly(a, b, label) {
     if (a === b) { flying = true; $('hPanel').classList.remove('on'); log('Курс: ' + String(label || '').toLowerCase()); return; }
     flying = true; tgt = { alt: P[b].alt, dst: P[b].dst, hdg: P[b].hdg };
+    hud.classList.toggle('nocomp', b === 4);
     $('hPanel').classList.remove('on');
     log('Курс: ' + NAMES[a] + ' → ' + NAMES[b]);
     var d = P[b].alt - P[a].alt;
