@@ -231,8 +231,13 @@ window.NKPano = (function () {
   }
   function tex(src, cb) {
     if (texCache[src]) { if (texCache[src].ok) cb(texCache[src].t); else texCache[src].wait.push(cb); return; }
-    var o = texCache[src] = { ok: false, wait: [cb] };
-    o.t = new THREE.TextureLoader().load((window.NK_CDN || BASE) + src, function () { o.ok = true; o.wait.forEach(function (f) { f(o.t); }); o.wait = []; });
+    var o = texCache[src] = { ok: false, wait: [cb] }, tries = 0;
+    var done = function () { o.ok = true; o.wait.forEach(function (f) { f(o.t); }); o.wait = []; };
+    var fail = function () {                         // не загрузилась (плохая связь, телефону не хватило памяти) — ещё раз, потом сдаёмся, но не зависаем
+      if (++tries < 3) { setTimeout(function () { o.t.image = null; new THREE.ImageLoader().load((window.NK_CDN || BASE) + src + (src.indexOf('?') < 0 ? '?' : '&') + 'r=' + tries, function (img) { o.t.image = img; o.t.needsUpdate = true; done(); }, undefined, fail); }, 800); return; }
+      delete texCache[src]; var w = o.wait; o.wait = []; w.forEach(function (f) { f(null); });
+    };
+    o.t = new THREE.TextureLoader().load((window.NK_CDN || BASE) + src, done, undefined, fail);
     o.t.wrapS = THREE.RepeatWrapping; o.t.repeat.x = -1;
     if ('colorSpace' in o.t) o.t.colorSpace = 'srgb'; else o.t.encoding = THREE.sRGBEncoding;
     o.t.anisotropy = R.capabilities.getMaxAnisotropy();
@@ -272,6 +277,10 @@ window.NKPano = (function () {
     root.classList.add('loading'); ui.innerHTML = '';
     tex(im(sc), function (t) {
       if (cur !== id) return;
+      if (!t) {                                       // панорама не загрузилась: не висим на последнем кадре лифта — показываем сообщение и кнопки
+        root.classList.remove('loading'); var ld = root.querySelector('.pano-load span'); if (ld) ld.textContent = 'Не удалось загрузить панораму — нажмите «Назад» и попробуйте ещё раз';
+        root.classList.add('loading'); if (cb) cb(); return;
+      }
       var sp = !!sc.sph; root.classList.toggle('apt', sp); sph.visible = sp; cyl.visible = !sp; capMeshes.forEach(function (m) { m.visible = !sp; });
       lim();
       mat.map = t; mat.needsUpdate = true; root.classList.remove('loading');
@@ -312,10 +321,16 @@ window.NKPano = (function () {
   function liftIn(from) { ltitle('Лифт'); warm(['yard', 'roof', 'in_r']); lplay(from === 'hall' ? 'in' : from + '_r', cab); }
   function cab() {
     ltitle('Лифт'); warm(['yard', 'roof', 'in_r']);
-    lask('Куда едем?', [['Двор без машин', function () { lplay('yard', yexit); }], ['Крыша', function () { warm(['roof_r']); lplay('roof', function () { lout('roof'); }); }], ['Паркинг', function () { lplay('in_r', function () { lout('lift'); }); }]]);
+    lask('Куда едем?', [['Двор без машин', function () { pre('yard1'); lplay('yard', yexit); }], ['Крыша', function () { warm(['roof_r']); pre('roof'); lplay('roof', function () { lout('roof'); }); }], ['Паркинг', function () { lplay('in_r', function () { lout('lift'); }); }]]);
   }
   function yexit() { ltitle('Выход во двор'); warm(['yard_r']); lask('Двор без машин', [['Выйти во двор', function () { lout('yard1'); }], ['Назад в лифт', function () { lplay('yard_r', cab); }]]); }
-  function lout(id) { lv.classList.remove('ask'); show(id, function () { setTimeout(function () { lvTok++; lv.classList.remove('on'); root.classList.remove('inlift'); }, 80); }); }
+  function pre(id) { if (SCENES[id]) tex(im(SCENES[id]), function () {}); }   // пока едет лифт — панорама уже грузится
+  function lout(id) {                                 // выход из лифта: пока грузится панорама — подпись «Открываем…», и не дольше 20 с
+    lb.innerHTML = '<p>Открываем · ' + (SCENES[id] ? SCENES[id].t : '') + '…</p>'; lv.classList.add('ask');
+    var tok = lvTok, gone = false, out = function () { if (gone) return; gone = true; if (tok !== lvTok) return; lvTok++; lv.classList.remove('on', 'ask'); root.classList.remove('inlift'); };
+    var guard = setTimeout(out, 20000);
+    show(id, function () { clearTimeout(guard); setTimeout(out, 80); });
+  }
   // «Взлететь над домом»: без склейки двух разных террас — экран мягко уходит в темноту, из темноты проявляется вид с дрона
   function exitOut() {                               // «Вход в дом / Выйти» — плавно в темноту и к большому фасаду
     tip.classList.remove('on'); root.classList.add('dark');
