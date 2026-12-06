@@ -414,3 +414,7 @@ body.night #sky.fit{background-image:url(f/n_bg4.jpg?v=1)}
 
 /* v109: сетка квартир не перекрывает кнопки кадра (двор: «На крышу», точки 360°) — нажимаются только сами клетки */
 .apts.on{pointer-events:none}.apts.on polygon{pointer-events:auto}
+
+.gate-ai{bottom:calc(max(10px,env(safe-area-inset-bottom)) + 24px);font-size:10px;letter-spacing:.18em}.gate-ai img{display:block;width:54px;height:auto;margin:0 auto 7px}.gate-ai small{display:block;margin-top:5px;font-size:8.5px;letter-spacing:.12em;opacity:.5}@media(max-height:430px){.gate-ai img{width:38px;margin-bottom:4px}}
+body:has(.ni-chip.on) .gate-ai{bottom:calc(max(10px,env(safe-area-inset-bottom)) + 84px)}
+@media(max-height:430px){.gate-ai img{display:inline-block;vertical-align:middle;width:30px;margin:0 8px 2px 0}body:has(.ni-chip.on) .gate-ai{bottom:calc(max(8px,env(safe-area-inset-bottom)) + 66px)}}
