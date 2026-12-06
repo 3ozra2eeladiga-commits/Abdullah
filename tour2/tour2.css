@@ -383,3 +383,11 @@ html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}
 .apts.on polygon{fill:rgba(255,255,255,0);stroke:rgba(255,255,255,0);animation:none}
 @media (hover:hover){.apts.on polygon:hover{fill:rgba(var(--ac),.22);stroke:rgba(255,255,255,.55)}}
 .apts.on polygon.sel{fill:rgba(var(--ac),.5) !important;stroke:#fff !important;stroke-width:2.2 !important}
+
+/* фасад целиком на широком экране: кадр уменьшается по высоте, края мягко уходят в фон */
+#sky .apts{transform-origin:50% 50%;transition:opacity 1.2s ease,transform 2.2s cubic-bezier(.22,.7,.1,1)}
+#sky.in .fly{transition:transform 2.2s cubic-bezier(.22,.7,.1,1),opacity 1.4s ease}
+#sky.fit .fly{inset:auto;left:0;top:50%;width:100%;height:56.25vw;margin-top:-28.125vw}
+#sky.in.fit .fly,#sky.fit .apts{transform:scale(var(--fk,1))}
+#sky.fit .fly{-webkit-mask-image:linear-gradient(90deg,transparent,#000 4%,#000 96%,transparent);mask-image:linear-gradient(90deg,transparent,#000 4%,#000 96%,transparent)}
+#sky{transition:background-color 1.6s ease}#sky.fit{background-color:#0d1118}

@@ -200,7 +200,7 @@
   // хостинг сайта они не нагружают; один раз скачались — дальше лежат в памяти телефона
   var CDN = /(^|\.)gradosfera\.com$/.test(location.hostname) ? 'https://186-246-61-173.sslip.io/preview/tour2/' : '';
   window.NK_CDN = CDN;
-  var FV = '?v=78';
+  var FV = '?v=79';
   var Fly = (function () {
     // Два видео-слоя (А/Б): следующий кусок грузится в скрытый слой и показывается, только когда его кадр реально нарисован.
     // Все куски заранее скачиваются в память по очереди (iPhone сам заранее не грузит) — поэтому нажатие срабатывает сразу.
@@ -227,8 +227,8 @@
     var TOTAL = 0, got = {}, allDone = false, onAll = [];
     MAIN.forEach(function (k) { TOTAL += SIZE[k]; got[k] = 0; });
     var VER = { b4: 2, go3: 5, idle2: 3, go4: 2, idle4: 2 };
-    ['idle0','idle1','idle2','idle3','idle4','go1','go2','go3','go4','b1','b2','b3','b4'].forEach(function (k) { VER['n_' + k] = 2; });
-    VER.n_idle4 = 3; VER.n_go4 = 3; VER.n_b4 = 3;   // ночь v77: фасад со светодиодными линиями застройщика (ИИ-видео из фото), подлёт/отлёт — плавный переход   // ночь v66: ровная яркость    // поменяли один кусок — поднять его номер здесь (скачается только он)
+    ['idle0','idle1','idle2','idle3','idle4','go1','go2','go3','go4','b1','b2','b3','b4'].forEach(function (k) { VER['n_' + k] = 4; });   // ночь v79: все ночные куски заново из дневных (одна погода, небо и свет во всех кусках)
+    VER.n_idle4 = 4;   // ночь v77: фасад со светодиодными линиями застройщика (ИИ-видео из фото), подлёт/отлёт — плавный переход   // ночь v66: ровная яркость    // поменяли один кусок — поднять его номер здесь (скачается только он)
     // перелёты идут быстрее (×1,3), неподвижные кадры в начале/конце куска пропускаем — дрон не «зависает»
     var RATE = 1.3;
     var CUT = { go1: [0.29, 4.19], go2: [0, 3.85], go3: [0, 0], go4: [0, 3.77], b1: [0.12, 3.15], b2: [0.12, 3.44], b3: [0, 3.1], b4: [0, 0], yin: [0, 3.65], yout: [0, 3.27] };
@@ -368,7 +368,7 @@
     }
     // точки на кадре: координаты в % от кадра 16:9; видео растянуто «cover», поэтому пересчитываем под экран
     function placePins() {
-      var W = box.clientWidth, H = box.clientHeight, s = Math.max(W / 16, H / 9), w = 16 * s, h = 9 * s;
+      var W = sky.clientWidth, H = sky.clientHeight, s = Math.max(W / 16, H / 9) * fitK(), w = 16 * s, h = 9 * s;
       var nx = NODES[cur] && NODES[cur].next;                 // кнопка «дальше» — там, куда летим (например, на крыше)
       if (nx && nx.x != null) { tower.style.left = ((W - w) / 2 + w * nx.x / 100) + 'px'; tower.style.top = ((H - h) / 2 + h * nx.y / 100) + 'px'; }
       else { tower.style.left = ''; tower.style.top = ''; }
@@ -392,7 +392,7 @@
           if (pn.pano) { openPano(pn.pano, pn.l); return; }
           play('blip', 0, 0.35);
           tip.innerHTML = '<b>' + pn.t + '</b>' + pn.d; tip.classList.add('on');
-          var r = b.getBoundingClientRect(), W = box.clientWidth;
+          var r = b.getBoundingClientRect(), W = sky.clientWidth;
           tip.style.left = Math.max(12, Math.min(W - 252, r.left + r.width / 2 - 120)) + 'px';
           tip.style.top = Math.max(12, r.top - 12) + 'px';
           clearTimeout(tip._t); tip._t = setTimeout(function () { tip.classList.remove('on'); }, 5000);
@@ -434,7 +434,7 @@
       if (has(nd.next)) { $('towerT').innerHTML = (nd.next.l || 'Дальше') + ' <em>›</em>'; tower.classList.add('on'); if (cur === 0) hint.classList.add('on'); nudge(); play('appear', t + 0.4, 0.3); }
       if (has(nd.back)) backBtn.classList.add('on');
       pins(cur); if (pinsEl.children.length) { pinsEl.classList.add('on'); for (var j = 0; j < pinsEl.children.length; j++) play('appear', t + 0.95 + j * 0.35, 0.2); }
-      if (nd.apts) aptsOn();
+      if (nd.apts) { fitSet(1); placePins(); aptsOn(); }
     }
     // фасад: контуры квартир по этажам (кадр 1920×1080, svg «slice» = как видео «cover»). Линии этажей — по перспективе здания (точки схода слева/справа), боковые края — по наклону стен здания (сняты с кадра idle4).
     // [этаж, номер по фасаду слева направо, точки]. Данные квартир (площадь, цена) — подставить из шахматки.
@@ -450,7 +450,10 @@
       return '<polygon class="r' + fl[1] + '" data-j="' + j + '" style="--ad:' + ((a[0] - 2) * 0.09 + a[1] * 0.021).toFixed(3) + 's" points="' + a[2] + '"/>';
     }).join('');
     function aptClose() { card.classList.remove('on'); if (aptSel) aptSel.classList.remove('sel'); aptSel = null; }
-    function aptsOff() { planEl.classList.remove('on'); document.body.classList.remove('apt-mode'); aptsEl.classList.remove('on'); leg.classList.remove('on'); aptFilter(0); }
+    // фасад целиком: на широком экране «cover» режет верх и низ — на фасаде кадр плавно уменьшается, чтобы влез по высоте
+    function fitK() { var H = sky.clientHeight; return sky.classList.contains('fit') ? Math.min(1, (H - Math.min(76, H * 0.06)) * 16 / (sky.clientWidth * 9)) : 1; }
+    function fitSet(on) { sky.classList.toggle('fit', !!on && sky.clientWidth * 9 > sky.clientHeight * 16 * 1.03); sky.style.setProperty('--fk', fitK()); }
+    function aptsOff() { fitSet(0); planEl.classList.remove('on'); document.body.classList.remove('apt-mode'); aptsEl.classList.remove('on'); leg.classList.remove('on'); aptFilter(0); }
     function aptsOn() {                        // контуры проявляются этаж за этажом снизу вверх, на каждый этаж — тихий щелчок
       aptsEl.classList.remove('on'); void aptsEl.offsetWidth; aptsEl.classList.add('on'); leg.classList.add('on'); document.body.classList.add('apt-mode');
       if (ac) for (var f = 0; f < 7; f++) key(ac.currentTime + 0.05 + f * 0.09, 0.16);
@@ -469,7 +472,7 @@
       var a = APTS[+p.getAttribute('data-j')], fl = FLATS[a[1]];
       $('acK').textContent = a[0] + ' этаж'; $('acT').textContent = nmOf(fl);
       $('acS').textContent = String(fl[2]).replace('.', ',') + ' м² · ' + (HASPL[fl[0]] ? 'планировка из проекта' : 'планировка уточняется'); card.classList.add('on');
-      var r = p.getBoundingClientRect(), W = box.clientWidth, H = box.clientHeight;
+      var r = p.getBoundingClientRect(), W = sky.clientWidth, H = sky.clientHeight;
       var x = Math.max(12, Math.min(W - card.offsetWidth - 12, r.left + r.width / 2 - card.offsetWidth / 2));
       var y = r.top - card.offsetHeight - 14; if (y < 12) y = Math.min(H - card.offsetHeight - 12, r.bottom + 14);
       card.style.left = x + 'px'; card.style.top = y + 'px';
@@ -568,7 +571,7 @@
       if (!e.target.closest('.pin')) tip.classList.remove('on');
       if (!e.target.closest('#apts polygon, #aptCard, #aptLeg')) aptClose();   // тап в любое другое место — карточка исчезает
     });
-    window.addEventListener('resize', placePins);
+    window.addEventListener('resize', function () { if (sky.classList.contains('fit') || (NODES[cur] && NODES[cur].apts && $('apts').classList.contains('on'))) fitSet(1); placePins(); });
     load();
     return { prep: prep, start: start, stop: stop };
   })();
