@@ -13,7 +13,7 @@
   var ios = /iP(hone|ad|od)/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   var ipad = /iPad/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   var iosOther = ios && /CriOS|FxiOS|EdgiOS|YaBrowser|OPiOS/.test(ua);
-  var inApp = /Instagram|FBAN|FBAV|FB_IAB|WhatsApp|Telegram|VKClient|vkontakte|Line\/|MicroMessenger|OKApp/i.test(ua);   // браузер внутри мессенджера: там нет «На экран „Домой“»
+  var inApp = /Instagram|FBAN|FBAV|FB_IAB|WhatsApp|Telegram|VKClient|vkontakte|Line\/|MicroMessenger|OKApp/i.test(ua) || !!window.TelegramWebviewProxy;   // TelegramWebviewProxy — встроенный браузер Telegram   // браузер внутри мессенджера: там нет «На экран „Домой“»
   var android = /Android/.test(ua), samsung = /SamsungBrowser/.test(ua), yandex = /YaBrowser/.test(ua);
   var mac = !ios && /Macintosh/.test(ua), safari = /Safari/.test(ua) && !/Chrome|Chromium|CriOS|Edg|OPR|YaBrowser/.test(ua);
   var firefox = /Firefox|FxiOS/.test(ua);
@@ -33,12 +33,15 @@
   function step(n, icon, html) { return '<li><span class="ni-n">' + n + '</span><span class="ni-i">' + icon + '</span><span class="ni-t">' + html + '</span></li>'; }
   var LAST = function (n) { return step(n, I.home, 'Готово! На главном экране появится значок <b>«Новый Квартал»</b>. Открывайте тур <b>только с него</b> — на весь экран, без загрузки.'); };
   var steps = '', note = '';
-  var SAF = step(1, I.dots, 'Сначала откройте эту страницу в <b>Safari</b>: нажмите <b>⋯</b> (или значок компаса) и выберите <b>«Открыть в Safari»</b>.<small>В Telegram, WhatsApp и Instagram кнопки «На экран „Домой“» нет — она есть только в Safari.</small>');
+  var LINK = location.origin + location.pathname;          // ссылка на тур — её копируем в Safari
+  var COPY = '<span class="ni-link"><span class="ni-url">' + LINK.replace(/^https?:\/\//, '') + '</span><button class="ni-copy" type="button">Скопировать ссылку</button></span>';
   if (ios && inApp) {
-    steps = SAF + step(2, I.share, 'В Safari нажмите <b>«Поделиться»</b> — квадрат со стрелкой вверх.') +
-      step(3, I.plus, 'Пролистайте вниз и нажмите <b>«На экран „Домой“»</b>.') + step(4, I.ok, 'Нажмите <b>«Добавить»</b>.') + LAST(5);
+    steps = step(1, I.dots, 'Вы открыли тур внутри Telegram / WhatsApp / Instagram — здесь установить нельзя. Нажмите <b>«Скопировать ссылку»</b>:' + COPY) +
+      step(2, I.share, 'Откройте программу <b>Safari</b>, нажмите на строку адреса вверху или внизу, <b>вставьте ссылку</b> и нажмите <b>«Перейти»</b>.') +
+      step(3, I.share, 'В Safari нажмите <b>«Поделиться»</b> — квадрат со стрелкой вверх.') +
+      step(4, I.plus, 'Пролистайте вниз и нажмите <b>«На экран „Домой“»</b>, потом <b>«Добавить»</b>.') + LAST(5);
   } else if (ios && !iosOther) {
-    steps = step(1, I.share, (ipad ? 'Нажмите кнопку <b>«Поделиться»</b> — квадрат со стрелкой вверх, <b>справа вверху</b>.' : 'Нажмите кнопку <b>«Поделиться»</b> — квадрат со стрелкой вверх, <b>внизу экрана</b>.') + '<small>Не видно кнопки? Нажмите <b>⋯</b> рядом с адресом сайта, там будет «Поделиться». Открыли ссылку из Telegram или WhatsApp и кнопки «На экран „Домой“» нет — сначала нажмите <b>«Открыть в Safari»</b>.</small>') +
+    steps = step(1, I.share, (ipad ? 'Нажмите кнопку <b>«Поделиться»</b> — квадрат со стрелкой вверх, <b>справа вверху</b>.' : 'Нажмите кнопку <b>«Поделиться»</b> — квадрат со стрелкой вверх, <b>внизу экрана</b>.') + '<small>Не видно кнопки? Нажмите <b>⋯</b> рядом с адресом сайта, там будет «Поделиться». Открыли ссылку из Telegram или WhatsApp и кнопки «На экран „Домой“» нет — скопируйте ссылку, откройте Safari и вставьте её в строку адреса:' + COPY + '</small>') +
       step(2, I.plus, 'Пролистайте список вниз и нажмите <b>«На экран „Домой“»</b>.') +
       step(3, I.ok, 'Справа вверху нажмите <b>«Добавить»</b>.') + LAST(4);
   } else if (iosOther) {
@@ -79,6 +82,8 @@
     '.ni-btns{display:flex;flex-direction:column;gap:8px;margin-top:14px}' +
     '.ni button{font:500 16px/1 var(--f);letter-spacing:-.01em;border:0;border-radius:14px;padding:14px;cursor:pointer;-webkit-tap-highlight-color:transparent}' +
     '.ni-go{background:#0071e3;color:#fff}.ni-later{background:#e8e8ed;color:#1d1d1f}.ni-done{background:none;color:#0071e3;padding:8px !important;font-size:14px !important}' +
+    '.ni-link{display:flex;flex-direction:column;gap:8px;margin-top:9px}.ni-url{display:block;font:500 14px/1.3 ui-monospace,Menlo,monospace;color:#1d1d1f;background:#f2f2f7;border-radius:10px;padding:9px 10px;-webkit-user-select:all;user-select:all;word-break:break-all}' +
+    '.ni .ni-copy{background:#0071e3;color:#fff;padding:12px;font-size:15px}.ni .ni-copy.ok{background:#34c759}' +
     '.ni-arrow{position:fixed;z-index:201;width:46px;height:46px;border-radius:50%;background:#0071e3;color:#fff;display:none;align-items:center;justify-content:center;font-size:24px;box-shadow:0 6px 20px rgba(0,113,227,.45);animation:niB 1.1s ease-in-out infinite;pointer-events:none}' +
     '.ni-arrow.on{display:flex}@keyframes niB{50%{transform:translateY(8px)}}' +
     '.ni-chip{position:fixed;z-index:150;left:50%;bottom:calc(max(10px,env(safe-area-inset-bottom)) + 24px);transform:translateX(-50%);display:none;align-items:center;gap:8px;background:rgba(250,250,252,.92);color:#1d1d1f;border:0;border-radius:999px;padding:11px 18px;font:500 14px/1 -apple-system,BlinkMacSystemFont,"SF Pro Text",Onest,sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.16);cursor:pointer;white-space:nowrap}' +
@@ -109,10 +114,21 @@
   box.addEventListener('click', function (e) {
     if (e.target === box || e.target.closest('.ni-later')) close();
     else if (e.target.closest('.ni-done')) never();
+    else if (e.target.closest('.ni-copy')) copyLink(e.target.closest('.ni-copy'));
     else if (e.target.closest('.ni-go') && deferred) {
       deferred.prompt(); deferred.userChoice.then(function (c) { if (c && c.outcome === 'accepted') never(); }).catch(function () {}); deferred = null;
     }
   });
+  function copyLink(b) {                                    // копируем ссылку; если буфер недоступен — выделяем текст, чтобы скопировать вручную
+    function ok() { b.textContent = 'Скопировано ✓ Теперь откройте Safari'; b.classList.add('ok'); }
+    function manual() {
+      var t = document.createElement('textarea'); t.value = LINK; t.setAttribute('readonly', ''); t.style.cssText = 'position:fixed;top:0;left:0;opacity:0';
+      document.body.appendChild(t); t.select(); t.setSelectionRange(0, LINK.length);
+      var done = false; try { done = document.execCommand('copy'); } catch (x) {} document.body.removeChild(t);
+      if (done) ok(); else { var u = b.parentNode.querySelector('.ni-url'); if (u && window.getSelection) { var r = document.createRange(); r.selectNodeContents(u); var sel = getSelection(); sel.removeAllRanges(); sel.addRange(r); } b.textContent = 'Нажмите на ссылку и выберите «Скопировать»'; }
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(LINK).then(ok, manual); else manual();
+  }
   chip.addEventListener('click', function (e) { e.stopPropagation(); open(); });
 
   // Chrome/Edge/Samsung: системное окно установки — одной кнопкой
