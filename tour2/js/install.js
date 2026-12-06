@@ -13,7 +13,8 @@
   var ios = /iP(hone|ad|od)/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   var ipad = /iPad/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   var iosOther = ios && /CriOS|FxiOS|EdgiOS|YaBrowser|OPiOS/.test(ua);
-  var inApp = /Instagram|FBAN|FBAV|FB_IAB|WhatsApp|Telegram|VKClient|vkontakte|Line\/|MicroMessenger|OKApp/i.test(ua) || !!window.TelegramWebviewProxy;   // TelegramWebviewProxy — встроенный браузер Telegram   // браузер внутри мессенджера: там нет «На экран „Домой“»
+  var inApp = /Instagram|FBAN|FBAV|FB_IAB|WhatsApp|Telegram|VKClient|vkontakte|Line\/|MicroMessenger|OKApp/i.test(ua) || !!window.TelegramWebviewProxy || (/Android/.test(ua) && /; wv\)/.test(ua));   // «; wv)» — любой встроенный браузер на Android (Telegram, WhatsApp, VK…)
+    // TelegramWebviewProxy — встроенный браузер Telegram   // браузер внутри мессенджера: там нет «На экран „Домой“»
   var android = /Android/.test(ua), samsung = /SamsungBrowser/.test(ua), yandex = /YaBrowser/.test(ua);
   var mac = !ios && /Macintosh/.test(ua), safari = /Safari/.test(ua) && !/Chrome|Chromium|CriOS|Edg|OPR|YaBrowser/.test(ua);
   var firefox = /Firefox|FxiOS/.test(ua);
@@ -35,20 +36,23 @@
   var steps = '', note = '';
   var LINK = location.origin + location.pathname;          // ссылка на тур — её копируем в Safari
   var COPY = '<span class="ni-link"><span class="ni-url">' + LINK.replace(/^https?:\/\//, '') + '</span><button class="ni-copy" type="button">Скопировать ссылку</button></span>';
+  // ссылку чаще всего присылают в Telegram / WhatsApp — оттуда сразу открываем в настоящем браузере одной кнопкой
+  var SAFARI = '<a class="ni-open" href="x-safari-' + LINK + '">Открыть в Safari</a>';   // iOS 17+: из Telegram/Instagram сразу в Safari
+  var CHROME = '<a class="ni-open" href="intent://' + LINK.replace(/^https?:\/\//, '') + '#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=' + encodeURIComponent(LINK) + ';end">Открыть в Chrome</a>';
   if (ios && inApp) {
-    steps = step(1, I.dots, 'Вы открыли тур внутри Telegram / WhatsApp / Instagram — здесь установить нельзя. Нажмите <b>«Скопировать ссылку»</b>:' + COPY) +
-      step(2, I.share, 'Откройте программу <b>Safari</b>, нажмите на строку адреса вверху или внизу, <b>вставьте ссылку</b> и нажмите <b>«Перейти»</b>.') +
+    steps = step(1, I.dots, 'Вы открыли тур внутри Telegram / WhatsApp / Instagram — здесь установить нельзя. Нажмите <b>«Открыть в Safari»</b>:' + SAFARI + '<small>Не открылось? Нажмите «Скопировать ссылку», откройте <b>Safari</b> и вставьте ссылку в строку адреса.</small>' + COPY) +
+      step(2, I.share, 'Тур откроется в <b>Safari</b>.') +
       step(3, I.share, 'В Safari нажмите <b>«Поделиться»</b> — квадрат со стрелкой вверх.') +
       step(4, I.plus, 'Пролистайте вниз и нажмите <b>«На экран „Домой“»</b>, потом <b>«Добавить»</b>.') + LAST(5);
   } else if (ios && !iosOther) {
-    steps = step(1, I.share, (ipad ? 'Нажмите кнопку <b>«Поделиться»</b> — квадрат со стрелкой вверх, <b>справа вверху</b>.' : 'Нажмите кнопку <b>«Поделиться»</b> — квадрат со стрелкой вверх, <b>внизу экрана</b>.') + '<small>Не видно кнопки? Нажмите <b>⋯</b> рядом с адресом сайта, там будет «Поделиться». Открыли ссылку из Telegram или WhatsApp и кнопки «На экран „Домой“» нет — скопируйте ссылку, откройте Safari и вставьте её в строку адреса:' + COPY + '</small>') +
+    steps = step(1, I.share, (ipad ? 'Нажмите кнопку <b>«Поделиться»</b> — квадрат со стрелкой вверх, <b>справа вверху</b>.' : 'Нажмите кнопку <b>«Поделиться»</b> — квадрат со стрелкой вверх, <b>внизу экрана</b>.') + '<small>Не видно кнопки? Нажмите <b>⋯</b> рядом с адресом сайта, там будет «Поделиться». Открыли ссылку из Telegram или WhatsApp и кнопки «На экран „Домой“» нет — скопируйте ссылку, откройте тур в Safari:' + SAFARI + 'или скопируйте ссылку и вставьте её в Safari:' + COPY + '</small>') +
       step(2, I.plus, 'Пролистайте список вниз и нажмите <b>«На экран „Домой“»</b>.') +
       step(3, I.ok, 'Справа вверху нажмите <b>«Добавить»</b>.') + LAST(4);
   } else if (iosOther) {
     steps = step(1, I.share, 'Нажмите значок <b>«Поделиться»</b> (квадрат со стрелкой) — <b>справа в строке с адресом</b>.<small>Если его нет — откройте эту страницу в <b>Safari</b>.</small>') +
       step(2, I.plus, 'Нажмите <b>«На экран „Домой“»</b>.') + step(3, I.ok, 'Нажмите <b>«Добавить»</b>.') + LAST(4);
   } else if (android && inApp) {
-    steps = step(1, I.dots, 'Вы открыли тур внутри Telegram / WhatsApp / Instagram — здесь установить нельзя. Нажмите <b>⋮ (три точки)</b> справа вверху → <b>«Открыть в браузере»</b> (лучше всего <b>Chrome</b>).<small>Или скопируйте ссылку и вставьте её в Chrome:</small>' + COPY) +
+    steps = step(1, I.dots, 'Вы открыли тур внутри Telegram / WhatsApp / Instagram — здесь установить нельзя. Нажмите <b>«Открыть в Chrome»</b>:' + CHROME + '<small>Не открылось? Нажмите <b>⋮</b> справа вверху → <b>«Открыть в браузере»</b>. Или скопируйте ссылку и вставьте её в Chrome:</small>' + COPY) +
       step(2, I.dots, 'В Chrome нажмите <b>⋮</b> справа вверху → <b>«Установить приложение»</b> или <b>«Добавить на главный экран»</b>.') +
       step(3, I.ok, 'Нажмите <b>«Установить»</b>.') + LAST(4);
   } else if (android && samsung) {
@@ -90,6 +94,7 @@
     '.ni button{font:500 16px/1 var(--f);letter-spacing:-.01em;border:0;border-radius:14px;padding:14px;cursor:pointer;-webkit-tap-highlight-color:transparent}' +
     '.ni-go{background:#0071e3;color:#fff}.ni-later{background:#e8e8ed;color:#1d1d1f}.ni-done{background:none;color:#0071e3;padding:8px !important;font-size:14px !important}' +
     '.ni-link{display:flex;flex-direction:column;gap:8px;margin-top:9px}.ni-url{display:block;font:500 14px/1.3 ui-monospace,Menlo,monospace;color:#1d1d1f;background:#f2f2f7;border-radius:10px;padding:9px 10px;-webkit-user-select:all;user-select:all;word-break:break-all}' +
+    '.ni .ni-open{display:block;margin:10px 0 4px;text-align:center;text-decoration:none;background:#0071e3;color:#fff;font:600 16px/1 var(--f);border-radius:14px;padding:15px}.ni small .ni-open{font-size:15px}' +
     '.ni .ni-copy{background:#0071e3;color:#fff;padding:12px;font-size:15px}.ni .ni-copy.ok{background:#34c759}' +
     '.ni-arrow{position:fixed;z-index:201;width:46px;height:46px;border-radius:50%;background:#0071e3;color:#fff;display:none;align-items:center;justify-content:center;font-size:24px;box-shadow:0 6px 20px rgba(0,113,227,.45);animation:niB 1.1s ease-in-out infinite;pointer-events:none}' +
     '.ni-arrow.on{display:flex}@keyframes niB{50%{transform:translateY(8px)}}' +
