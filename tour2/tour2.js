@@ -200,7 +200,7 @@
   // хостинг сайта они не нагружают; один раз скачались — дальше лежат в памяти телефона
   var CDN = /(^|\.)gradosfera\.com$/.test(location.hostname) ? 'https://186-246-61-173.sslip.io/preview/tour2/' : '';
   window.NK_CDN = CDN;
-  var FV = '?v=68';
+  var FV = '?v=69';
   var Fly = (function () {
     // Два видео-слоя (А/Б): следующий кусок грузится в скрытый слой и показывается, только когда его кадр реально нарисован.
     // Все куски заранее скачиваются в память по очереди (iPhone сам заранее не грузит) — поэтому нажатие срабатывает сразу.
@@ -439,7 +439,7 @@
       return '<polygon class="r' + fl[1] + '" data-j="' + j + '" style="--ad:' + ((a[0] - 2) * 0.09 + a[1] * 0.025).toFixed(3) + 's" points="' + a[2] + '"/>';
     }).join('');
     function aptClose() { card.classList.remove('on'); if (aptSel) aptSel.classList.remove('sel'); aptSel = null; }
-    function aptsOff() { document.body.classList.remove('apt-mode'); aptsEl.classList.remove('on'); leg.classList.remove('on'); aptFilter(0); }
+    function aptsOff() { planEl.classList.remove('on'); document.body.classList.remove('apt-mode'); aptsEl.classList.remove('on'); leg.classList.remove('on'); aptFilter(0); }
     function aptsOn() {                        // контуры проявляются этаж за этажом снизу вверх, на каждый этаж — тихий щелчок
       aptsEl.classList.remove('on'); void aptsEl.offsetWidth; aptsEl.classList.add('on'); leg.classList.add('on'); document.body.classList.add('apt-mode');
       if (ac) for (var f = 0; f < 7; f++) key(ac.currentTime + 0.05 + f * 0.09, 0.16);
@@ -463,7 +463,23 @@
       var y = r.top - card.offsetHeight - 14; if (y < 12) y = Math.min(H - card.offsetHeight - 12, r.bottom + 14);
       card.style.left = x + 'px'; card.style.top = y + 'px';
     });
-    $('acGo').addEventListener('click', function (e) { e.stopPropagation(); $('acGo').textContent = 'Скоро: прогулка по квартире'; });
+    // планировки проекта (те же, что в 3D-модели на сайте); прогулка 360° пока есть у 1-комн. 45,64 м²
+    var PLAN = { '1a': 'k1a_hall' }, planEl = $('plan'), plFl = null, plFloor = 0;
+    function planOpen(fl, floor) {
+      plFl = fl; plFloor = floor;
+      $('plK').textContent = floor + ' этаж'; $('plT').textContent = RN[fl[1]] + ' · ' + String(fl[2]).replace('.', ',') + ' м²';
+      $('plS').textContent = 'Планировка из проекта'; $('plI').src = 'm/plan-' + fl[0] + '.webp';
+      var t = PLAN[fl[0]]; $('plGo').disabled = !t; $('plGo').textContent = t ? 'Прогулка по квартире 360°' : 'Прогулка по квартире — скоро';
+      aptClose(); planEl.classList.add('on'); play('blip', 0, 0.4);
+    }
+    function planClose() { planEl.classList.remove('on'); }
+    $('acGo').addEventListener('click', function (e) { e.stopPropagation(); if (!aptSel) return; var a = APTS[+aptSel.getAttribute('data-j')]; planOpen(FLATS[a[1]], a[0]); });
+    $('planX').addEventListener('click', function (e) { e.stopPropagation(); planClose(); });
+    planEl.addEventListener('click', function (e) { e.stopPropagation(); if (e.target === planEl) planClose(); });
+    $('plGo').addEventListener('click', function (e) {
+      e.stopPropagation(); var t = plFl && PLAN[plFl[0]]; if (!t) return;
+      planClose(); openPano(t, 'Квартира ' + String(plFl[2]).replace('.', ',') + ' м²');
+    });
     var trip = 0, preT = 0;
     function ready(id) {                       // на точке: подпись, данные, кнопки (за 1,5 с до остановки дрона)
       cur = id; busy = false;

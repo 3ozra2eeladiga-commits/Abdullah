@@ -56,6 +56,35 @@ window.NKPano = (function () {
       { f: 0.236, v: 0.55, t: 'Лифт', lift: 'roof' },
       { f: 0.635, v: 0.3, t: 'Взлететь над домом', fly: true }
     ] },
+    // квартира 1-комн. 45,64 м² (1К-4, планировка проекта): комнаты сняты из 3D-модели квартиры по чертежу, ремонт и мебель — пример
+    k1a_hall: { img: 'pano/k1a_hall.jpg?v=1', t: 'Прихожая · 4,44 м²', sph: 1, start: 0.5, spots: [
+      { f: 0.49, v: 0.56, t: 'Кухня', go: 'k1a_kitchen' },
+      { f: 0.63, v: 0.56, t: 'Зал', go: 'k1a_living' },
+      { f: 0.345, v: 0.56, t: 'Санузел', go: 'k1a_bath' },
+      { f: 0.83, v: 0.5, t: 'Шкаф-купе', d: 'Встроенный шкаф с зеркальной дверью, полка для обуви и банкетка' },
+      { f: 0.03, v: 0.5, t: 'Входная дверь', d: 'Металлическая дверь, у входа — плитка, дальше паркет' }
+    ] },
+    k1a_living: { img: 'pano/k1a_living.jpg?v=1', t: 'Зал · 19,25 м²', sph: 1, start: 0.47, spots: [
+      { f: 0.5, v: 0.58, t: 'Лоджия', go: 'k1a_loggia' },
+      { f: 0.105, v: 0.56, t: 'Прихожая', go: 'k1a_hall' },
+      { f: 0.76, v: 0.45, t: 'ТВ-зона', d: 'Стеновая панель из дуба, телевизор и низкая тумба' },
+      { f: 0.03, v: 0.5, t: 'Шкаф', d: 'Встроенный шкаф во всю высоту' }
+    ] },
+    k1a_kitchen: { img: 'pano/k1a_kitchen.jpg?v=2', t: 'Кухня · 13,66 м²', sph: 1, start: 0.42, spots: [
+      { f: 0.035, v: 0.56, t: 'Прихожая', go: 'k1a_hall' },
+      { f: 0.33, v: 0.5, t: 'Техника', d: 'Встроенный холодильник, духовка, индукционная плита, вытяжка, мойка и посудомойка' },
+      { f: 0.6, v: 0.47, t: 'Окно', d: 'Вид с 5 этажа на частный сектор Моздока' },
+      { f: 0.6, v: 0.66, t: 'Обеденная зона', d: 'Круглый стол на 3–4 человека у окна' }
+    ] },
+    k1a_bath: { img: 'pano/k1a_bath.jpg?v=1', t: 'Санузел · 4,80 м²', sph: 1, start: 0.42, spots: [
+      { f: 0.84, v: 0.56, t: 'Прихожая', go: 'k1a_hall' },
+      { f: 0.49, v: 0.7, t: 'Стиральная машина', d: 'Под столешницей рядом с раковиной' },
+      { f: 0.63, v: 0.6, t: 'Ванна', d: 'Ванна со стеклянной шторкой и душем' }
+    ] },
+    k1a_loggia: { img: 'pano/k1a_loggia.jpg?v=2', t: 'Лоджия · 3,49 м²', sph: 1, start: 0.45, spots: [
+      { f: 0.88, v: 0.58, t: 'Зал', go: 'k1a_living' },
+      { f: 0.45, v: 0.5, t: 'Вид', d: 'Тёплая застеклённая лоджия, вид на частные дома и тополя' }
+    ] },
     lift: { img: 'pano/p3.jpg?v=1', t: 'Лифтовый холл', start: 0.47, spots: [
       { f: 0.44, v: 0.48, t: 'Войти в лифт', lift: 'hall' },
       { f: 0.72, v: 0.55, t: 'В паркинг', go: 'park' }
@@ -67,6 +96,7 @@ window.NKPano = (function () {
     '.pano.on{opacity:1;visibility:visible;transition:opacity .7s ease}' +
     '.pano canvas{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:grab}.pano canvas:active{cursor:grabbing}' +
     '.pano.dark>*{opacity:0!important;transition:opacity .85s ease!important;pointer-events:none!important}.pano.dark{transition:opacity 1.1s ease .15s,visibility 0s 1.25s;background:#000}' +
+    '.pano-note{position:absolute;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);padding:7px 13px;border-radius:999px;background:rgba(20,20,22,.5);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);color:rgba(255,255,255,.88);font:500 12px var(--ap-f);white-space:nowrap;pointer-events:none;display:none}.pano.apt .pano-note{display:block}.pano.apt .pano-hint{bottom:calc(52px + env(safe-area-inset-bottom))}' +
     '.pano.fade canvas{animation:panoIn .8s ease}@keyframes panoIn{from{opacity:0}to{opacity:1}}' +
     '.pano-spots{position:absolute;inset:0;pointer-events:none}' +
     '.pano .pin{opacity:1;transition:none;position:absolute;left:0;top:0;display:flex;align-items:center;gap:9px;background:none;border:0;padding:0;font:500 14px/1 var(--ap-f);letter-spacing:-.01em;cursor:pointer;pointer-events:auto;-webkit-tap-highlight-color:transparent}' +
@@ -94,7 +124,7 @@ window.NKPano = (function () {
     '.pano-lb p{flex-basis:100%;text-align:center;margin:0 0 2px;color:#fff;font:500 15px/1.2 var(--ap-f);text-shadow:0 1px 8px rgba(0,0,0,.6)}' +
     '.pano-lb .pano-chip{padding:13px 20px;font-size:15px}';
   (function () { var st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st); })();
-  var R, scene, cam, cyl, mat, root, cv, ui, tip, raf = 0, cur = null, onBack = null, texCache = {};
+  var R, scene, cam, cyl, sph, capMeshes = [], mat, root, cv, ui, tip, raf = 0, cur = null, onBack = null, texCache = {};
   var r = 10, H = 2 * Math.PI * r / 4, yaw = 0, pitch = 0, vYaw = 0, maxP = 0, down = false, lx = 0, ly = 0, touched = false;
   var gyroOn = false, g0 = null, hist = [], caps = [], onFly = null;
   var lv, lvA, lvB, lb, lvFront = null, lvTok = 0;
@@ -112,6 +142,7 @@ window.NKPano = (function () {
     root.appendChild(top);
     var gy = el('button', 'pano-chip pano-gyro', 'Поворачивать телефоном <b>›</b>'); root.appendChild(gy);
     root.appendChild(el('div', 'pano-hint', 'Ведите пальцем, чтобы осмотреться'));
+    root.appendChild(el('div', 'pano-note', 'Пример ремонта и мебели · планировка — точно по проекту'));
     root.appendChild(el('div', 'pano-load', '<span>Загружаем панораму…</span>'));
     lv = el('div', 'pano-lv'); lvA = el('video'); lvB = el('video'); lb = el('div', 'pano-lb');
     [lvA, lvB].forEach(function (v) { v.muted = true; v.defaultMuted = true; v.playsInline = true; v.setAttribute('playsinline', ''); v.setAttribute('muted', ''); v.preload = 'auto'; lv.appendChild(v); });
@@ -128,11 +159,13 @@ window.NKPano = (function () {
     scene = new THREE.Scene(); cam = new THREE.PerspectiveCamera(62, 1, 0.1, 100);
     mat = new THREE.MeshBasicMaterial({ side: THREE.BackSide, transparent: true, opacity: 1 });
     cyl = new THREE.Mesh(new THREE.CylinderGeometry(r, r, H, 128, 1, true), mat); scene.add(cyl);
+    // квартиры: полная круговая панорама 2:1 на шаре (как в кадре cyl: начало кадра спереди, по кругу вправо)
+    sph = new THREE.Mesh(new THREE.SphereGeometry(r, 96, 64), mat); sph.rotation.y = Math.PI / 2; sph.visible = false; scene.add(sph);
     // «крышка» сверху и снизу: продолжение краёв кадра (потолок/пол), чтобы можно было посмотреть вверх и вниз
     var CH = r * 0.75;
     [[0, r, H / 2 + CH / 2], [r, 0, -H / 2 - CH / 2]].forEach(function (c) {
       var m = new THREE.MeshBasicMaterial({ side: THREE.BackSide, color: 0x2a2a2c });
-      var me = new THREE.Mesh(new THREE.CylinderGeometry(c[0], c[1], CH, 128, 1, true), m); me.position.y = c[2]; scene.add(me); caps.push(m);
+      var me = new THREE.Mesh(new THREE.CylinderGeometry(c[0], c[1], CH, 128, 1, true), m); me.position.y = c[2]; scene.add(me); caps.push(m); capMeshes.push(me);
     });
     zee = new THREE.Vector3(0, 0, 1); eul = new THREE.Euler(); eul2 = new THREE.Euler(); q0 = new THREE.Quaternion();
     q1 = new THREE.Quaternion(-Math.sqrt(0.5), 0, 0, Math.sqrt(0.5)); qT = new THREE.Quaternion();
@@ -149,7 +182,7 @@ window.NKPano = (function () {
     if (!R) return;
     var w = root.clientWidth || innerWidth, h = root.clientHeight || innerHeight; R.setSize(w, h, false); cam.aspect = w / h;
     cam.fov = w < h ? 75 : 62; cam.updateProjectionMatrix();
-    maxP = 65 * D2R;                                    // вверх/вниз почти до конца — там крышка-продолжение кадра
+    maxP = (cur && SCENES[cur] && SCENES[cur].sph ? 30 : 65) * D2R;                                    // вверх/вниз почти до конца — там крышка-продолжение кадра
   }
   function onOri(e) {
     if (e.alpha == null || e.beta == null) return;
@@ -197,10 +230,11 @@ window.NKPano = (function () {
       var act = s.go || s.lift || s.fly;
       var b = el('button', 'pin' + (act ? ' go' : ''), '<i></i><span>' + s.t + (act ? ' <b>›</b>' : '') + '</span>');
       var th = 2 * Math.PI * (1 - s.f);
-      b._p = new THREE.Vector3(r * Math.sin(th), H * (0.5 - s.v), r * Math.cos(th));
+      if (SCENES[id].sph) { var la = Math.PI * (0.5 - s.v); b._p = new THREE.Vector3(r * Math.cos(la) * Math.sin(th), r * Math.sin(la), r * Math.cos(la) * Math.cos(th)); }
+      else b._p = new THREE.Vector3(r * Math.sin(th), H * (0.5 - s.v), r * Math.cos(th));
       b.addEventListener('click', function (e) {
         e.stopPropagation();
-        if (s.go) { hist.push(cur); show(s.go); return; }
+        if (s.go) { hist.push(cur); if (SCENES[s.go].sph) root.classList.add('step'); show(s.go, function () { root.classList.remove('step'); }); return; }
         if (s.lift) { liftIn(s.lift); return; }
         if (s.fly) { flyUp(); return; }
         tip.innerHTML = '<b>' + s.t + '</b>' + s.d; tip.classList.add('on');
@@ -219,6 +253,8 @@ window.NKPano = (function () {
     root.classList.add('loading'); ui.innerHTML = '';
     tex(im(sc), function (t) {
       if (cur !== id) return;
+      var sp = !!sc.sph; root.classList.toggle('apt', sp); sph.visible = sp; cyl.visible = !sp; capMeshes.forEach(function (m) { m.visible = !sp; });
+      maxP = (sp ? 30 : 65) * D2R;
       mat.map = t; mat.needsUpdate = true; root.classList.remove('loading');
       if (t.image && !t._caps) t._caps = capTex(t.image) || 1;
       caps.forEach(function (m, j) { m.map = t._caps && t._caps.length ? t._caps[j] : null; m.color.set(m.map ? 0xffffff : 0x2a2a2c); m.needsUpdate = true; });
