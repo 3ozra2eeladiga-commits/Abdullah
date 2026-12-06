@@ -532,7 +532,8 @@ window.NKPano = (function () {
   function lim() {
     var sp = !!(cur && SCENES[cur] && SCENES[cur].sph), half = cam.fov / 2;
     var e = Math.max(1.5, Math.atan(H / 2 / r) / D2R - half);                                          // край кадра ровно у края экрана
-    maxP = (sp ? 30 : e) * D2R; minP = -(sp ? (vrFov ? 12 : 30) : e) * D2R;   // в VR в квартире вниз — меньше: ниже взгляд едет к кнопкам
+    // квартиры: вниз — только пока низ экрана не дошёл до 33° под горизонтом; ниже на шаре пол под ногами размазан (жалоба хозяина)
+    maxP = (sp ? 30 : e) * D2R; minP = -(sp ? Math.max(3, 33 - half) : e) * D2R;
   }
   function gyroOff() {
     removeEventListener('deviceorientation', onOri); gyAct = false; gyroOn = false; g0 = null; qS = null; vYaw = 0;
