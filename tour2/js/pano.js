@@ -394,6 +394,7 @@ window.NKPano = (function () {
     '.pano.on{opacity:1;visibility:visible;transition:opacity .7s ease}' +
     '.pano canvas{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:grab}.pano canvas:active{cursor:grabbing}' +
     '.pano.dark>*{opacity:0!important;transition:opacity .85s ease!important;pointer-events:none!important}.pano.dark{transition:opacity 1.1s ease .15s,visibility 0s 1.25s;background:#000}' +
+    '.pano .pano-dn{left:auto;right:max(16px,env(safe-area-inset-right));top:58px;z-index:6;opacity:1;pointer-events:auto;transform:none;display:none}.pano.hasn .pano-dn{display:flex}.pano.inlift .pano-dn{display:none}' +
     '.pano-note{position:absolute;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);padding:7px 13px;border-radius:999px;background:rgba(20,20,22,.5);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);color:rgba(255,255,255,.88);font:500 12px var(--ap-f);white-space:nowrap;pointer-events:none;display:none;transition:opacity .9s}.pano.apt .pano-note{display:block}.pano.noteoff .pano-note{opacity:0}.pano.apt .pano-hint{bottom:calc(52px + env(safe-area-inset-bottom))}' +
     '.pano.fade canvas{animation:panoIn .8s ease}@keyframes panoIn{from{opacity:0}to{opacity:1}}' +
     '.pano-spots{position:absolute;inset:0;pointer-events:none}' +
@@ -470,6 +471,19 @@ window.NKPano = (function () {
     var tr = el('div', 'pano-tr'); tr.appendChild(el('button', 'pano-chip pano-go', '<span>На фасад</span> <b>›</b>')); root.appendChild(tr);   // вторая кнопка: на большой фасад
     tr.firstChild.addEventListener('click', function () { if (lmode) lmode.go(); else exitOut(); });
     var gy = el('button', 'pano-chip pano-gyro', 'Поворачивать телефоном <b>›</b>'); root.appendChild(gy);
+    // «День / Ночь» — там, где есть ночная панорама (двор без машин, качели и сад); та же кнопка, что в туре
+    var src = document.getElementById('hDN');
+    if (src) {
+      dnEl = el('div', 'dnb pano-dn', src.innerHTML.replace(/id="dn([SM])"/g, 'id="pdn$1"').replace(/url\(#dn([SM])\)/g, 'url(#pdn$1)'));
+      dnEl.querySelectorAll('[id]').forEach(function (x) { if (!/^pdn/.test(x.id)) x.removeAttribute('id'); });
+      root.appendChild(dnEl);
+      dnEl.addEventListener('click', function (e) {
+        e.stopPropagation(); var b = e.target.closest('button'); if (!b) return;
+        var want = b.dataset.m === 'night'; if (want === !!window.NK_NIGHT) return;
+        if (window.NKDayNight) NKDayNight(want); else window.NK_NIGHT = want;
+        dnMark(); if (cur && SCENES[cur] && SCENES[cur].imgN) show(cur);   // та же точка — ночная (или дневная) панорама
+      });
+    }
     root.appendChild(el('div', 'pano-hint', 'Ведите пальцем, чтобы осмотреться'));
     root.appendChild(el('div', 'pano-note', 'Пример ремонта и мебели · планировка — точно по проекту'));
     root.appendChild(el('div', 'pano-load', '<span>Загружаем панораму…</span>'));
@@ -605,7 +619,7 @@ window.NKPano = (function () {
     if (lmode && lmode.id !== id) setMode(null);
     cur = id; var sc = SCENES[id]; prep(id); nav(id); if (id === 'lift') warm(['in']);
     if (window.NKVo) { var vk = NAVG[id] === 'p' ? 'park' : NAVG[id] === 'y' ? 'yard' : id === 'roof' ? 'roof' : (/^k\d[a-z]_/.test(id) ? id.slice(0, 3) : ''); if (vk) NKVo.say(vk, 0.7); }   // озвучка: одна фраза на паркинг / двор / крышу / квартиру
-    root.querySelector('.pano-title').textContent = sc.t + ' · 360°';
+    root.querySelector('.pano-title').textContent = sc.t + ' · 360°'; root.classList.toggle('hasn', !!sc.imgN); dnMark();
     root.classList.add('loading'); ui.innerHTML = '';
     tex(im(sc), function (t) {
       if (cur !== id) return;
@@ -626,7 +640,8 @@ window.NKPano = (function () {
   /* ---------- лифт: видео поверх панорамы ----------
      холл → (in) → кабина с кнопками → (yard) выход во двор / (roof) крыша; обратно — те же видео задом наперёд (*_r).
      «Взлететь над домом» (fly) — с крыши плавный взлёт, дальше тур летит сам (onFly). */
-  var noteT = 0;
+  var noteT = 0, dnEl = null;
+  function dnMark() { if (!dnEl) return; var n = !!window.NK_NIGHT; dnEl.classList.toggle('night', n); [].forEach.call(dnEl.querySelectorAll('button'), function (b) { b.classList.toggle('on', (b.dataset.m === 'night') === n); }); }
   var LVV = '2';
   function lurl(n) { return (window.NK_CDN || BASE) + 'f/l_' + n + '.mp4?v=' + LVV; }
   function warm(list) { list.forEach(function (n) { try { fetch(lurl(n)).catch(function () {}); } catch (e) {} }); }

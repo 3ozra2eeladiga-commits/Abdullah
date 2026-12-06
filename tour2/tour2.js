@@ -230,7 +230,7 @@
   // хостинг сайта они не нагружают; один раз скачались — дальше лежат в памяти телефона
   var CDN = /(^|\.)gradosfera\.com$/.test(location.hostname) ? 'https://186-246-61-173.sslip.io/preview/tour2/' : '';
   window.NK_CDN = CDN;
-  var FV = '?v=120';
+  var FV = '?v=121';
   var Fly = (function () {
     // Два видео-слоя (А/Б): следующий кусок грузится в скрытый слой и показывается, только когда его кадр реально нарисован.
     // Все куски заранее скачиваются в память по очереди (iPhone сам заранее не грузит) — поэтому нажатие срабатывает сразу.
@@ -669,6 +669,7 @@
       dnTouched = true; dnOff();
       dnSet(b.dataset.m === 'night', false);
     });
+    window.NKDayNight = function (want) { dnTouched = true; dnOff(); dnSet(!!want, false); };   // кнопка «День / Ночь» внутри панорамы двора
     tower.addEventListener('click', function () { if (has(NODES[cur].next)) travel(NODES[cur].next); });
     backBtn.addEventListener('click', function () { if (has(NODES[cur].back)) travel(NODES[cur].back); });
     sky.addEventListener('click', function (e) {
