@@ -230,7 +230,7 @@
   // хостинг сайта они не нагружают; один раз скачались — дальше лежат в памяти телефона
   var CDN = /(^|\.)gradosfera\.com$/.test(location.hostname) ? 'https://186-246-61-173.sslip.io/preview/tour2/' : '';
   window.NK_CDN = CDN;
-  var FV = '?v=125';
+  var FV = '?v=126';
   var Fly = (function () {
     // Два видео-слоя (А/Б): следующий кусок грузится в скрытый слой и показывается, только когда его кадр реально нарисован.
     // Все куски заранее скачиваются в память по очереди (iPhone сам заранее не грузит) — поэтому нажатие срабатывает сразу.
@@ -517,6 +517,7 @@
       [].forEach.call(aptsEl.querySelectorAll('polygon.glow'), function (q) { q.classList.remove('glow'); });
     }
     function gwStart(set) {
+      if (!gwSeen[set]) try { gwSeen[set] = localStorage.getItem('nk-glow-' + set) ? 1 : 0; } catch (e) {}   // показали один раз — больше никогда (и после перезапуска)
       if (gwOn || gwSeen[set]) return; gwT.forEach(clearTimeout); gwT = [];
       gwT.push(setTimeout(function () {
         if (!aptsEl.classList.contains('on') || aptSel || aptR || planEl.classList.contains('on')) return;
@@ -525,7 +526,7 @@
           var r = q.getBoundingClientRect(); if (r.width > 8 && r.left > W * 0.12 && r.right < W * 0.86 && r.top > H * 0.1 && r.bottom < H * 0.9) ps.push(q);
         });
         if (!ps.length) return;
-        gwSeen[set] = 1; gwOn = true; var t0 = Date.now(), last = null;
+        gwSeen[set] = 1; try { localStorage.setItem('nk-glow-' + set, '1'); } catch (e) {} gwOn = true; var t0 = Date.now(), last = null;
         var tick = function () {
           if (!gwOn) return; var el = (Date.now() - t0) / 1000;
           if (el > 20 || (el > 7 && !voCur)) { gwOn = false; return; }
