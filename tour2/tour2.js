@@ -7,7 +7,10 @@
 
   /* ---------- звук: Web Audio, всё по одним часам со сценой ---------- */
   var FILES = { music: 's/music.mp3', enter: 's/enter.mp3', click: 's/click.mp3',
-    swoop: 's/swoop.mp3', rise: 's/rise.mp3', impact: 's/impact.mp3', clouds: 's/clouds.mp3', zoom: 's/zoom.mp3', key: 's/key.mp3', blip: 's/blip.mp3', appear: 's/appear.mp3' };
+    swoop: 's/swoop.mp3', rise: 's/rise.mp3', impact: 's/impact.mp3', clouds: 's/clouds.mp3', zoom: 's/zoom.mp3', key: 's/key.mp3', blip: 's/blip.mp3', appear: 's/appear.mp3',
+    // звонок в дверь (вход в квартиру), лифт, свой звук у каждой комнаты (свой синтез, scratchpad/sfx/mk.py)
+    bell: 's/bell.mp3?v=1', lding: 's/lding.mp3?v=1', ldoor: 's/ldoor.mp3?v=1', rkitchen: 's/rkitchen.mp3?v=1', rbath: 's/rbath.mp3?v=1',
+    rloggia: 's/rloggia.mp3?v=1', rbed: 's/rbed.mp3?v=1', rliving: 's/rliving.mp3?v=1', rhall: 's/rhall.mp3?v=1' };
   // где в каждом файле пик (секунды) — пик ставим ровно на момент действия
   var PEAK = { swoop: 1.6, rise: 3.25, impact: 3.6, clouds: 1.9, zoom: 2.7 };
   var raw = {}, buf = {}, ac = null, master = null, live = [];
@@ -90,6 +93,7 @@
     }).catch(function () { delete voSaid[k]; });
   }
   function voMute(on) { voOff = !!on; if (voOff) voStop(); }
+  window.NKSfx = function (k, vol, delay) { if (ac) play(k, ac.currentTime + (delay || 0), vol); };
   window.NKVo = { say: vo, stop: voStop, mute: voMute, off: function () { return voOff; } };
   // фоновая музыка тура (после «Войти», играет всё время): Kevin MacLeod — «Reawakening», incompetech.com, CC BY 4.0 (v108, выбор Абдуллы)
   var bgEl = null, bgG = null, BGV = 0.5, BGD = 0.2;   // обычная громкость и громкость под голосом диктора
@@ -225,7 +229,7 @@
   // хостинг сайта они не нагружают; один раз скачались — дальше лежат в памяти телефона
   var CDN = /(^|\.)gradosfera\.com$/.test(location.hostname) ? 'https://186-246-61-173.sslip.io/preview/tour2/' : '';
   window.NK_CDN = CDN;
-  var FV = '?v=114';
+  var FV = '?v=115';
   var Fly = (function () {
     // Два видео-слоя (А/Б): следующий кусок грузится в скрытый слой и показывается, только когда его кадр реально нарисован.
     // Все куски заранее скачиваются в память по очереди (iPhone сам заранее не грузит) — поэтому нажатие срабатывает сразу.
@@ -430,7 +434,8 @@
     // паркинг 360°: панорама поверх тура (плавно), «Назад» — обратно на ту же точку, видео продолжает плыть
     function openPano(id, label) {
       if (!window.NKPano || !window.THREE) return;
-      play('click', 0, 1); clearTimeout(nudgeT); ui(false); boHide();
+      play('click', 0, 1); if (/^k\d/.test(id)) play('bell', ac ? ac.currentTime + 0.15 : 0, 0.55);   // вошли в квартиру — «тин-тин»
+      clearTimeout(nudgeT); ui(false); boHide();
       if (window.NKHud) NKHud.fly(NODES[cur].hud, NODES[cur].hud, label || '360°');
       NKPano.open(id, { root: sky, two: id === 'park' && cur !== 4, backLabel: id === 'park' && cur !== 4 ? 'Обратно' : 'Назад', onBack: function () { ui(true); if (window.NKHud) NKHud.arrive(NODES[cur].hud, NODES[cur].panel); boShow(cur, 900); },
         // «Взлететь над домом» с крыши 360°: видео взлёта кончается кадром терраса-с-дрона → под панорамой уже плывёт точка «Терраса», панорама гаснет

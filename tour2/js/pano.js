@@ -584,7 +584,7 @@ window.NKPano = (function () {
       else b._p = new THREE.Vector3(r * Math.sin(th), H * (0.5 - s.v), r * Math.cos(th));
       b.addEventListener('click', function (e) {
         e.stopPropagation();
-        if (s.go) { hist.push(cur); if (SCENES[s.go].sph) root.classList.add('step'); show(s.go, function () { root.classList.remove('step'); }); return; }
+        if (s.go) { roomSnd(s.go); hist.push(cur); if (SCENES[s.go].sph) root.classList.add('step'); show(s.go, function () { root.classList.remove('step'); }); return; }
         if (s.lift) { liftIn(s.lift); return; }
         if (s.fly) { flyUp(); return; }
         if (s.exit) { exitOut(s.t); return; }
@@ -597,6 +597,9 @@ window.NKPano = (function () {
       ui.appendChild(b);
     });
   }
+  // переход в комнату квартиры — свой короткий звук: кухня — чашка, ванная — капли, лоджия — ветер и птица…
+  var RSND = { kitchen: 'rkitchen', studio: 'rkitchen', bath: 'rbath', wc: 'rbath', loggia: 'rloggia', loggia2: 'rloggia', bed: 'rbed', bed2: 'rbed', living: 'rliving', hall: 'rhall' };
+  function roomSnd(id) { var m = /^k\d[a-z]_([a-z0-9]+)$/.exec(id), k = m && RSND[m[1]]; if (k && window.NKSfx) NKSfx(k, k === 'rhall' ? 0.9 : 0.6, 0.05); }
   function im(sc) { return window.NK_NIGHT && sc.imgN ? sc.imgN : sc.img; }   // ночью — ночная панорама, если она есть
   function show(id, cb) {
     if (lmode && lmode.id !== id) setMode(null);
@@ -632,7 +635,7 @@ window.NKPano = (function () {
     v.onended = null; v.src = lurl(n);
     var fin = function () { if (fired || tok !== lvTok) return; fired = true; clearInterval(w); done(); };
     var shown = function () { if (tok !== lvTok) return; v.classList.add('on'); if (lvFront && lvFront !== v) { var o = lvFront; setTimeout(function () { if (lvFront !== o) { o.classList.remove('on'); o.pause(); } }, 120); } lvFront = v; };
-    v.addEventListener('playing', function h() { v.removeEventListener('playing', h); setTimeout(shown, 40); });
+    v.addEventListener('playing', function h() { v.removeEventListener('playing', h); setTimeout(shown, 40); liftSnd(n, v); });
     v.onended = fin; v.onerror = fin;
     var last = -1, still = 0, w = setInterval(function () {      // сторож: если видео встало — не зависаем
       if (tok !== lvTok) { clearInterval(w); return; }
@@ -641,6 +644,10 @@ window.NKPano = (function () {
     }, 250);
     var p = v.play(); if (p && p.catch) p.catch(function () {});
   }
+  // звуки лифта по таймингу видео: «дин», двери открываются / закрываются (секунды от начала ролика)
+  var LSND = { in: [['lding', 0.5, 0.5], ['ldoor', 0.8, 0.8], ['ldoor', 3.0, 0.6]], in_r: [['lding', 0.1, 0.5], ['ldoor', 1.2, 0.8], ['ldoor', 3.8, 0.6]],
+    yard: [['lding', 0.05, 0.5], ['ldoor', 0.3, 0.8]], roof: [['lding', 0.05, 0.5], ['ldoor', 0.3, 0.8]], yard_r: [['ldoor', 3.5, 0.7]], roof_r: [['ldoor', 3.5, 0.7]] };
+  function liftSnd(n, v) { var l = LSND[n]; if (!l || !window.NKSfx) return; var t0 = v.currentTime || 0; l.forEach(function (x) { if (x[1] >= t0) NKSfx(x[0], x[2], x[1] - t0); }); }
   function lask(title, btns) {
     lb.innerHTML = '<p>' + title + '</p>';
     btns.forEach(function (x) { var b = el('button', 'pano-chip', x[0] + ' <b>›</b>'); b.addEventListener('click', function (e) { e.stopPropagation(); x[1](); }); lb.appendChild(b); });
