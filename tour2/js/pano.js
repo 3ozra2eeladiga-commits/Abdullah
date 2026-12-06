@@ -485,7 +485,7 @@ window.NKPano = (function () {
       });
     }
     root.appendChild(el('div', 'pano-hint', 'Ведите пальцем, чтобы осмотреться'));
-    root.appendChild(el('div', 'pano-note', 'Пример ремонта и мебели · планировка — точно по проекту'));
+    root.appendChild(el('div', 'pano-note', 'Пример ремонта и мебели'));
     root.appendChild(el('div', 'pano-load', '<span>Загружаем панораму…</span>'));
     lv = el('div', 'pano-lv'); lvA = el('video'); lvB = el('video'); lb = el('div', 'pano-lb');
     [lvA, lvB].forEach(function (v) { v.muted = true; v.defaultMuted = true; v.playsInline = true; v.setAttribute('playsinline', ''); v.setAttribute('muted', ''); v.preload = 'auto'; lv.appendChild(v); });
