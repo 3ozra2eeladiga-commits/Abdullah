@@ -6,17 +6,14 @@
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#f3f0e9">
 <title>Новый Квартал — тур</title>
-<link rel="stylesheet" href="tour2.css?v=116">
+<link rel="stylesheet" href="tour2.css?v=117">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="m/icon-180.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Новый Квартал">
-<script>/* запрет зума пальцами и двойным тапом (iPhone игнорирует user-scalable=no — держим жестами) */
-(function(){var p=function(e){e.preventDefault();};['gesturestart','gesturechange','gestureend'].forEach(function(t){document.addEventListener(t,p,{passive:false});});
-document.addEventListener('touchmove',function(e){if(e.touches.length>1||(e.scale&&e.scale!==1))e.preventDefault();},{passive:false});
-var lt=0;document.addEventListener('touchend',function(e){var n=Date.now();if(n-lt<300&&e.touches.length===0&&!e.target.closest('button,a,input'))e.preventDefault();lt=n;},{passive:false});})();</script>
+<script src="js/nozoom.js?v=117"></script>
 </head>
 <body>
 <div id="app">
@@ -100,7 +97,7 @@ var lt=0;document.addEventListener('touchend',function(e){var n=Date.now();if(n-
   <!-- 3. полёт дрона: остановки, на каждой кадр медленно плывёт; кнопка — полёт к следующей -->
   <section id="sky" class="scr">
     <div class="fly" id="fly">
-      <img class="fv on" id="flyPoster" src="f/p0.jpg?v=116" alt="ЖК «Новый Квартал» среди облаков">
+      <img class="fv on" id="flyPoster" src="f/p0.jpg?v=117" alt="ЖК «Новый Квартал» среди облаков">
     </div>
     <div class="veil"></div>
     <!-- фасад: контуры квартир; точки-кнопки на кадре; «Назад» -->
@@ -162,11 +159,11 @@ var lt=0;document.addEventListener('touchend',function(e){var n=Date.now();if(n-
   </section>
 </div>
 <script src="js/three.min.js"></script>
-<script src="js/house.js?v=116"></script>
-<script src="js/intro3d.js?v=116"></script>
-<script src="js/hud.js?v=116"></script>
-<script src="js/pano.js?v=116"></script>
-<script src="js/install.js?v=116"></script>
-<script src="tour2.js?v=116"></script>
+<script src="js/house.js?v=117"></script>
+<script src="js/intro3d.js?v=117"></script>
+<script src="js/hud.js?v=117"></script>
+<script src="js/pano.js?v=117"></script>
+<script src="js/install.js?v=117"></script>
+<script src="tour2.js?v=117"></script>
 </body>
 </html>
