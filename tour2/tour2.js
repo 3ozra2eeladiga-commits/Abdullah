@@ -127,6 +127,9 @@
 
   function reset() {
     timers.forEach(clearTimeout); timers = []; stopAll(); running = false;
+    // свернули/повернули телефон: VR, панорама и окна тоже закрываются — иначе при возврате поверх начала висел чёрный кадр
+    try { if (window.NKVR && NKVR.active()) NKVR.off(); if (window.NKPano && NKPano.isOn()) NKPano.close(); } catch (e) {}
+    ['plan', 'aptCard'].forEach(function (id) { var x = document.getElementById(id); if (x) x.classList.remove('on'); });
     if (window.NKIntro) window.NKIntro.stop();
     brand.classList.remove('on'); intro.classList.remove('branded'); enter.classList.remove('on', 'press', 'nudge');
     sky.classList.remove('in'); soon.classList.remove('on'); if (Fly) Fly.stop(); bgStop();
@@ -234,7 +237,7 @@
   // хостинг сайта они не нагружают; один раз скачались — дальше лежат в памяти телефона
   var CDN = /(^|\.)gradosfera\.com$/.test(location.hostname) ? 'https://186-246-61-173.sslip.io/preview/tour2/' : '';
   window.NK_CDN = CDN;
-  var FV = '?v=140';
+  var FV = '?v=141';
   var Fly = (function () {
     // Два видео-слоя (А/Б): следующий кусок грузится в скрытый слой и показывается, только когда его кадр реально нарисован.
     // Все куски заранее скачиваются в память по очереди (iPhone сам заранее не грузит) — поэтому нажатие срабатывает сразу.

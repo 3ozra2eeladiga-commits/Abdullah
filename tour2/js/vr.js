@@ -29,6 +29,9 @@
     '#vrX{top:14px;padding:13px 22px;border:0;background:rgba(20,22,28,.72);box-shadow:inset 0 0 0 1px rgba(255,255,255,.3)}' +
     '#vrT{bottom:18%;padding:12px 20px;background:rgba(20,22,28,.72);font-weight:500;transition:opacity .6s}' +
     '#vrQ{position:fixed;z-index:2147483001;left:max(10px,env(safe-area-inset-left));top:max(10px,env(safe-area-inset-top));width:44px;height:44px;border-radius:50%;border:0;background:rgba(255,255,255,.16);color:#fff;font:400 20px/44px -apple-system,sans-serif;display:none;cursor:pointer;-webkit-tap-highlight-color:transparent}html.vr:not(.vrx) #vrQ{display:block}' +
+    'html.vr.vrp .pano-top{left:50%!important;right:auto!important;top:auto!important;bottom:9%!important;transform:translateX(-50%);flex-direction:column!important;align-items:center!important;justify-content:center;gap:8px!important;flex-wrap:nowrap!important}html.vr.vrp .pano-top>*{margin:0!important}html.vr.vrp .pano-title{display:none!important}html.vr.vrp .pano-nav,html.vr.vrp .pano-navi{flex-direction:column!important;align-items:stretch!important;border-radius:18px!important;max-width:none!important}html.vr.vrp .pano-nav em{display:none!important}html.vr.vrp .pano-nav button{border-left:0!important;border-top:1px solid rgba(255,255,255,.16);padding:10px 18px!important;justify-content:center}html.vr.vrp .pano-nav button:first-child{border-top:0}' +
+    'html.vr.vrp .pano-dn{left:50%!important;right:auto!important;top:auto!important;bottom:auto!important;top:118px!important;transform:translateX(-50%)!important}' +
+    'html.vr.vrp .pano-tr{left:50%!important;right:auto!important;top:64px!important;transform:translateX(-50%)}html.vr.vrp .pano-lb{bottom:auto;top:58%}' +
     'html.vr #vrX,html.vr #vrT{display:block}#vrT.off{opacity:0}html.vr .pano-gyro,html.vr .pano-hint{display:none!important}';
   document.head.appendChild(st);
   function mkBtn() {
@@ -148,35 +151,43 @@
     });
     mx.setTransform(sc, 0, 0, sc, 0, 0);
   }
-  function walk(e, a) {
-    if (e === cv || e === btn || e === qb) return;
-    var cs = getComputedStyle(e); if (cs.display === 'none' || cs.visibility === 'hidden' && !e.children.length) return;
-    a *= parseFloat(cs.opacity); if (a < 0.02) return;
-    var tg = e.tagName, r = e.getBoundingClientRect(), shown = cs.visibility !== 'hidden';
-    if (shown && r.width > 0 && r.height > 0 && r.right > 0 && r.bottom > 0 && r.left < W0 && r.top < H0) {
-      if (vis(cs.backgroundColor)) { mx.globalAlpha = a; mx.fillStyle = cs.backgroundColor; rr(r.left, r.top, r.width, r.height, rad(cs, r)); mx.fill(); }
-      var bw = parseFloat(cs.borderTopWidth); if (bw > 0 && vis(cs.borderTopColor) && cs.borderTopStyle !== 'none') { mx.globalAlpha = a; mx.strokeStyle = cs.borderTopColor; mx.lineWidth = bw; rr(r.left + bw / 2, r.top + bw / 2, r.width - bw, r.height - bw, rad(cs, r)); mx.stroke(); }
-      mx.globalAlpha = a;
-      try {
-        if (tg === 'VIDEO') { if (e.readyState >= 2) fit(e, r, cs.objectFit, e.videoWidth, e.videoHeight); return; }
-        if (tg === 'CANVAS') { fit(e, r, 'fill', e.width, e.height); return; }
-        if (tg === 'IMG') { if (e.complete && e.naturalWidth) fit(e, r, cs.objectFit, e.naturalWidth, e.naturalHeight); return; }
-      } catch (x) { return; }
-      if (tg === 'svg') { svg(e, a); return; }
-    }
-    if (tg === 'svg' || tg === 'SCRIPT' || tg === 'STYLE') return;
-    var kids = [], zs = false;
+  // слои как в браузере: элемент с position и z-index — свой «слой», рисуется целиком по порядку z (выше — позже)
+  function own(e, cs, a) {                            // фон, рамка и картинка самого элемента
+    if (cs.visibility === 'hidden') return;
+    var tg = e.tagName, r = e.getBoundingClientRect();
+    if (!(r.width > 0 && r.height > 0 && r.right > 0 && r.bottom > 0 && r.left < W0 && r.top < H0)) return;
+    if (vis(cs.backgroundColor)) { mx.globalAlpha = a; mx.fillStyle = cs.backgroundColor; rr(r.left, r.top, r.width, r.height, rad(cs, r)); mx.fill(); }
+    var bw = parseFloat(cs.borderTopWidth); if (bw > 0 && vis(cs.borderTopColor) && cs.borderTopStyle !== 'none') { mx.globalAlpha = a; mx.strokeStyle = cs.borderTopColor; mx.lineWidth = bw; rr(r.left + bw / 2, r.top + bw / 2, r.width - bw, r.height - bw, rad(cs, r)); mx.stroke(); }
+    mx.globalAlpha = a;
+    try {
+      if (tg === 'VIDEO') { if (e.readyState >= 2) fit(e, r, cs.objectFit, e.videoWidth, e.videoHeight); }
+      else if (tg === 'CANVAS') fit(e, r, 'fill', e.width, e.height);
+      else if (tg === 'IMG') { if (e.complete && e.naturalWidth) fit(e, r, cs.objectFit, e.naturalWidth, e.naturalHeight); }
+      else if (tg === 'svg') svg(e, a);
+    } catch (x) {}
+  }
+  var LEAF = { VIDEO: 1, CANVAS: 1, IMG: 1, svg: 1, SCRIPT: 1, STYLE: 1 };
+  function kids(e, cs, a, list) {
+    if (LEAF[e.tagName]) return;
     for (var n = e.firstChild; n; n = n.nextSibling) {
-      if (n.nodeType === 3) { if (shown) text(n, cs, a); }
-      else if (n.nodeType === 1) { var c = getComputedStyle(n), z = c.position !== 'static' && c.zIndex !== 'auto' ? +c.zIndex || 0 : 0; if (z) zs = true; kids.push([z, n]); }
+      if (n.nodeType === 3) { if (cs.visibility !== 'hidden' && n.data.trim()) list.push([0, text, n, cs, a]); continue; }
+      if (n.nodeType !== 1 || n === cv || n === btn || n === qb) continue;
+      var c = getComputedStyle(n); if (c.display === 'none') continue;
+      var b = a * parseFloat(c.opacity); if (b < 0.02) continue;
+      if (c.position !== 'static' && c.zIndex !== 'auto') list.push([+c.zIndex || 0, layer, n, c, b]);
+      else { list.push([0, own, n, c, b]); kids(n, c, b, list); }
     }
-    if (zs) kids.sort(function (x, y) { return x[0] - y[0]; });        // слои как на экране: выше z-index — рисуем позже
-    for (var i = 0; i < kids.length; i++) walk(kids[i][1], a);
+  }
+  function layer(e, cs, a) {
+    var list = []; own(e, cs, a); kids(e, cs, a, list);
+    list.forEach(function (x, i) { x.push(i); });
+    list.sort(function (x, y) { return x[0] - y[0] || x[5] - y[5]; });
+    for (var i = 0; i < list.length; i++) list[i][1](list[i][2], list[i][3], list[i][4]);
   }
   function paint() {
     mx.setTransform(1, 0, 0, 1, 0, 0); mx.globalAlpha = 1; mx.fillStyle = '#000'; mx.fillRect(0, 0, MW, MH);
     mx.setTransform(sc, 0, 0, sc, 0, 0);
-    walk(document.body, 1);
+    layer(document.body, getComputedStyle(document.body), 1);
     if (tgt) {                                        // кнопка под взглядом — светлая рамка
       var r = tgt.getBoundingClientRect(); mx.globalAlpha = 0.95; mx.strokeStyle = '#fff'; mx.lineWidth = 2.5;
       rr(r.left - 4, r.top - 4, r.width + 8, r.height + 8, Math.min(22, r.height / 2 + 4)); mx.stroke();
@@ -185,7 +196,7 @@
       mx.globalAlpha = 1; mx.fillStyle = '#fff'; mx.strokeStyle = 'rgba(0,0,0,.45)'; mx.lineWidth = 2;
       mx.beginPath(); mx.arc(gx, gy, 5, 0, 7); mx.fill(); mx.stroke();
       if (tgt) {
-        var k = Math.max(0, Math.min(1, (performance.now() - tgtT) / (tgt.tagName === 'polygon' ? DWELL + 700 : DWELL)));
+        var k = Math.max(0, Math.min(1, (performance.now() - tgtT) / hold(tgt)));
         mx.lineWidth = 4; mx.strokeStyle = 'rgba(255,255,255,.3)'; mx.beginPath(); mx.arc(gx, gy, 16, 0, 7); mx.stroke();
         mx.strokeStyle = '#fff'; mx.beginPath(); mx.arc(gx, gy, 16, -Math.PI / 2, -Math.PI / 2 + k * 2 * Math.PI); mx.stroke();
       }
@@ -224,6 +235,7 @@
     return null;
   }
   var done = null;
+  function hold(e) { return e === ex ? DWELL + 1200 : e.tagName === 'polygon' ? DWELL + 700 : DWELL; }   // выход из VR и квартиры на фасаде — смотреть дольше, чтобы не сработало случайно
   function fire(e) {
     done = e; tgt = null; cool = performance.now() + 900;
     var r = e.getBoundingClientRect(), o = { bubbles: true, cancelable: true, view: window, clientX: gx >= 0 ? gx : r.left + r.width / 2, clientY: gx >= 0 ? gy : r.top + r.height / 2 };
@@ -231,12 +243,11 @@
   }
   function gaze() {
     var pano = window.NKPano && NKPano.isOn && NKPano.isOn(), m = pano ? 'p' : 'f';
-    if (m !== mode) { mode = m; recenter(); if (window.NKPano && NKPano.vr) NKPano.vr(pano ? look : null, xr ? 90 : PF); }
+    if (m !== mode) { mode = m; recenter(); document.documentElement.classList.toggle('vrp', pano); if (window.NKPano && NKPano.vr) NKPano.vr(pano ? look : null, xr ? 90 : PF); }
     flat.visible = !pano; hp.visible = pano;
-    if (pano) { gx = W0 / 2; gy = H0 / 2; }
-    else {
-      fwd.set(0, 0, -1).applyQuaternion(cam.quaternion); ray.set(cam.position, fwd);
-      var h = ray.intersectObject(flat)[0];
+    fwd.set(0, 0, -1).applyQuaternion(cam.quaternion); ray.set(cam.position, fwd);
+    {
+      var h = ray.intersectObject(pano ? hp : flat)[0];
       if (h && h.uv) { gx = h.uv.x * W0; gy = (1 - h.uv.y) * H0; } else gx = gy = -1;
     }
     var now = performance.now(), e = null;
@@ -245,7 +256,7 @@
       if (!e) e = near(gx, gy, null, 22);
     }
     if (e && e === done) e = null; else if (gx >= 0 && now > cool) done = null;   // уже нажатую кнопку второй раз не жмём, пока взгляд не уйдёт
-    if (e !== tgt) { tgt = e; tgtT = now; } else if (e && now - tgtT >= (e.tagName === 'polygon' ? DWELL + 700 : DWELL)) fire(e);   // квартиры на фасаде — чуть дольше, чтобы не открывались случайно
+    if (e !== tgt) { tgt = e; tgtT = now; } else if (e && now - tgtT >= hold(e)) fire(e);   // квартиры на фасаде — чуть дольше, чтобы не открывались случайно
   }
   var look = { dy: 0, p: 0 };
   function headPano() {                               // поворот головы → камера панорамы (по горизонтали — приращение)
@@ -254,15 +265,23 @@
     lastYaw = eul.y; look.p = eul.x - p0;
   }
 
+  // экран панорамы: по сторонам идёт за головой всегда, по наклону — только в пределах снимка;
+  // посмотрели ниже/выше — экран стоит, а точка едет к кнопкам внизу/вверху (Назад, Фасад, День/Ночь, Выйти)
+  function placeHead() {
+    eul.setFromQuaternion(cam.quaternion, 'YXZ');
+    var L = window.NKPano && NKPano.lim ? NKPano.lim() : [0, 0], pp = p0 + Math.max(L[0], Math.min(L[1], eul.x - p0));
+    head.position.copy(cam.position); head.rotation.order = 'YXZ'; head.rotation.set(pp, eul.y, 0); head.updateMatrixWorld();
+  }
+
   // ---------- кадр ----------
   var fresh = true, rafQ = [], rafN = 1, nativeRAF = window.requestAnimationFrame, nativeCAF = window.cancelAnimationFrame;
   function frame() {
     if (!on) return;
     if (!xr) { var hq = headQ(); if (fresh) { cam.quaternion.copy(hq); fresh = false; } else cam.quaternion.slerp(hq, 0.35); cam.updateMatrixWorld(); }   // сглаживание дрожи руки
-    headPano(); gaze();
+    headPano(); placeHead(); gaze();
     if (window.NKPano && NKPano.frame && mode === 'p') NKPano.frame();
     paint();
-    head.position.copy(cam.position); head.quaternion.copy(cam.quaternion); head.updateMatrixWorld();
+    placeHead();
     if (xr) { R.render(scene, cam); return; }
     var w = innerWidth, h = innerHeight; R.setScissorTest(true);
     [[eyeL, -0.032, 0], [eyeR, 0.032, w / 2]].forEach(function (e) {
@@ -322,12 +341,13 @@
     if (R) { R.setAnimationLoop(null); R.xr.enabled = false; }
     patchRAF(false);
     if (window.NKPano && NKPano.vr) NKPano.vr(null);
-    document.documentElement.classList.remove('vr', 'vrx'); tgt = null; mode = '';
+    document.documentElement.classList.remove('vr', 'vrx', 'vrp'); tgt = null; mode = '';
     try { if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen(); } catch (e) {}
     if (wake) { try { wake.release(); } catch (e) {} wake = null; }
   }
-  addEventListener('resize', function () { if (on) size(); });
+  addEventListener('resize', function () { if (!on) return; if (!xr && innerHeight > innerWidth * 1.05) { stop(); return; } size(); });   // телефон поставили вертикально — выходим из VR
+  document.addEventListener('visibilitychange', function () { if (on && document.visibilityState === 'hidden') stop(); });   // свернули программу — тур начнётся заново, VR выключаем
   document.addEventListener('fullscreenchange', function () { if (on && !xr && !document.fullscreenElement && fsWas) stop(); fsWas = !!document.fullscreenElement; });
   var fsWas = false;
-  window.NKVR = { on: start, off: stop, active: function () { return on; }, _look: function (y, p) { dbg.y = y; dbg.p = p; fresh = true; }, _m: function () { return M.toDataURL('image/jpeg', 0.7); }, _state: function () { return { mode: mode, gx: gx, gy: gy, tgt: tgt && (tgt.textContent || tgt.tagName).trim().slice(0, 40) }; } };
+  window.NKVR = { on: start, off: stop, active: function () { return on; }, _look: function (y, p) { dbg.y = y; dbg.p = p; fresh = true; }, _near: function (x, y) { var e = near(x, y, null, 22); return e && (e.textContent || e.tagName).trim().slice(0, 40); }, _m: function () { return M.toDataURL('image/jpeg', 0.7); }, _state: function () { return { mode: mode, gx: gx, gy: gy, tgt: tgt && (tgt.textContent || tgt.tagName).trim().slice(0, 40) }; } };
 })();

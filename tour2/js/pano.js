@@ -532,7 +532,7 @@ window.NKPano = (function () {
   function lim() {
     var sp = !!(cur && SCENES[cur] && SCENES[cur].sph), half = cam.fov / 2;
     var e = Math.max(1.5, Math.atan(H / 2 / r) / D2R - half);                                          // край кадра ровно у края экрана
-    maxP = (sp ? 30 : e) * D2R; minP = -(sp ? 30 : e) * D2R;
+    maxP = (sp ? 30 : e) * D2R; minP = -(sp ? (vrFov ? 12 : 30) : e) * D2R;   // в VR в квартире вниз — меньше: ниже взгляд едет к кнопкам
   }
   function gyroOff() {
     removeEventListener('deviceorientation', onOri); gyAct = false; gyroOn = false; g0 = null; qS = null; vYaw = 0;
@@ -762,5 +762,5 @@ window.NKPano = (function () {
     vrLook = look || null; vrFov = look ? (fov || 80) : 0; if (look) gyroOff(); size();
   }
   function isOn() { return !!(root && root.classList.contains('on')); }
-  return { open: open, close: close, preload: preload, SCENES: SCENES, vr: vr, frame: function () { if (isOn()) draw(); }, isOn: isOn };
+  return { open: open, close: close, preload: preload, SCENES: SCENES, vr: vr, lim: function () { return [minP, maxP]; }, frame: function () { if (isOn()) draw(); }, isOn: isOn };
 })();
