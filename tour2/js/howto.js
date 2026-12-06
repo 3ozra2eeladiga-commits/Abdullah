@@ -7,12 +7,12 @@
     '.hw{position:relative;margin:12px 0 4px;border-radius:18px;background:#ece9e2;overflow:hidden}' +
     '.hw-in{position:absolute;left:0;top:0;transform-origin:0 0}' +
     '.hw *{box-sizing:border-box}.hw-l{position:absolute;inset:0}' +
-    '.hw-cap{position:absolute;left:10px;right:10px;bottom:10px;height:46px;display:flex;align-items:center;gap:10px;padding:0 14px;border-radius:14px;background:#fff;box-shadow:0 4px 14px rgba(0,0,0,.08);font:600 16px/1.15 -apple-system,BlinkMacSystemFont,"SF Pro Text",Onest,sans-serif;color:#1d1d1f;z-index:90}' +
+    '.hw-cap{position:absolute;left:10px;right:10px;bottom:10px;height:46px;display:flex;align-items:center;gap:10px;padding:0 14px;border-radius:14px;background:#fff;box-shadow:0 4px 14px rgba(0,0,0,.08);font:600 16px/1.15 -apple-system,BlinkMacSystemFont,"SF Pro Text",Onest,sans-serif;color:#1d1d1f;z-index:99}' +
     '.hw-cap em{font-style:normal;flex:none;width:26px;height:26px;border-radius:50%;background:#0a84ff;color:#fff;font-size:14px;display:flex;align-items:center;justify-content:center}.hw-cap.ok em{background:#34c759}' +
-    '.hw-tap{position:absolute;width:44px;height:44px;margin:-22px 0 0 -22px;border-radius:50%;background:rgba(255,255,255,.55);border:2px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.15),0 4px 14px rgba(0,0,0,.3);z-index:80;pointer-events:none;opacity:0}' +
-    '.hw-cur{position:absolute;width:22px;height:30px;margin:-2px 0 0 -3px;z-index:80;pointer-events:none;opacity:0}' +
-    '.hw-ring{position:absolute;width:44px;height:44px;margin:-22px 0 0 -22px;border-radius:50%;border:3px solid #0a84ff;z-index:79;pointer-events:none;opacity:0}' +
-    '.hw-hl{position:absolute;border-radius:10px;box-shadow:0 0 0 3px #0a84ff,0 0 16px rgba(10,132,255,.6);z-index:78;pointer-events:none;opacity:0}' +
+    '.hw-tap{position:absolute;width:44px;height:44px;margin:-22px 0 0 -22px;border-radius:50%;background:rgba(255,255,255,.55);border:2px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.15),0 4px 14px rgba(0,0,0,.3);z-index:98;pointer-events:none;opacity:0}' +
+    '.hw-cur{position:absolute;width:22px;height:30px;margin:-2px 0 0 -3px;z-index:98;pointer-events:none;opacity:0}' +
+    '.hw-ring{position:absolute;width:44px;height:44px;margin:-22px 0 0 -22px;border-radius:50%;border:3px solid #0a84ff;z-index:97;pointer-events:none;opacity:0}' +
+    '.hw-hl{position:absolute;border-radius:10px;box-shadow:0 0 0 3px #0a84ff,0 0 16px rgba(10,132,255,.6);z-index:96;pointer-events:none;opacity:0}' +
     // телефон
     '.hw-ph{position:absolute;left:34px;top:14px;width:292px;height:600px;border-radius:46px;background:#111;padding:9px;box-shadow:0 14px 34px rgba(0,0,0,.22),inset 0 0 0 2px #333}' +
     '.hw-sc{position:relative;width:100%;height:100%;border-radius:38px;overflow:hidden;background:#fff;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",Roboto,Onest,sans-serif;color:#111}' +
@@ -197,12 +197,66 @@
     }
   };
 
+
+  // Открыли из Telegram / WhatsApp: «Скопировать ссылку» → открыть Safari / Chrome → вставить ссылку → дальше обычная установка
+  function preScene(andr) {
+    var BR = andr ? 'Chrome' : 'Safari';
+    return {
+      T: 8.6,
+      html: function (T) {
+        var dockIco = andr
+          ? '<i style="background:#34c759"></i><i style="background:#0a84ff"></i><span data-k="pBr" style="width:52px;height:52px;border-radius:50%;background:conic-gradient(#ea4335 0 33%,#fbbc05 0 66%,#34a853 0);display:flex;align-items:center;justify-content:center"><i style="width:22px;height:22px;border-radius:50%;background:#4285f4;border:3px solid #fff"></i></span><i style="background:#ff9f0a"></i>'
+          : '<i style="background:#34c759"></i><span data-k="pBr" style="width:52px;height:52px;border-radius:13px;background:linear-gradient(#fff,#e9eef7);display:flex;align-items:center;justify-content:center;font-size:34px;color:#0a84ff">🧭</span><i style="background:#0a84ff"></i><i style="background:#ff9f0a"></i>';
+        return phoneShell(
+          '<div class="hw-l" style="background:#fff">' +
+            '<div style="position:absolute;left:0;right:0;top:38px;height:44px;display:flex;align-items:center;justify-content:space-between;padding:0 16px;font-size:14px;background:#f6f6f6;border-bottom:1px solid #e5e5ea;z-index:3"><b style="color:#2aabee;font-weight:500">' + T('Закрыть', 'Close') + '</b><span>gradosfera.com</span><b style="color:#2aabee">⋯</b></div>' +
+            '<div class="hw-l hw-pg" style="top:82px"><div class="hw-card" style="top:30px"><div><img src="' + ICO + '" alt="">' + T('Установите тур', 'Install the tour') + '</div>' +
+            '<p style="margin:10px 0 8px;font-size:11.5px;color:#555;line-height:1.35">' + T('Вы открыли тур внутри Telegram / WhatsApp — здесь установить нельзя.', 'You opened the tour inside Telegram / WhatsApp — it can’t be installed here.') + '</p>' +
+            '<span data-k="pCopy" style="display:block;text-align:center;padding:11px;border-radius:12px;background:#0a84ff;color:#fff;font-size:14px;font-weight:600">' + T('Скопировать ссылку', 'Copy link') + '</span></div></div></div>' +
+          '<div class="hw-l hw-home" data-k="pHome"><div class="hw-grid" style="opacity:.9">' + Array(13).join('<div class="hw-ap"><i style="background:rgba(255,255,255,.35)"></i><s>&nbsp;</s></div>') + '</div><div class="hw-dock">' + dockIco + '</div></div>' +
+          '<div class="hw-l" data-k="pBrw" style="background:#fff;opacity:0;z-index:31">' +
+            (andr ? '<div class="hw-abar" style="z-index:3"><span data-k="pBar" style="color:#5f6368">' + T('Введите запрос или URL', 'Search or type URL') + '</span><b>⋮</b></div>'
+                  : '<div class="hw-bar" style="z-index:3"><span data-k="pBar" style="color:#8e8e93">' + T('Поиск или имя сайта', 'Search or enter website') + '</span></div>') +
+            '<div data-k="pPaste" style="position:absolute;' + (andr ? 'left:14px;right:14px;top:96px;border-radius:14px;background:#f1f3f4;padding:12px 14px;font-size:13px;color:#202124' : 'left:70px;bottom:82px;border-radius:10px;background:#1c1c1e;color:#fff;padding:10px 14px;font-size:14px') + ';opacity:0;z-index:4">' +
+            (andr ? T('Ссылка, которую вы скопировали:', 'Link you copied:') + '<br><b style="color:#1a73e8">gradosfera.com/tour2</b>' : T('Вставить и перейти', 'Paste and Go')) + '</div>' +
+            '<div class="hw-l hw-pg" data-k="pLoad" style="opacity:0">' + pageCard(T, andr ? T('телефон', 'phone') : 'iPhone') + '</div></div>');
+      },
+      caps: function (T) {
+        return [[0, 1, T('Нажмите «Скопировать ссылку»', 'Tap “Copy link”')], [1.9, 2, T('Откройте ' + BR, 'Open ' + BR)], [3.9, 3, T('Нажмите на строку адреса', 'Tap the address bar')],
+          [5.3, 4, andr ? T('Нажмите на скопированную ссылку', 'Tap the copied link') : T('«Вставить и перейти»', '“Paste and Go”')], [7.2, '→', T('Тур открылся в ' + BR + '. Дальше:', 'The tour is open in ' + BR + '. Next:')]];
+      },
+      taps: [[0.5, 'pCopy', 1.3], [2.9, 'pBr', 3.5], [4.3, 'pBar', 4.9], [5.9, 'pPaste', 6.6]],
+      render: function (t, E) {
+        var ok = t > 1.3; E.pCopy.textContent = ok ? T0('Скопировано ✓', 'Copied ✓') : T0('Скопировать ссылку', 'Copy link'); E.pCopy.style.background = ok ? '#34c759' : '#0a84ff';
+        E.pHome.style.opacity = seg(t, 1.9, 2.3) * (1 - seg(t, 3.6, 3.9));
+        var b = seg(t, 3.6, 3.9); E.pBrw.style.opacity = b; E.pBrw.style.transform = 'scale(' + (0.9 + 0.1 * b) + ')';
+        E.pPaste.style.opacity = seg(t, 5.0, 5.2) * (1 - seg(t, 6.7, 6.8));
+        if (t > 6.7) { E.pBar.textContent = 'gradosfera.com'; E.pBar.style.color = '#111'; } else { E.pBar.textContent = andr ? T0('Введите запрос или URL', 'Search or type URL') : T0('Поиск или имя сайта', 'Search or enter website'); E.pBar.style.color = '#8e8e93'; }
+        E.pLoad.style.opacity = seg(t, 6.8, 7.2); if (E.st) E.st.style.color = E.pHome.style.opacity > .5 ? '#fff' : '#000';
+      }
+    };
+  }
+  var T0 = function (ru) { return ru; };
+  function chain(P, M) {                                   // сначала сцена «из Telegram», потом обычная установка; номера шагов продолжаются
+    var n = P.caps(function (r) { return r; }).filter(function (c) { return typeof c[1] === 'number'; }).length;
+    return {
+      W: M.W, H: M.H, cursor: M.cursor, T: P.T + M.T,
+      html: function (T) { return M.html(T) + '<div class="hw-l" data-k="preL" style="z-index:60">' + P.html(T) + '</div>'; },
+      caps: function (T) { return P.caps(T).concat(M.caps(T).map(function (c) { return [c[0] + P.T, /^\d+$/.test(c[1]) ? String(+c[1] + n) : c[1], c[2], c[3]]; })); },
+      taps: P.taps.concat(M.taps.map(function (p) { return [p[0] + P.T, p[1], p[2] + P.T, p[3]]; })),
+      render: function (t, E) {
+        var pre = t < P.T; E.preL.style.display = pre ? '' : 'none';
+        if (pre) { E.st = E.preL.querySelector('.hw-st'); P.render(t, E); M.render(0, E); } else { E.st = E.mainSt; M.render(t - P.T, E); }
+      }
+    };
+  }
   var cur = null;
   function mount(host, kind, lang) {
     if (!document.getElementById('hw-css')) { var st = document.createElement('style'); st.id = 'hw-css'; st.textContent = CSS; document.head.appendChild(st); }
     if (cur) { cur.stop(); cur = null; }
-    var S = SC[kind]; if (!S || !host) return;
-    var T = function (ru, en) { return lang === 'en' ? en : ru; };
+    var T = function (ru, en) { return lang === 'en' ? en : ru; }; T0 = T;
+    var pk = /_tg$/.test(kind), S = SC[kind.replace(/_tg$/, '')]; if (!S || !host) return;
+    if (pk) S = chain(preScene(kind === 'android_tg'), S);
     var root = document.createElement('div'); root.className = 'hw';
     var inner = document.createElement('div'); inner.className = 'hw-in'; inner.style.width = S.W + 'px'; inner.style.height = S.H + 'px';
     inner.innerHTML = S.html(T) + '<div class="hw-hl"></div><div class="hw-ring"></div>' + (S.cursor
@@ -210,7 +264,7 @@
       : '<div class="hw-tap"></div>') + '<div class="hw-cap"><em></em><span></span></div>';
     root.appendChild(inner); host.innerHTML = ''; host.appendChild(root);
     var E = {}; [].forEach.call(inner.querySelectorAll('[data-k]'), function (n) { E[n.getAttribute('data-k')] = n; });
-    E.st = inner.querySelector('.hw-st');
+    E.st = E.mainSt = inner.querySelector('.hw-st');
     var hl = inner.querySelector('.hw-hl'), ring = inner.querySelector('.hw-ring'), fin = inner.querySelector(S.cursor ? '.hw-cur' : '.hw-tap'), cap = inner.querySelector('.hw-cap');
     var k = 1;
     function fit() { var w = root.clientWidth || 300; k = w / S.W; inner.style.transform = 'scale(' + k + ')'; root.style.height = Math.round(S.H * k) + 'px'; }
@@ -241,7 +295,7 @@
       if (hr) { hl.style.left = hr.l - 4 + 'px'; hl.style.top = hr.t - 4 + 'px'; hl.style.width = hr.w + 8 + 'px'; hl.style.height = hr.h + 8 + 'px'; hl.style.borderRadius = (hr.w < 70 ? 14 : 9) + 'px'; }
       hl.style.opacity = ha;
       var ci = 0; caps.forEach(function (c, j) { if (t >= c[0]) ci = j; });
-      if (ci !== lastC) { lastC = ci; cap.firstChild.textContent = caps[ci][1]; cap.lastChild.textContent = caps[ci][2]; cap.classList.toggle('ok', !!caps[ci][3]); }
+      if (ci !== lastC) { lastC = ci; cap.firstChild.textContent = String(caps[ci][1]); cap.lastChild.textContent = caps[ci][2]; cap.classList.toggle('ok', !!caps[ci][3]); }
     }
     var raf = 0, t0 = 0, on = true;
     function frame(now) { if (!on) return; if (!t0) t0 = now; if (root.isConnected) { if (!root.clientWidth) { raf = requestAnimationFrame(frame); return; } render(((now - t0) / 1000) % S.T); } raf = requestAnimationFrame(frame); }

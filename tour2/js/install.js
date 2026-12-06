@@ -38,8 +38,8 @@
   function T(ru, en) { return L === 'en' ? en : ru; }
   var LINK = location.origin + location.pathname;          // ссылка на тур — её копируем в Safari
   function demoKind() {                                    // какую анимацию «куда нажимать» показать
-    if (ios) return 'ios';
-    if (android) return samsung ? '' : 'android';
+    if (ios) return inApp ? 'ios_tg' : 'ios';
+    if (android) return samsung ? '' : inApp ? 'android_tg' : 'android';
     if (firefox) return '';
     if (mac && safari) return +((/Version\/(\d+)/.exec(ua) || [0, 17])[1]) < 17 ? '' : 'mac';
     return 'win';
@@ -91,7 +91,8 @@
         step(3, I.home, T('Готово! Тур откроется отдельным окном, значок будет на рабочем столе.', 'Done! The tour opens in its own window, the icon will be on your desktop.'));
     }
     var B = '<b style="color:#1d1d1f;font-weight:600">';
-    var DEMO = demoKind() ? '<div class="ni-demo"></div>' : '';
+    var DEMO = demoKind() ? '<p class="ni-rep">' + T('Чтобы установить тур — <b>повторите то, что на экране</b>:', 'To install the tour — <b>repeat what you see on the screen</b>:') + '</p><div class="ni-demo"></div>' : '';
+    if (/_tg$/.test(demoKind())) steps = steps.replace('<!--D-->', '');   // из Telegram/WhatsApp: анимация сразу сверху — она сама показывает копирование ссылки
     if (steps.indexOf('<!--D-->') >= 0) steps = steps.replace('<!--D-->', '</ol>' + DEMO + '<ol>'); else steps = '</ol>' + DEMO + '<ol>' + steps;
     return '<div class="ni-box" role="dialog" aria-label="' + T('Установить тур', 'Install the tour') + '">' +
       '<button class="ni-lang" type="button">' + T('English', 'Русский') + '</button>' +
@@ -102,7 +103,7 @@
   }
   var dev = ios ? (ipad ? 'iPad' : 'iPhone') : android ? 'телефон' : mac ? 'Mac' : 'компьютер';
   var CSS = '.ni-ok{background:#e9f8ee;border-radius:12px;padding:10px 12px;color:#1d1d1f !important}.ni-had{font-size:13px !important;text-align:center}' +
-    '.ni-box{position:relative}.ni ol:empty{display:none}.ni-demo{margin:4px 0 10px}' +
+    '.ni-box{position:relative}.ni ol:empty{display:none}.ni-demo{margin:4px 0 10px}.ni .ni-rep{margin:14px 0 2px;font-size:17px;line-height:1.3;color:#1d1d1f;text-align:center}.ni .ni-rep b{color:#0071e3}' +
     '.ni .ni-lang{position:absolute;top:14px;right:14px;padding:7px 12px;font-size:13px;border-radius:999px;background:#e8e8ed;color:#1d1d1f}.ni-top{padding-right:78px}' +
     '.ni{--f:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Onest,sans-serif;position:fixed;inset:0;z-index:200;display:flex;align-items:center;justify-content:center;padding:16px;' +
     'background:rgba(20,20,22,.35);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);opacity:0;visibility:hidden;transition:opacity .4s ease,visibility 0s .4s;font-family:var(--f)}' +
