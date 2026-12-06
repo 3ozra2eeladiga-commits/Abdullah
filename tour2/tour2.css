@@ -395,3 +395,4 @@ html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}
 #sky.fit{background:#1a1d24 url(f/bg4.jpg?v=1) center/auto calc(56.25vw * var(--fk,1)) no-repeat}
 body.night #sky.fit{background-image:url(f/n_bg4.jpg?v=1)}
 #sky.fit .fly{-webkit-mask-image:linear-gradient(90deg,transparent,#000 9%,#000 91%,transparent);mask-image:linear-gradient(90deg,transparent,#000 9%,#000 91%,transparent)}
+#sky .fly,#sky .apts{cursor:pointer}

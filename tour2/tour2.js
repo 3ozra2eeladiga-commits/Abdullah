@@ -201,7 +201,7 @@
   // хостинг сайта они не нагружают; один раз скачались — дальше лежат в памяти телефона
   var CDN = /(^|\.)gradosfera\.com$/.test(location.hostname) ? 'https://186-246-61-173.sslip.io/preview/tour2/' : '';
   window.NK_CDN = CDN;
-  var FV = '?v=82';
+  var FV = '?v=83';
   var Fly = (function () {
     // Два видео-слоя (А/Б): следующий кусок грузится в скрытый слой и показывается, только когда его кадр реально нарисован.
     // Все куски заранее скачиваются в память по очереди (iPhone сам заранее не грузит) — поэтому нажатие срабатывает сразу.
@@ -581,6 +581,11 @@
       if (!e.target.closest('.pin')) tip.classList.remove('on');
       if (!e.target.closest('#apts polygon, #aptCard, #aptLeg, #plan')) aptClear();   // тап в любое другое место — карточка и клетки исчезают
     });
+    // iPhone: тап по небу/кадру надёжно ловим и через касание (на iOS «click» по пустому месту иногда не приходит)
+    var tX = 0, tY = 0, tM = false;
+    sky.addEventListener('touchstart', function (e) { var t = e.touches[0]; tX = t.clientX; tY = t.clientY; tM = false; }, { passive: true });
+    sky.addEventListener('touchmove', function (e) { var t = e.touches[0]; if (Math.abs(t.clientX - tX) + Math.abs(t.clientY - tY) > 12) tM = true; }, { passive: true });
+    sky.addEventListener('touchend', function (e) { if (!tM && !e.target.closest('#apts polygon, #aptCard, #aptLeg, #plan, button, .pin')) aptClear(); }, { passive: true });
     window.addEventListener('resize', function () { if (sky.classList.contains('fit') || (NODES[cur] && NODES[cur].apts && $('apts').classList.contains('on'))) fitSet(1); placePins(); });
     load();
     return { prep: prep, start: start, stop: stop };
