@@ -32,51 +32,66 @@
     ok: '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>'
   };
   function step(n, icon, html) { return '<li><span class="ni-n">' + n + '</span><span class="ni-i">' + icon + '</span><span class="ni-t">' + html + '</span></li>'; }
-  var LAST = function (n) { return step(n, I.home, 'Готово! На главном экране появится значок <b>«Новый Квартал»</b>. Открывайте тур <b>только с него</b> — на весь экран, без загрузки.'); };
-  var steps = '', note = '';
+  // язык окна: русский или английский (кнопка вверху окна; по умолчанию — язык телефона/компьютера)
+  var L = 'ru';
+  try { L = localStorage.getItem('nk-lang') || (/^(ru|uk|be|kk|ky|uz|tg|az|hy|ka)/i.test(navigator.language || 'ru') ? 'ru' : 'en'); } catch (e) {}
+  function T(ru, en) { return L === 'en' ? en : ru; }
   var LINK = location.origin + location.pathname;          // ссылка на тур — её копируем в Safari
-  var COPY = '<span class="ni-link"><span class="ni-url">' + LINK.replace(/^https?:\/\//, '') + '</span><button class="ni-copy" type="button">Скопировать ссылку</button></span>';
-  // ссылку чаще всего присылают в Telegram / WhatsApp — оттуда сразу открываем в настоящем браузере одной кнопкой
-  var SAFARI = '<a class="ni-open" href="x-safari-' + LINK + '">Открыть в Safari</a>';   // iOS 17+: из Telegram/Instagram сразу в Safari
-  var CHROME = '<a class="ni-open" href="intent://' + LINK.replace(/^https?:\/\//, '') + '#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=' + encodeURIComponent(LINK) + ';end">Открыть в Chrome</a>';
-  if (ios && inApp) {
-    steps = step(1, I.dots, 'Вы открыли тур внутри Telegram / WhatsApp / Instagram — здесь установить нельзя. Нажмите <b>«Открыть в Safari»</b>:' + SAFARI + '<small>Не открылось? Нажмите «Скопировать ссылку», откройте <b>Safari</b> и вставьте ссылку в строку адреса.</small>' + COPY) +
-      step(2, I.share, 'Тур откроется в <b>Safari</b>.') +
-      step(3, I.share, 'В Safari нажмите <b>«Поделиться»</b> — квадрат со стрелкой вверх.') +
-      step(4, I.plus, 'Пролистайте вниз и нажмите <b>«На экран „Домой“»</b>, потом <b>«Добавить»</b>.') + LAST(5);
-  } else if (ios && !iosOther) {
-    steps = step(1, I.share, (ipad ? 'Нажмите кнопку <b>«Поделиться»</b> — квадрат со стрелкой вверх, <b>справа вверху</b>.' : 'Нажмите кнопку <b>«Поделиться»</b> — квадрат со стрелкой вверх, <b>внизу экрана</b>.') + '<small>Не видно кнопки? Нажмите <b>⋯</b> рядом с адресом сайта, там будет «Поделиться». Открыли ссылку из Telegram или WhatsApp и кнопки «На экран „Домой“» нет — скопируйте ссылку, откройте тур в Safari:' + SAFARI + 'или скопируйте ссылку и вставьте её в Safari:' + COPY + '</small>') +
-      step(2, I.plus, 'Пролистайте список вниз и нажмите <b>«На экран „Домой“»</b>.') +
-      step(3, I.ok, 'Справа вверху нажмите <b>«Добавить»</b>.') + LAST(4);
-  } else if (iosOther) {
-    steps = step(1, I.share, 'Нажмите значок <b>«Поделиться»</b> (квадрат со стрелкой) — <b>справа в строке с адресом</b>.<small>Если его нет — откройте эту страницу в <b>Safari</b>.</small>') +
-      step(2, I.plus, 'Нажмите <b>«На экран „Домой“»</b>.') + step(3, I.ok, 'Нажмите <b>«Добавить»</b>.') + LAST(4);
-  } else if (android && inApp) {
-    steps = step(1, I.dots, 'Вы открыли тур внутри Telegram / WhatsApp / Instagram — здесь установить нельзя. Нажмите <b>«Открыть в Chrome»</b>:' + CHROME + '<small>Не открылось? Нажмите <b>⋮</b> справа вверху → <b>«Открыть в браузере»</b>. Или скопируйте ссылку и вставьте её в Chrome:</small>' + COPY) +
-      step(2, I.dots, 'В Chrome нажмите <b>⋮</b> справа вверху → <b>«Установить приложение»</b> или <b>«Добавить на главный экран»</b>.') +
-      step(3, I.ok, 'Нажмите <b>«Установить»</b>.') + LAST(4);
-  } else if (android && samsung) {
-    steps = step(1, I.menu, 'Нажмите <b>☰ (три полоски)</b> — <b>внизу справа</b>.') +
-      step(2, I.plus, 'Нажмите <b>«Добавить страницу на»</b> → <b>«Главный экран»</b>.') + step(3, I.ok, 'Нажмите <b>«Добавить»</b>.') + LAST(4);
-  } else if (android) {
-    steps = step(1, I.dots, 'Нажмите <b>⋮ (три точки)</b> — <b>справа вверху</b>' + (yandex ? ' или внизу' : '') + '.') +
-      step(2, I.plus, 'Нажмите <b>«Установить приложение»</b> или <b>«Добавить на главный экран»</b>.') +
-      step(3, I.ok, 'Нажмите <b>«Установить»</b>.') + LAST(4);
-  } else if (mac && safari && +((/Version\/(\d+)/.exec(ua) || [0, 17])[1]) < 17) {
-    note = 'Эта версия Safari не умеет устанавливать программы с сайта. Откройте эту страницу в <b>Google Chrome</b> — там справа в строке адреса будет значок <b>«Установить»</b>. Или обновите macOS до версии 14 и новее.';
-  } else if (mac && safari) {
-    steps = step(1, I.menu, 'Вверху экрана нажмите меню <b>«Файл»</b>.') +
-      step(2, I.plus, 'Нажмите <b>«Добавить в Dock»</b>.') + step(3, I.ok, 'Нажмите <b>«Добавить»</b>.') +
-      step(4, I.home, 'Готово! Значок <b>«Новый Квартал»</b> — в Dock внизу экрана. Открывайте тур с него.');
-  } else if (firefox) {
-    note = 'Firefox не умеет устанавливать программы с сайта. Откройте эту страницу в <b>' + (android ? 'Chrome' : mac ? 'Safari или Chrome' : 'Edge или Chrome') + '</b> и установите тур оттуда.' + COPY;
-  } else {
-    steps = step(1, I.inst, 'Справа в строке с адресом нажмите значок <b>«Установить»</b> (монитор со стрелкой).<small>Нет значка? Нажмите <b>⋮</b> справа вверху → <b>«Установить»</b> (или «Приложения» → «Установить»).</small>') +
-      step(2, I.ok, 'Нажмите <b>«Установить»</b>.') +
-      step(3, I.home, 'Готово! Тур откроется отдельным окном, значок будет на рабочем столе.');
+  function texts() {
+    var dv = ios ? (ipad ? 'iPad' : 'iPhone') : android ? T('телефон', 'phone') : mac ? 'Mac' : T('компьютер', 'computer');
+    var LAST = function (n) { return step(n, I.home, T('Готово! На главном экране появится значок <b>«Новый Квартал»</b>. Открывайте тур <b>только с него</b> — на весь экран, без загрузки.', 'Done! The <b>“Новый Квартал”</b> icon will appear on your home screen. Always open the tour <b>from this icon</b> — full screen, no loading.')); };
+    var steps = '', note = '';
+    var COPY = '<span class="ni-link"><span class="ni-url">' + LINK.replace(/^https?:\/\//, '') + '</span><button class="ni-copy" type="button">' + T('Скопировать ссылку', 'Copy link') + '</button></span>';
+    // ссылку чаще всего присылают в Telegram / WhatsApp — оттуда сразу открываем в настоящем браузере одной кнопкой
+    var SAFARI = '<a class="ni-open" href="x-safari-' + LINK + '">' + T('Открыть в Safari', 'Open in Safari') + '</a>';   // iOS 17+: из Telegram/Instagram сразу в Safari
+    var CHROME = '<a class="ni-open" href="intent://' + LINK.replace(/^https?:\/\//, '') + '#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=' + encodeURIComponent(LINK) + ';end">' + T('Открыть в Chrome', 'Open in Chrome') + '</a>';
+    if (ios && inApp) {
+      steps = step(1, I.dots, T('Вы открыли тур внутри Telegram / WhatsApp / Instagram — здесь установить нельзя. Нажмите <b>«Открыть в Safari»</b>:', 'You opened the tour inside Telegram / WhatsApp / Instagram — it can’t be installed from here. Tap <b>“Open in Safari”</b>:') + SAFARI + '<small>' + T('Не открылось? Нажмите «Скопировать ссылку», откройте <b>Safari</b> и вставьте ссылку в строку адреса.', 'Didn’t open? Tap “Copy link”, open <b>Safari</b> and paste the link into the address bar.') + '</small>' + COPY) +
+        step(2, I.share, T('Тур откроется в <b>Safari</b>.', 'The tour opens in <b>Safari</b>.')) +
+        step(3, I.share, T('В Safari нажмите <b>«Поделиться»</b> — квадрат со стрелкой вверх.', 'In Safari tap <b>“Share”</b> — the square with an arrow pointing up.')) +
+        step(4, I.plus, T('Пролистайте вниз и нажмите <b>«На экран „Домой“»</b>, потом <b>«Добавить»</b>.', 'Scroll down, tap <b>“Add to Home Screen”</b>, then <b>“Add”</b>.')) + LAST(5);
+    } else if (ios && !iosOther) {
+      steps = step(1, I.share, (ipad ? T('Нажмите кнопку <b>«Поделиться»</b> — квадрат со стрелкой вверх, <b>справа вверху</b>.', 'Tap <b>“Share”</b> — the square with an arrow pointing up, <b>top right</b>.') : T('Нажмите кнопку <b>«Поделиться»</b> — квадрат со стрелкой вверх, <b>внизу экрана</b>.', 'Tap <b>“Share”</b> — the square with an arrow pointing up, <b>at the bottom of the screen</b>.')) + '<small>' + T('Не видно кнопки? Нажмите <b>⋯</b> рядом с адресом сайта, там будет «Поделиться». Открыли ссылку из Telegram или WhatsApp и кнопки «На экран „Домой“» нет — откройте тур в Safari:', 'Don’t see it? Tap <b>⋯</b> next to the website address — “Share” is there. Opened the link from Telegram or WhatsApp and there’s no “Add to Home Screen”? Open the tour in Safari:') + SAFARI + T('или скопируйте ссылку и вставьте её в Safari:', 'or copy the link and paste it into Safari:') + COPY + '</small>') +
+        step(2, I.plus, T('Пролистайте список вниз и нажмите <b>«На экран „Домой“»</b>.', 'Scroll down and tap <b>“Add to Home Screen”</b>.')) +
+        step(3, I.ok, T('Справа вверху нажмите <b>«Добавить»</b>.', 'Tap <b>“Add”</b> in the top right.')) + LAST(4);
+    } else if (iosOther) {
+      steps = step(1, I.share, T('Нажмите значок <b>«Поделиться»</b> (квадрат со стрелкой) — <b>справа в строке с адресом</b>.<small>Если его нет — откройте эту страницу в <b>Safari</b>.</small>', 'Tap the <b>“Share”</b> icon (square with an arrow) — <b>on the right of the address bar</b>.<small>Not there? Open this page in <b>Safari</b>.</small>')) +
+        step(2, I.plus, T('Нажмите <b>«На экран „Домой“»</b>.', 'Tap <b>“Add to Home Screen”</b>.')) + step(3, I.ok, T('Нажмите <b>«Добавить»</b>.', 'Tap <b>“Add”</b>.')) + LAST(4);
+    } else if (android && inApp) {
+      steps = step(1, I.dots, T('Вы открыли тур внутри Telegram / WhatsApp / Instagram — здесь установить нельзя. Нажмите <b>«Открыть в Chrome»</b>:', 'You opened the tour inside Telegram / WhatsApp / Instagram — it can’t be installed from here. Tap <b>“Open in Chrome”</b>:') + CHROME + '<small>' + T('Не открылось? Нажмите <b>⋮</b> справа вверху → <b>«Открыть в браузере»</b>. Или скопируйте ссылку и вставьте её в Chrome:', 'Didn’t open? Tap <b>⋮</b> top right → <b>“Open in browser”</b>. Or copy the link and paste it into Chrome:') + '</small>' + COPY) +
+        step(2, I.dots, T('В Chrome нажмите <b>⋮</b> справа вверху → <b>«Установить приложение»</b> или <b>«Добавить на главный экран»</b>.', 'In Chrome tap <b>⋮</b> top right → <b>“Install app”</b> or <b>“Add to Home screen”</b>.')) +
+        step(3, I.ok, T('Нажмите <b>«Установить»</b>.', 'Tap <b>“Install”</b>.')) + LAST(4);
+    } else if (android && samsung) {
+      steps = step(1, I.menu, T('Нажмите <b>☰ (три полоски)</b> — <b>внизу справа</b>.', 'Tap <b>☰ (three lines)</b> — <b>bottom right</b>.')) +
+        step(2, I.plus, T('Нажмите <b>«Добавить страницу на»</b> → <b>«Главный экран»</b>.', 'Tap <b>“Add page to”</b> → <b>“Home screen”</b>.')) + step(3, I.ok, T('Нажмите <b>«Добавить»</b>.', 'Tap <b>“Add”</b>.')) + LAST(4);
+    } else if (android) {
+      steps = step(1, I.dots, T('Нажмите <b>⋮ (три точки)</b> — <b>справа вверху</b>' + (yandex ? ' или внизу' : '') + '.', 'Tap <b>⋮ (three dots)</b> — <b>top right</b>' + (yandex ? ' or at the bottom' : '') + '.')) +
+        step(2, I.plus, T('Нажмите <b>«Установить приложение»</b> или <b>«Добавить на главный экран»</b>.', 'Tap <b>“Install app”</b> or <b>“Add to Home screen”</b>.')) +
+        step(3, I.ok, T('Нажмите <b>«Установить»</b>.', 'Tap <b>“Install”</b>.')) + LAST(4);
+    } else if (mac && safari && +((/Version\/(\d+)/.exec(ua) || [0, 17])[1]) < 17) {
+      note = T('Эта версия Safari не умеет устанавливать программы с сайта. Откройте эту страницу в <b>Google Chrome</b> — там справа в строке адреса будет значок <b>«Установить»</b>. Или обновите macOS до версии 14 и новее.', 'This Safari version can’t install web apps. Open this page in <b>Google Chrome</b> — there will be an <b>“Install”</b> icon on the right of the address bar. Or update macOS to version 14 or newer.');
+    } else if (mac && safari) {
+      steps = step(1, I.menu, T('Вверху экрана нажмите меню <b>«Файл»</b>.', 'At the top of the screen click the <b>“File”</b> menu.')) +
+        step(2, I.plus, T('Нажмите <b>«Добавить в Dock»</b>.', 'Click <b>“Add to Dock”</b>.')) + step(3, I.ok, T('Нажмите <b>«Добавить»</b>.', 'Click <b>“Add”</b>.')) +
+        step(4, I.home, T('Готово! Значок <b>«Новый Квартал»</b> — в Dock внизу экрана. Открывайте тур с него.', 'Done! The <b>“Новый Квартал”</b> icon is in the Dock at the bottom of the screen. Open the tour from it.'));
+    } else if (firefox) {
+      note = T('Firefox не умеет устанавливать программы с сайта. Откройте эту страницу в <b>', 'Firefox can’t install web apps. Open this page in <b>') + (android ? 'Chrome' : mac ? T('Safari или Chrome', 'Safari or Chrome') : T('Edge или Chrome', 'Edge or Chrome')) + T('</b> и установите тур оттуда.', '</b> and install the tour from there.') + COPY;
+    } else {
+      steps = step(1, I.inst, T('Справа в строке с адресом нажмите значок <b>«Установить»</b> (монитор со стрелкой).<small>Нет значка? Нажмите <b>⋮</b> справа вверху → <b>«Установить»</b> (или «Приложения» → «Установить»).</small>', 'On the right of the address bar click the <b>“Install”</b> icon (a monitor with an arrow).<small>No icon? Click <b>⋮</b> top right → <b>“Install”</b> (or “Apps” → “Install”).</small>')) +
+        step(2, I.ok, T('Нажмите <b>«Установить»</b>.', 'Click <b>“Install”</b>.')) +
+        step(3, I.home, T('Готово! Тур откроется отдельным окном, значок будет на рабочем столе.', 'Done! The tour opens in its own window, the icon will be on your desktop.'));
+    }
+    var B = '<b style="color:#1d1d1f;font-weight:600">';
+    return '<div class="ni-box" role="dialog" aria-label="' + T('Установить тур', 'Install the tour') + '">' +
+      '<button class="ni-lang" type="button">' + T('English', 'Русский') + '</button>' +
+      '<div class="ni-top"><img src="m/icon-180.png" alt=""><h3>' + T('Установите тур на свой ', 'Install the tour on your ') + dv + '</h3></div>' +
+      '<p>' + T('Тур работает ' + B + 'только как программа</b> — на весь экран и сразу, без загрузки. Установка бесплатная и займёт 10 секунд.', 'The tour works ' + B + 'only as an app</b> — full screen and instant, no loading. Installing is free and takes 10 seconds.') + '</p>' +
+      (note ? '<p>' + note + '</p>' : '<div class="ni-auto" hidden><div class="ni-btns"><button class="ni-go">' + T('Установить', 'Install') + '</button></div><p style="text-align:center;font-size:13px">' + T('Нажмите «Установить» — и ещё раз «Установить» в окошке.', 'Tap “Install” — and “Install” once more in the pop-up.') + '</p></div><ol>' + steps + '</ol>') +
+      '<p class="ni-ok" hidden></p><p class="ni-had">' + T('Уже установили? Откройте тур значком ', 'Already installed? Open the tour with the ') + B + '«Новый Квартал»</b> ' + T(mac ? 'в Dock или в Launchpad' : dv === 'компьютер' ? 'на рабочем столе или в меню «Пуск»' : 'на экране телефона', mac ? 'icon in the Dock or Launchpad' : dv === 'computer' ? 'icon on your desktop or in the Start menu' : 'icon on your home screen') + '.</p></div>';
   }
-
+  var dev = ios ? (ipad ? 'iPad' : 'iPhone') : android ? 'телефон' : mac ? 'Mac' : 'компьютер';
   var CSS = '.ni-ok{background:#e9f8ee;border-radius:12px;padding:10px 12px;color:#1d1d1f !important}.ni-had{font-size:13px !important;text-align:center}' +
+    '.ni-box{position:relative}.ni .ni-lang{position:absolute;top:14px;right:14px;padding:7px 12px;font-size:13px;border-radius:999px;background:#e8e8ed;color:#1d1d1f}.ni-top{padding-right:78px}' +
     '.ni{--f:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Onest,sans-serif;position:fixed;inset:0;z-index:200;display:flex;align-items:center;justify-content:center;padding:16px;' +
     'background:rgba(20,20,22,.35);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);opacity:0;visibility:hidden;transition:opacity .4s ease,visibility 0s .4s;font-family:var(--f)}' +
     '.ni.on{opacity:1;visibility:visible;transition:opacity .4s ease}' +
@@ -103,11 +118,13 @@
   var st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
 
   var box = document.createElement('div'); box.className = 'ni';
-  box.innerHTML = '<div class="ni-box" role="dialog" aria-label="Установить тур">' +
-    '<div class="ni-top"><img src="m/icon-180.png" alt=""><h3>Установите тур на ' + (dev === 'компьютер' || dev === 'Mac' ? 'свой ' + dev : 'свой ' + dev) + '</h3></div>' +
-    '<p>Тур работает <b style="color:#1d1d1f;font-weight:600">только как программа</b> — на весь экран и сразу, без загрузки. Установка бесплатная и займёт 10 секунд.</p>' +
-    (note ? '<p>' + note + '</p>' : '<div class="ni-auto" hidden><div class="ni-btns"><button class="ni-go">Установить</button></div><p style="text-align:center;font-size:13px">Нажмите «Установить» — и ещё раз «Установить» в окошке.</p></div><ol>' + steps + '</ol>') +
-    '<p class="ni-ok" hidden></p><p class="ni-had">Уже установили? Откройте тур значком <b style="color:#1d1d1f;font-weight:600">«Новый Квартал»</b> ' + (dev === 'Mac' ? 'в Dock или в Launchpad' : dev === 'компьютер' ? 'на рабочем столе или в меню «Пуск»' : 'на экране телефона') + '.</p></div>';
+  var autoOn = false, gone = false;
+  function build() {                                      // окно на выбранном языке; состояние (кнопка «Установить», «установлено») сохраняется
+    box.innerHTML = texts();
+    if (autoOn) { var a = box.querySelector('.ni-auto'); if (a) a.hidden = false; var ol = box.querySelector('ol'); if (ol) ol.style.display = 'none'; }
+    if (gone) showOk();
+  }
+  build();
   var chip = document.createElement('button'); chip.className = 'ni-chip'; chip.innerHTML = '＋ Установить тур на ' + dev + ' <b>Как?</b>';
   var arrow = document.createElement('div'); arrow.className = 'ni-arrow'; arrow.textContent = '↓';
   function add() { document.body.appendChild(box); document.body.appendChild(chip); document.body.appendChild(arrow); }
@@ -121,25 +138,25 @@
   function point() {                                        // iPhone в Safari: стрелка прямо на кнопку «Поделиться» внизу
     if (ios && !iosOther && !ipad) { arrow.style.left = 'calc(50% - 23px)'; arrow.style.bottom = 'max(8px, env(safe-area-inset-bottom))'; arrow.classList.add('on'); }
   }
-  var gone = false;
-  function never() {                                       // установили: окно остаётся (тур во вкладке не открывается) — говорим, где значок
-    gone = true; mark(); chip.classList.remove('on');
-    var ok = box.querySelector('.ni-ok'); if (ok) { ok.hidden = false; ok.innerHTML = '<b style="color:#1d1d1f;font-weight:600">✓ Тур установлен.</b> Откройте его значком «Новый Квартал» ' + (dev === 'Mac' ? 'в Dock или в Launchpad' : dev === 'компьютер' ? 'на рабочем столе' : 'на экране') + '.'; }
+  function showOk() {
+    var ok = box.querySelector('.ni-ok'); if (ok) { ok.hidden = false; ok.innerHTML = '<b style="color:#1d1d1f;font-weight:600">' + T('✓ Тур установлен.', '✓ The tour is installed.') + '</b> ' + T('Откройте его значком «Новый Квартал» ' + (mac ? 'в Dock или в Launchpad' : dev === 'компьютер' ? 'на рабочем столе' : 'на экране') + '.', 'Open it with the “Новый Квартал” icon ' + (mac ? 'in the Dock or Launchpad' : dev === 'компьютер' ? 'on your desktop' : 'on your home screen') + '.'); }
     var a = box.querySelector('.ni-auto'); if (a) a.hidden = true;
   }
+  function never() { gone = true; autoOn = false; mark(); chip.classList.remove('on'); showOk(); }   // установили: окно остаётся (тур во вкладке не открывается) — говорим, где значок
   box.addEventListener('click', function (e) {
-    if (e.target.closest('.ni-copy')) copyLink(e.target.closest('.ni-copy'));
+    if (e.target.closest('.ni-lang')) { L = L === 'en' ? 'ru' : 'en'; try { localStorage.setItem('nk-lang', L); } catch (x) {} build(); }
+    else if (e.target.closest('.ni-copy')) copyLink(e.target.closest('.ni-copy'));
     else if (e.target.closest('.ni-go') && deferred) {
       deferred.prompt(); deferred.userChoice.then(function (c) { if (c && c.outcome === 'accepted') never(); }).catch(function () {}); deferred = null;
     }
   });
   function copyLink(b) {                                    // копируем ссылку; если буфер недоступен — выделяем текст, чтобы скопировать вручную
-    function ok() { b.textContent = 'Скопировано ✓ Теперь откройте Safari'; b.classList.add('ok'); }
+    function ok() { b.textContent = T('Скопировано ✓ Теперь откройте ', 'Copied ✓ Now open ') + (android ? 'Chrome' : 'Safari'); b.classList.add('ok'); }
     function manual() {
       var t = document.createElement('textarea'); t.value = LINK; t.setAttribute('readonly', ''); t.style.cssText = 'position:fixed;top:0;left:0;opacity:0';
       document.body.appendChild(t); t.select(); t.setSelectionRange(0, LINK.length);
       var done = false; try { done = document.execCommand('copy'); } catch (x) {} document.body.removeChild(t);
-      if (done) ok(); else { var u = b.parentNode.querySelector('.ni-url'); if (u && window.getSelection) { var r = document.createRange(); r.selectNodeContents(u); var sel = getSelection(); sel.removeAllRanges(); sel.addRange(r); } b.textContent = 'Нажмите на ссылку и выберите «Скопировать»'; }
+      if (done) ok(); else { var u = b.parentNode.querySelector('.ni-url'); if (u && window.getSelection) { var r = document.createRange(); r.selectNodeContents(u); var sel = getSelection(); sel.removeAllRanges(); sel.addRange(r); } b.textContent = T('Нажмите на ссылку и выберите «Скопировать»', 'Tap the link and choose “Copy”'); }
     }
     if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(LINK).then(ok, manual); else manual();
   }
@@ -149,8 +166,7 @@
   var deferred = null;
   window.addEventListener('beforeinstallprompt', function (e) {
     e.preventDefault(); deferred = e;
-    var a = box.querySelector('.ni-auto'); if (a) { a.hidden = false; var ol = box.querySelector('ol'); if (ol) ol.style.display = 'none'; }
-    var h = box.querySelector('.ni-auto + ol'); if (h) h.style.display = 'none';
+    if (!gone) { autoOn = true; build(); }
   });
   window.addEventListener('appinstalled', never);
   // Android Chrome: если уже установлен — не показываем
