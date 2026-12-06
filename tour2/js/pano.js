@@ -707,7 +707,7 @@ window.NKPano = (function () {
   var vrLook = null, vrFov = 0;
   function loop() { raf = requestAnimationFrame(loop); draw(); }
   function draw() {
-    if (vrLook) { yaw += vrLook.dy; vrLook.dy = 0; pitch = Math.max(-1.2, Math.min(1.2, vrLook.p)); }
+    if (vrLook) { yaw += vrLook.dy; vrLook.dy = 0; pitch = Math.max(minP, Math.min(maxP, vrLook.p)); }   // ниже/выше края снимка не пускаем — пол не смазывается
     else if (gyroOn) {
       if (!qS) qS = qT.clone(); else qS.slerp(qT, 0.1);           // сглаживание: дрожь руки не видна
       eul2.setFromQuaternion(qS, 'YXZ');

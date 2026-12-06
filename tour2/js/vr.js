@@ -13,7 +13,7 @@
   var q0 = new T.Quaternion(), q1 = new T.Quaternion(-Math.sqrt(0.5), 0, 0, Math.sqrt(0.5)), ori = null, gotOri = false;
   var ray = new T.Raycaster(), fwd = new T.Vector3(), lastYaw = null;
   var tgt = null, tgtT = 0, cool = 0, gx = -1, gy = -1, wake = null, rng = document.createRange();
-  var btn, ex, tip, tipT = 0;
+  var btn, ex, qb = null, tip, tipT = 0;
   var TXT = { ru: ['VR-очки', 'Выйти из VR', 'Смотрите на кнопку — через секунду она нажмётся'],
               en: ['VR headset', 'Exit VR', 'Look at a button — it clicks in a second'] };
   function tx(i) { return TXT[window.NKLang === 'en' ? 'en' : 'ru'][i]; }
@@ -28,6 +28,7 @@
     '#vrX,#vrT{position:fixed;left:50%;transform:translateX(-50%);z-index:60;display:none;color:#fff;font:600 15px/1 Onest,-apple-system,sans-serif;border-radius:999px;white-space:nowrap}' +
     '#vrX{top:14px;padding:13px 22px;border:0;background:rgba(20,22,28,.72);box-shadow:inset 0 0 0 1px rgba(255,255,255,.3)}' +
     '#vrT{bottom:18%;padding:12px 20px;background:rgba(20,22,28,.72);font-weight:500;transition:opacity .6s}' +
+    '#vrQ{position:fixed;z-index:2147483001;left:max(10px,env(safe-area-inset-left));top:max(10px,env(safe-area-inset-top));width:44px;height:44px;border-radius:50%;border:0;background:rgba(255,255,255,.16);color:#fff;font:400 20px/44px -apple-system,sans-serif;display:none;cursor:pointer;-webkit-tap-highlight-color:transparent}html.vr:not(.vrx) #vrQ{display:block}' +
     'html.vr #vrX,html.vr #vrT{display:block}#vrT.off{opacity:0}html.vr .pano-gyro,html.vr .pano-hint{display:none!important}';
   document.head.appendChild(st);
   function mkBtn() {
@@ -39,6 +40,8 @@
     if (after && after.parentNode) after.parentNode.insertBefore(btn, after.nextSibling); else document.body.appendChild(btn);
     ex = document.createElement('button'); ex.id = 'vrX'; ex.type = 'button'; ex.textContent = '✕ ' + tx(1);
     ex.addEventListener('click', function (e) { e.stopPropagation(); stop(); });
+    qb = document.createElement('button'); qb.id = 'vrQ'; qb.type = 'button'; qb.textContent = '✕'; qb.setAttribute('aria-label', tx(1));
+    qb.addEventListener('click', function (e) { e.stopPropagation(); stop(); }); document.body.appendChild(qb);
     tip = document.createElement('div'); tip.id = 'vrT';
     document.body.appendChild(ex); document.body.appendChild(tip);
   }
@@ -59,7 +62,7 @@
     var mat = new T.MeshBasicMaterial({ map: tex, toneMapped: false });
     flat = new T.Mesh(new T.BufferGeometry(), mat); scene.add(flat);
     hp = new T.Mesh(new T.PlaneGeometry(1, 1), mat); head = new T.Group(); head.add(hp); scene.add(head);
-    cv.addEventListener('click', function (e) { e.preventDefault(); if (tgt) fire(tgt); });   // кнопка на очках-коробке = касание экрана
+    cv.addEventListener('click', tap);
     if (navigator.xr) {
       [0, 1].forEach(function (i) { var c = R.xr.getController(i); c.addEventListener('select', function () { if (tgt) fire(tgt); }); scene.add(c); });
     }
@@ -91,8 +94,10 @@
     if (gotOri) oriQ(qHead); else qHead.setFromEuler(eul.set(dbg.p, dbg.y, 0, 'YXZ'));
     return qHead;
   }
-  function recenter() {                              // экран — прямо перед взглядом (только поворот по горизонтали)
-    var q = headQ(); eul.setFromQuaternion(q, 'YXZ'); flat.rotation.set(0, eul.y, 0); flat.updateMatrixWorld();
+  var p0 = 0;
+  function recenter() {                              // экран — прямо перед взглядом: и по сторонам, и по наклону (телефон в руке смотрит чуть вниз)
+    eul.setFromQuaternion(cam.quaternion, 'YXZ'); p0 = Math.max(-0.8, Math.min(0.8, eul.x));
+    flat.rotation.order = 'YXZ'; flat.rotation.set(p0, eul.y, 0); flat.updateMatrixWorld();
   }
 
   // ---------- копия страницы в картинку экрана ----------
@@ -144,7 +149,7 @@
     mx.setTransform(sc, 0, 0, sc, 0, 0);
   }
   function walk(e, a) {
-    if (e === cv || e === btn) return;
+    if (e === cv || e === btn || e === qb) return;
     var cs = getComputedStyle(e); if (cs.display === 'none' || cs.visibility === 'hidden' && !e.children.length) return;
     a *= parseFloat(cs.opacity); if (a < 0.02) return;
     var tg = e.tagName, r = e.getBoundingClientRect(), shown = cs.visibility !== 'hidden';
@@ -160,10 +165,13 @@
       if (tg === 'svg') { svg(e, a); return; }
     }
     if (tg === 'svg' || tg === 'SCRIPT' || tg === 'STYLE') return;
+    var kids = [], zs = false;
     for (var n = e.firstChild; n; n = n.nextSibling) {
       if (n.nodeType === 3) { if (shown) text(n, cs, a); }
-      else if (n.nodeType === 1) walk(n, a);
+      else if (n.nodeType === 1) { var c = getComputedStyle(n), z = c.position !== 'static' && c.zIndex !== 'auto' ? +c.zIndex || 0 : 0; if (z) zs = true; kids.push([z, n]); }
     }
+    if (zs) kids.sort(function (x, y) { return x[0] - y[0]; });        // слои как на экране: выше z-index — рисуем позже
+    for (var i = 0; i < kids.length; i++) walk(kids[i][1], a);
   }
   function paint() {
     mx.setTransform(1, 0, 0, 1, 0, 0); mx.globalAlpha = 1; mx.fillStyle = '#000'; mx.fillRect(0, 0, MW, MH);
@@ -177,12 +185,25 @@
       mx.globalAlpha = 1; mx.fillStyle = '#fff'; mx.strokeStyle = 'rgba(0,0,0,.45)'; mx.lineWidth = 2;
       mx.beginPath(); mx.arc(gx, gy, 5, 0, 7); mx.fill(); mx.stroke();
       if (tgt) {
-        var k = Math.max(0, Math.min(1, (performance.now() - tgtT) / DWELL));
+        var k = Math.max(0, Math.min(1, (performance.now() - tgtT) / (tgt.tagName === 'polygon' ? DWELL + 700 : DWELL)));
         mx.lineWidth = 4; mx.strokeStyle = 'rgba(255,255,255,.3)'; mx.beginPath(); mx.arc(gx, gy, 16, 0, 7); mx.stroke();
         mx.strokeStyle = '#fff'; mx.beginPath(); mx.arc(gx, gy, 16, -Math.PI / 2, -Math.PI / 2 + k * 2 * Math.PI); mx.stroke();
       }
     }
     tex.needsUpdate = true;
+  }
+
+  // касание экрана пальцем: нажимаем то, что под пальцем (луч из того «глаза», куда коснулись); не попал — то, на что смотрит точка
+  // (кнопка на очках-коробке тоже касается экрана)
+  var tv = new T.Vector2();
+  function tap(ev) {
+    ev.preventDefault(); if (!on || xr) return;
+    var w = innerWidth, h = innerHeight, left = ev.clientX < w / 2, eye = left ? eyeL : eyeR;
+    tv.set(((ev.clientX - (left ? 0 : w / 2)) / (w / 2)) * 2 - 1, -(ev.clientY / h) * 2 + 1);
+    ray.setFromCamera(tv, eye);
+    var hit = ray.intersectObject(flat.visible ? flat : hp)[0], e = null, x = -1, y = -1;
+    if (hit && hit.uv) { x = hit.uv.x * W0; y = (1 - hit.uv.y) * H0; e = near(x, y, null, 26); }
+    if (e) { gx = x; gy = y; fire(e); } else if (tgt) fire(tgt);
   }
 
   // ---------- взгляд → кнопка ----------
@@ -191,20 +212,26 @@
     if (x < 0 || y < 0 || x > W0 || y > H0) return null;
     var l = document.elementsFromPoint(x, y);
     for (var i = 0; i < l.length; i++) {
-      var e = l[i]; if (e === cv || e === document.documentElement || e === document.body) continue;
+      var e = l[i]; if (e === cv || e === qb || e === document.documentElement || e === document.body) continue;
       var c = e.closest(CLK); if (c && c !== btn) return c;
       if (getComputedStyle(e).pointerEvents !== 'none') return null;     // первым под взглядом стоит не кнопка
     }
     return null;
   }
+  function near(x, y, want, R) {                      // кнопку ловим, даже если точка чуть рядом (два кольца вокруг точки)
+    R = R || 22; var e = pick(x, y); if (e && (!want || e === want)) return e;
+    for (var j = 1; j <= 2; j++) for (var k = 0; k < 8; k++) { var a = k * Math.PI / 4 + j * 0.39; e = pick(x + R * j / 2 * Math.cos(a), y + R * j / 2 * Math.sin(a)); if (e && (!want || e === want)) return e; }
+    return null;
+  }
+  var done = null;
   function fire(e) {
-    tgt = null; cool = performance.now() + 900;
+    done = e; tgt = null; cool = performance.now() + 900;
     var r = e.getBoundingClientRect(), o = { bubbles: true, cancelable: true, view: window, clientX: gx >= 0 ? gx : r.left + r.width / 2, clientY: gx >= 0 ? gy : r.top + r.height / 2 };
     e.dispatchEvent(new MouseEvent('click', o));
   }
   function gaze() {
     var pano = window.NKPano && NKPano.isOn && NKPano.isOn(), m = pano ? 'p' : 'f';
-    if (m !== mode) { mode = m; if (!pano) recenter(); if (window.NKPano && NKPano.vr) NKPano.vr(pano ? look : null, xr ? 90 : PF); }
+    if (m !== mode) { mode = m; recenter(); if (window.NKPano && NKPano.vr) NKPano.vr(pano ? look : null, xr ? 90 : PF); }
     flat.visible = !pano; hp.visible = pano;
     if (pano) { gx = W0 / 2; gy = H0 / 2; }
     else {
@@ -212,21 +239,26 @@
       var h = ray.intersectObject(flat)[0];
       if (h && h.uv) { gx = h.uv.x * W0; gy = (1 - h.uv.y) * H0; } else gx = gy = -1;
     }
-    var now = performance.now(), e = gx >= 0 && now > cool ? pick(gx, gy) : null;
-    if (e !== tgt) { tgt = e; tgtT = now; } else if (e && now - tgtT >= DWELL) fire(e);
+    var now = performance.now(), e = null;
+    if (gx >= 0 && now > cool) {
+      if (tgt && tgt.isConnected && near(gx, gy, tgt, 34)) e = tgt;     // «прилипла» — держится, пока взгляд рядом
+      if (!e) e = near(gx, gy, null, 22);
+    }
+    if (e && e === done) e = null; else if (gx >= 0 && now > cool) done = null;   // уже нажатую кнопку второй раз не жмём, пока взгляд не уйдёт
+    if (e !== tgt) { tgt = e; tgtT = now; } else if (e && now - tgtT >= (e.tagName === 'polygon' ? DWELL + 700 : DWELL)) fire(e);   // квартиры на фасаде — чуть дольше, чтобы не открывались случайно
   }
   var look = { dy: 0, p: 0 };
   function headPano() {                               // поворот головы → камера панорамы (по горизонтали — приращение)
     eul.setFromQuaternion(cam.quaternion, 'YXZ');
     if (lastYaw !== null) { var d = eul.y - lastYaw; if (d > Math.PI) d -= 2 * Math.PI; if (d < -Math.PI) d += 2 * Math.PI; look.dy += d; }
-    lastYaw = eul.y; look.p = eul.x;
+    lastYaw = eul.y; look.p = eul.x - p0;
   }
 
   // ---------- кадр ----------
-  var rafQ = [], rafN = 1, nativeRAF = window.requestAnimationFrame, nativeCAF = window.cancelAnimationFrame;
+  var fresh = true, rafQ = [], rafN = 1, nativeRAF = window.requestAnimationFrame, nativeCAF = window.cancelAnimationFrame;
   function frame() {
     if (!on) return;
-    if (!xr) { cam.quaternion.copy(headQ()); cam.updateMatrixWorld(); }
+    if (!xr) { var hq = headQ(); if (fresh) { cam.quaternion.copy(hq); fresh = false; } else cam.quaternion.slerp(hq, 0.35); cam.updateMatrixWorld(); }   // сглаживание дрожи руки
     headPano(); gaze();
     if (window.NKPano && NKPano.frame && mode === 'p') NKPano.frame();
     paint();
@@ -252,7 +284,7 @@
   // ---------- вкл / выкл ----------
   function begin() {
     if (!R) build();
-    on = true; mode = ''; lastYaw = null; tgt = null; cool = performance.now() + 3000;
+    on = true; fresh = true; mode = ''; lastYaw = null; tgt = null; cool = performance.now() + 3000;
     document.documentElement.classList.add('vr'); ex.textContent = '✕ ' + tx(1);
     tip.textContent = tx(2); tip.classList.remove('off'); clearTimeout(tipT); tipT = setTimeout(function () { tip.classList.add('off'); }, 6000);
     W0 = H0 = 0; size(); recenter();
@@ -277,7 +309,7 @@
   function startXR() {
     navigator.xr.requestSession('immersive-vr', { optionalFeatures: ['local-floor'] }).then(function (s) {
       if (!R) build();
-      xr = s; R.xr.enabled = true; R.xr.setReferenceSpaceType('local');
+      xr = s; document.documentElement.classList.add('vrx'); R.xr.enabled = true; R.xr.setReferenceSpaceType('local');
       begin(); patchRAF(true);
       s.addEventListener('end', function () { xr = null; stop(); });
       R.xr.setSession(s).then(function () { R.setAnimationLoop(xrLoop); });
@@ -290,12 +322,12 @@
     if (R) { R.setAnimationLoop(null); R.xr.enabled = false; }
     patchRAF(false);
     if (window.NKPano && NKPano.vr) NKPano.vr(null);
-    document.documentElement.classList.remove('vr'); tgt = null; mode = '';
+    document.documentElement.classList.remove('vr', 'vrx'); tgt = null; mode = '';
     try { if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen(); } catch (e) {}
     if (wake) { try { wake.release(); } catch (e) {} wake = null; }
   }
   addEventListener('resize', function () { if (on) size(); });
   document.addEventListener('fullscreenchange', function () { if (on && !xr && !document.fullscreenElement && fsWas) stop(); fsWas = !!document.fullscreenElement; });
   var fsWas = false;
-  window.NKVR = { on: start, off: stop, active: function () { return on; }, _look: function (y, p) { dbg.y = y; dbg.p = p; }, _m: function () { return M.toDataURL('image/jpeg', 0.7); }, _state: function () { return { mode: mode, gx: gx, gy: gy, tgt: tgt && (tgt.textContent || tgt.tagName).trim().slice(0, 40) }; } };
+  window.NKVR = { on: start, off: stop, active: function () { return on; }, _look: function (y, p) { dbg.y = y; dbg.p = p; fresh = true; }, _m: function () { return M.toDataURL('image/jpeg', 0.7); }, _state: function () { return { mode: mode, gx: gx, gy: gy, tgt: tgt && (tgt.textContent || tgt.tagName).trim().slice(0, 40) }; } };
 })();
