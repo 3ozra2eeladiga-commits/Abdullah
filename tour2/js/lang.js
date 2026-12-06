@@ -155,15 +155,13 @@
     watch();
   });
   function watch() { mo.observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ATTR }); }
-  var voWas = null;
   function set(lang, quiet) {
     L = lang === 'en' ? 'en' : 'ru'; mo.disconnect(); walk(document.body); if (L === 'en') watch();
     document.documentElement.lang = L; window.NKLang = L;
     try { localStorage.setItem('nk-lang', L); } catch (e) {}
     if (btn) { btn.textContent = L === 'en' ? 'RU' : 'EN'; btn.setAttribute('aria-label', L === 'en' ? 'Русский язык' : 'English'); }
-    if (window.NKVo) {                              // голос русский: в английском режиме молчит, при возврате — как было
-      if (L === 'en') { if (voWas === null) voWas = NKVo.off(); NKVo.mute(true); }
-      else if (voWas !== null) { NKVo.mute(voWas); voWas = null; }
+    if (window.NKVo) {                              // смена языка обрывает текущую фразу; дальше говорит на новом языке
+      NKVo.stop();
       var vb = document.getElementById('hVo'); if (vb) vb.classList.toggle('off', NKVo.off());
     }
     if (!quiet && window.NKSfx) NKSfx('click', 0.5);

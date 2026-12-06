@@ -76,7 +76,7 @@
   function stopAll() { live.forEach(function (s) { try { s.stop(); } catch (e) {} }); live = []; music = null; }
   function fadeMusic(to, at, tc) { if (music && ac) { try { music.gain.setTargetAtTime(to, Math.max(at || 0, ac.currentTime), tc); } catch (e) {} } }
   var music = null;
-  // v107 озвучка (голос «Олена»): каждая фраза звучит один раз за заход; вышли из программы и вошли снова — звучит заново.
+  // v107 озвучка (голос «Олена»; английский — s/vo/en/, голос «Emily»): каждая фраза звучит один раз за заход; вышли из программы и вошли снова — звучит заново.
   // Новая фраза или переход обрывают текущую (мягко). Файлы s/vo/<ключ>.mp3: n0..n4 — точки тура, park/yard/roof — 360°, k1a..k3a — квартиры.
   var voSaid = {}, voCur = null, voTok = 0, voOff = false;
   function voStop() {
@@ -86,7 +86,7 @@
   function vo(k, delay) {
     if (voOff || voSaid[k] || !ac || !master) return;
     voSaid[k] = 1; voStop(); var tok = voTok, c = ac, m = master;
-    fetch('s/vo/' + k + '.mp3?v=3').then(function (r) { if (!r.ok) throw 0; return r.arrayBuffer(); }).then(function (b) {
+    fetch('s/vo/' + (window.NKLang === 'en' ? 'en/' : '') + k + '.mp3?v=3').then(function (r) { if (!r.ok) throw 0; return r.arrayBuffer(); }).then(function (b) {
       c.decodeAudioData(b, function (d) {
         if (tok !== voTok || ac !== c) { delete voSaid[k]; return; }      // ушли раньше, чем фраза началась — скажет в следующий раз
         try {
@@ -234,7 +234,7 @@
   // хостинг сайта они не нагружают; один раз скачались — дальше лежат в памяти телефона
   var CDN = /(^|\.)gradosfera\.com$/.test(location.hostname) ? 'https://186-246-61-173.sslip.io/preview/tour2/' : '';
   window.NK_CDN = CDN;
-  var FV = '?v=135';
+  var FV = '?v=136';
   var Fly = (function () {
     // Два видео-слоя (А/Б): следующий кусок грузится в скрытый слой и показывается, только когда его кадр реально нарисован.
     // Все куски заранее скачиваются в память по очереди (iPhone сам заранее не грузит) — поэтому нажатие срабатывает сразу.
