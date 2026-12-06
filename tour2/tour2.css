@@ -418,3 +418,11 @@ body.night #sky.fit{background-image:url(f/n_bg4.jpg?v=1)}
 .gate-ai{bottom:calc(max(10px,env(safe-area-inset-bottom)) + 24px);font-size:10px;letter-spacing:.18em}.gate-ai img{display:block;width:54px;height:auto;margin:0 auto 7px}.gate-ai small{display:block;margin-top:5px;font-size:8.5px;letter-spacing:.12em;opacity:.5}@media(max-height:430px){.gate-ai img{width:38px;margin-bottom:4px}}
 body:has(.ni-chip.on) .gate-ai{bottom:calc(max(10px,env(safe-area-inset-bottom)) + 84px)}
 @media(max-height:430px){.gate-ai img{display:inline-block;vertical-align:middle;width:30px;margin:0 8px 2px 0}body:has(.ni-chip.on) .gate-ai{bottom:calc(max(8px,env(safe-area-inset-bottom)) + 66px)}}
+
+.dntip{position:absolute;z-index:9;left:max(14px,env(safe-area-inset-left));top:calc(clamp(24px,4.4vh,34px) + 72px);max-width:min(300px,70vw);padding:10px 14px;border-radius:14px;background:rgba(18,18,24,.8);color:#fff;font-size:13px;line-height:1.35;letter-spacing:.01em;opacity:0;transform:translateY(-6px);transition:opacity .45s,transform .45s;pointer-events:none;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);box-shadow:0 6px 20px rgba(0,0,0,.3)}
+.dntip:before{content:"";position:absolute;left:38px;top:-6px;border:6px solid transparent;border-top:0;border-bottom-color:rgba(18,18,24,.8)}
+.dntip.on{opacity:1;transform:none}
+.dnb:after{content:"";position:absolute;inset:-4px;border-radius:999px;border:2px solid rgba(255,200,110,.95);box-shadow:0 0 22px rgba(255,190,90,.75);opacity:0;pointer-events:none}
+.dnb.dnblink:after{animation:dnHint 1.1s ease-in-out infinite}
+@keyframes dnHint{0%,100%{opacity:0;transform:scale(.97)}50%{opacity:1;transform:scale(1.03)}}
+@media(max-height:430px){.dntip{top:calc(clamp(24px,4.4vh,34px) + 62px);font-size:12px;padding:8px 12px}}

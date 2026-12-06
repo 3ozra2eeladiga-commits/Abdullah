@@ -225,7 +225,7 @@
   // хостинг сайта они не нагружают; один раз скачались — дальше лежат в памяти телефона
   var CDN = /(^|\.)gradosfera\.com$/.test(location.hostname) ? 'https://186-246-61-173.sslip.io/preview/tour2/' : '';
   window.NK_CDN = CDN;
-  var FV = '?v=112';
+  var FV = '?v=113';
   var Fly = (function () {
     // Два видео-слоя (А/Б): следующий кусок грузится в скрытый слой и показывается, только когда его кадр реально нарисован.
     // Все куски заранее скачиваются в память по очереди (iPhone сам заранее не грузит) — поэтому нажатие срабатывает сразу.
@@ -554,6 +554,7 @@
       var nd = NODES[id];
       vo({ 0: 'n0', 1: 'n1', 2: 'n2', 3: 'n3', 4: 'n4', y: 'yard', p: 'park' }[id], 0.5);
       caption(id); if (window.NKHud) NKHud.arrive(nd.hud, nd.panel);
+      dnShow(id);
       var on = function () { if (cur !== id || busy) return; ui(true); };
       if (allDone) on(); else { $('load').classList.add('on'); whenAll(function () { later(on, 500); }); }
     }
@@ -584,7 +585,7 @@
     }
     function travel(e) {                       // любой переход: дальше, назад, в боковое место и обратно
       if (busy || !e) return; busy = true; clearTimeout(nudgeT); clearTimeout(preT); voStop();
-      var tok = ++trip;
+      var tok = ++trip; dnStop();
       play('click', 0, 1); soon.classList.remove('on');
       var from = NODES[cur], idle = front || A;
       ui(false);
@@ -611,14 +612,38 @@
     function dnMark() { document.body.classList.toggle('night', night); dn.classList.toggle('night', night); [].forEach.call(dn.querySelectorAll('button'), function (i) { i.classList.toggle('on', (i.dataset.m === 'night') === night); }); }
     function dnWarm() { var ks = MAIN.slice(); (function nx() { if (!ks.length) return; get(nm(ks.shift())).then(nx); })(); }
     dnMark();
-    dn.addEventListener('click', function (e) {
-      e.stopPropagation(); var b = e.target.closest('button'); if (!b) return;
-      var want = b.dataset.m === 'night'; if (want === night) return;
-      play('blip', 0, 0.4);
-      night = want; window.NK_NIGHT = night; try { localStorage.setItem('nk-night', night ? '1' : '0'); } catch (x) {}
+    // один раз на крыше (если человек сам ещё не трогал кнопку): ночь на пару секунд, снова день, потом кнопка мигает
+    var dnTouched = false, dnDemo = false, dnT = [], dnTip = $('dnTip');
+    function dnSet(want, auto) {
+      if (want === night) return;
+      play('blip', 0, auto ? 0.25 : 0.4);
+      night = want; window.NK_NIGHT = night; if (!auto) try { localStorage.setItem('nk-night', night ? '1' : '0'); } catch (x) {}
       dnMark();
       if (front && !busy && NODES[cur]) show(NODES[cur].idle, { loop: true, fade: true, at: function () { return front ? front.currentTime || 0 : 0; } });
       dnWarm();
+    }
+    function dnSay(txt) { if (!dnTip) return; if (txt) dnTip.textContent = txt; dnTip.classList.toggle('on', !!txt); }
+    function dnOff() { dnT.forEach(clearTimeout); dnT = []; dn.classList.remove('dnblink'); dnSay(''); }
+    function dnShow(id) {
+      if (id !== 2 || dnTouched || dnDemo) return;
+      dnDemo = true; if (NS.idle2) get('n_idle2');
+      dnT.push(setTimeout(function () {
+        if (cur !== 2 || busy || dnTouched) return;
+        dnSet(true, true); dnSay('Так терраса выглядит ночью');
+        dnT.push(setTimeout(function () {
+          if (dnTouched) return;
+          dnSet(false, true);
+          if (cur !== 2 || busy) return dnOff();
+          dn.classList.add('dnblink'); dnSay('Попробуйте сами — нажмите «Ночь» или «День»');
+          dnT.push(setTimeout(dnOff, 9000));
+        }, 3200));
+      }, 4500));
+    }
+    function dnStop() { if (!dnT.length) return; var auto = night && !dnTouched; dnOff(); if (auto) dnSet(false, true); }
+    dn.addEventListener('click', function (e) {
+      e.stopPropagation(); var b = e.target.closest('button'); if (!b) return;
+      dnTouched = true; dnOff();
+      dnSet(b.dataset.m === 'night', false);
     });
     tower.addEventListener('click', function () { if (has(NODES[cur].next)) travel(NODES[cur].next); });
     backBtn.addEventListener('click', function () { if (has(NODES[cur].back)) travel(NODES[cur].back); });

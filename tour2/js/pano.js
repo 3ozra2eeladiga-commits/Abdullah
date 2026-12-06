@@ -105,7 +105,7 @@ window.NKPano = (function () {
       { f: 0.8, v: 0.5, t: 'Техника', d: 'Встроенные духовые шкафы и холодильник в колонне, варочная панель и мойка' },
       { f: 0.36, v: 0.62, t: 'Обеденная зона', d: 'Круглый стол на четверых' }
     ] },
-    k2h_loggia: { img: 'pano/k2h_loggia.jpg?v=1', t: 'Лоджия · 3,79 м²', sph: 1, start: 0.5, spots: [
+    k2h_loggia: { img: 'pano/k2h_loggia.jpg?v=1x', t: 'Лоджия · 3,79 м²', sph: 1, start: 0.5, spots: [
       { f: 0.93, v: 0.56, t: 'Кухня', go: 'k2h_kitchen' },
       { f: 0.5, v: 0.47, t: 'Вид', d: 'Застеклённая лоджия, вид на частный сектор Моздока' }
     ] },
@@ -139,7 +139,7 @@ window.NKPano = (function () {
     k3a_wc: { img: 'pano/k3a_wc.jpg?v=1', t: 'Туалет · 3,04 м²', sph: 1, start: 0.5, spots: [
       { f: 0.128, v: 0.56, t: 'Прихожая', go: 'k3a_hall' }
     ] },
-    k3a_loggia: { img: 'pano/k3a_loggia.jpg?v=1', t: 'Лоджия · 3,88 м²', sph: 1, start: 0.5, spots: [
+    k3a_loggia: { img: 'pano/k3a_loggia.jpg?v=1x', t: 'Лоджия · 3,88 м²', sph: 1, start: 0.5, spots: [
       { f: 0.966, v: 0.56, t: 'Зал', go: 'k3a_living' }
     ] },
     k3a_hall: { img: 'pano/k3a_hall.jpg?v=1', t: 'Прихожая · 21,07 м²', sph: 1, start: 0.5, spots: [
@@ -165,7 +165,7 @@ window.NKPano = (function () {
     k1b_loggia: { img: 'pano/k1b_loggia.jpg?v=1', t: 'Лоджия · 3,88 м²', sph: 1, start: 0.5, spots: [
       { f: 0.927, v: 0.56, t: 'Зал', go: 'k1b_living' }
     ] },
-    k1b_hall: { img: 'pano/k1b_hall.jpg?v=1', t: 'Прихожая · 4,24 м²', sph: 1, start: 0.5, spots: [
+    k1b_hall: { img: 'pano/k1b_hall.jpg?v=1x', t: 'Прихожая · 4,24 м²', sph: 1, start: 0.5, spots: [
       { f: 0.369, v: 0.56, t: 'Зал', go: 'k1b_living' },
       { f: 0.500, v: 0.56, t: 'Кухня', go: 'k1b_kitchen' },
       { f: 0.646, v: 0.56, t: 'Санузел', go: 'k1b_bath' },
@@ -185,7 +185,7 @@ window.NKPano = (function () {
     k1d_loggia: { img: 'pano/k1d_loggia.jpg?v=1', t: 'Лоджия · 3,95 м²', sph: 1, start: 0.5, spots: [
       { f: 0.935, v: 0.56, t: 'Зал', go: 'k1d_living' }
     ] },
-    k1d_hall: { img: 'pano/k1d_hall.jpg?v=1', t: 'Прихожая · 4,20 м²', sph: 1, start: 0.5, spots: [
+    k1d_hall: { img: 'pano/k1d_hall.jpg?v=1x', t: 'Прихожая · 4,20 м²', sph: 1, start: 0.5, spots: [
       { f: 0.344, v: 0.56, t: 'Зал', go: 'k1d_living' },
       { f: 0.500, v: 0.56, t: 'Кухня', go: 'k1d_kitchen' },
       { f: 0.675, v: 0.56, t: 'Санузел', go: 'k1d_bath' },
@@ -205,7 +205,7 @@ window.NKPano = (function () {
     k1c_loggia: { img: 'pano/k1c_loggia.jpg?v=2', t: 'Лоджия · 3,83 м²', sph: 1, start: 0.5, spots: [
       { f: 0.942, v: 0.56, t: 'Зал', go: 'k1c_living' }
     ] },
-    k1c_hall: { img: 'pano/k1c_hall.jpg?v=2', t: 'Прихожая · 4,44 м²', sph: 1, start: 0.5, spots: [
+    k1c_hall: { img: 'pano/k1c_hall.jpg?v=2x', t: 'Прихожая · 4,44 м²', sph: 1, start: 0.5, spots: [
       { f: 0.348, v: 0.56, t: 'Зал', go: 'k1c_living' },
       { f: 0.487, v: 0.56, t: 'Кухня', go: 'k1c_kitchen' },
       { f: 0.658, v: 0.56, t: 'Санузел', go: 'k1c_bath' },
@@ -272,7 +272,7 @@ window.NKPano = (function () {
     k2b_loggia: { img: 'pano/k2b_loggia.jpg?v=2', t: 'Лоджия · 3,05 м²', sph: 1, start: 0.5, spots: [
       { f: 0.972, v: 0.56, t: 'Зал', go: 'k2b_living' }
     ] },
-    k2b_hall: { img: 'pano/k2b_hall.jpg?v=2', t: 'Прихожая · 9,29 м²', sph: 1, start: 0.5, spots: [
+    k2b_hall: { img: 'pano/k2b_hall.jpg?v=2x', t: 'Прихожая · 9,29 м²', sph: 1, start: 0.5, spots: [
       { f: 0.501, v: 0.56, t: 'Зал', go: 'k2b_living' },
       { f: 0.540, v: 0.64, t: 'Спальня', go: 'k2b_bed' },
       { f: 0.749, v: 0.56, t: 'Кухня', go: 'k2b_kitchen' },
