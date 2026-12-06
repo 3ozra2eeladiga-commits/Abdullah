@@ -7,6 +7,7 @@
   var standalone = navigator.standalone || (window.matchMedia && matchMedia('(display-mode: standalone), (display-mode: fullscreen), (display-mode: minimal-ui)').matches);
   function mark() { try { localStorage.setItem(KEY, '1'); } catch (e) {} }
   function seen() { try { return localStorage.getItem(KEY) === '1'; } catch (e) { return false; } }
+  if (document.documentElement.classList.contains('vrhead')) return;   // VR-очки: тур открыт в браузере очков, окно установки не нужно
   if (standalone) { mark(); return; }                       // открыто как программа — подсказка не нужна
   // v127: тур работает только как программа — в браузере это окно обязательное, закрыть его нельзя (см. js/app.js)
 
