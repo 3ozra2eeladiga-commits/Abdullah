@@ -231,6 +231,30 @@ window.NKPano = (function () {
       { f: 0.472, v: 0.56, t: 'Спальня', go: 'k2e_bed' },
       { f: 1.000, v: 0.5, t: 'Выйти · к фасаду', exit: true }
     ] },
+    // квартира 2a: все комнаты из 3D-модели, кнопки на дверях (apt/spots.js)
+    k2a_living: { img: 'pano/k2a_living.jpg?v=1', t: 'Зал · 20,09 м²', sph: 1, start: 0.5, spots: [
+      { f: 0.005, v: 0.56, t: 'Прихожая', go: 'k2a_hall' }
+    ] },
+    k2a_kitchen: { img: 'pano/k2a_kitchen.jpg?v=1', t: 'Кухня · 12,66 м²', sph: 1, start: 0.5, spots: [
+      { f: 0.993, v: 0.56, t: 'Прихожая', go: 'k2a_hall' }
+    ] },
+    k2a_bed: { img: 'pano/k2a_bed.jpg?v=1', t: 'Спальня · 10,21 м²', sph: 1, start: 0.5, spots: [
+      { f: 0.015, v: 0.56, t: 'Прихожая', go: 'k2a_hall' },
+      { f: 0.615, v: 0.56, t: 'Лоджия', go: 'k2a_loggia' }
+    ] },
+    k2a_bath: { img: 'pano/k2a_bath.jpg?v=1', t: 'Санузел · 4,28 м²', sph: 1, start: 0.5, spots: [
+      { f: 0.912, v: 0.56, t: 'Прихожая', go: 'k2a_hall' }
+    ] },
+    k2a_loggia: { img: 'pano/k2a_loggia.jpg?v=1', t: 'Лоджия · 3,88 м²', sph: 1, start: 0.5, spots: [
+      { f: 0.910, v: 0.56, t: 'Спальня', go: 'k2a_bed' }
+    ] },
+    k2a_hall: { img: 'pano/k2a_hall.jpg?v=1', t: 'Прихожая · 13,33 м²', sph: 1, start: 0.5, spots: [
+      { f: 0.260, v: 0.56, t: 'Санузел', go: 'k2a_bath' },
+      { f: 0.347, v: 0.56, t: 'Спальня', go: 'k2a_bed' },
+      { f: 0.464, v: 0.56, t: 'Зал', go: 'k2a_living' },
+      { f: 0.613, v: 0.56, t: 'Кухня', go: 'k2a_kitchen' },
+      { f: 0.000, v: 0.5, t: 'Выйти · к фасаду', exit: true }
+    ] },
     lift: { img: 'pano/p3.jpg?v=1', t: 'Лифтовый холл', start: 0.47, spots: [
       { f: 0.44, v: 0.48, t: 'Войти в лифт', lift: 'hall' },
       { f: 0.72, v: 0.55, t: 'В паркинг', go: 'park' }
