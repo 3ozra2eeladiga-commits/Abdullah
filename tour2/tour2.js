@@ -200,7 +200,7 @@
   // хостинг сайта они не нагружают; один раз скачались — дальше лежат в памяти телефона
   var CDN = /(^|\.)gradosfera\.com$/.test(location.hostname) ? 'https://186-246-61-173.sslip.io/preview/tour2/' : '';
   window.NK_CDN = CDN;
-  var FV = '?v=65';
+  var FV = '?v=66';
   var Fly = (function () {
     // Два видео-слоя (А/Б): следующий кусок грузится в скрытый слой и показывается, только когда его кадр реально нарисован.
     // Все куски заранее скачиваются в память по очереди (iPhone сам заранее не грузит) — поэтому нажатие срабатывает сразу.
@@ -226,7 +226,8 @@
     var ORDER = MAIN.concat(EXTRA);
     var TOTAL = 0, got = {}, allDone = false, onAll = [];
     MAIN.forEach(function (k) { TOTAL += SIZE[k]; got[k] = 0; });
-    var VER = { b4: 2, go3: 5, idle2: 3, go4: 2, idle4: 2 };    // поменяли один кусок — поднять его номер здесь (скачается только он)
+    var VER = { b4: 2, go3: 5, idle2: 3, go4: 2, idle4: 2 };
+    ['idle0','idle1','idle2','idle3','idle4','go1','go2','go3','go4','b1','b2','b3','b4'].forEach(function (k) { VER['n_' + k] = 2; });   // ночь v66: ровная яркость    // поменяли один кусок — поднять его номер здесь (скачается только он)
     // перелёты идут быстрее (×1,3), неподвижные кадры в начале/конце куска пропускаем — дрон не «зависает»
     var RATE = 1.3;
     var CUT = { go1: [0.29, 4.19], go2: [0, 3.85], go3: [0, 0], go4: [0, 3.77], b1: [0.12, 3.15], b2: [0.12, 3.44], b3: [0, 3.1], b4: [0, 0], yin: [0, 3.65], yout: [0, 3.27] };
@@ -521,12 +522,14 @@
     }
     // кнопка «День / Ночь»: на точке кадр плавно меняется на ночной (или дневной); в полёте — со следующего куска
     var dn = $('hDN');
-    function dnMark() { document.body.classList.toggle('night', night); [].forEach.call(dn.children, function (i) { i.classList.toggle('on', (i.dataset.m === 'night') === night); }); }
+    function dnMark() { document.body.classList.toggle('night', night); dn.classList.toggle('night', night); [].forEach.call(dn.querySelectorAll('button'), function (i) { i.classList.toggle('on', (i.dataset.m === 'night') === night); }); }
     function dnWarm() { var ks = MAIN.slice(); (function nx() { if (!ks.length) return; get(nm(ks.shift())).then(nx); })(); }
     dnMark();
     dn.addEventListener('click', function (e) {
-      e.stopPropagation(); play('blip', 0, 0.4);
-      night = !night; window.NK_NIGHT = night; try { localStorage.setItem('nk-night', night ? '1' : '0'); } catch (x) {}
+      e.stopPropagation(); var b = e.target.closest('button'); if (!b) return;
+      var want = b.dataset.m === 'night'; if (want === night) return;
+      play('blip', 0, 0.4);
+      night = want; window.NK_NIGHT = night; try { localStorage.setItem('nk-night', night ? '1' : '0'); } catch (x) {}
       dnMark();
       if (front && !busy && NODES[cur]) show(NODES[cur].idle, { loop: true, fade: true, at: function () { return front ? front.currentTime || 0 : 0; } });
       dnWarm();
