@@ -415,7 +415,7 @@ window.NKPano = (function () {
     '.pano-chip{background:var(--ap-bg);color:var(--ap-tx);border:0;border-radius:999px;padding:10px 16px;font:500 14px/1 var(--ap-f);letter-spacing:-.01em;box-shadow:0 4px 18px rgba(0,0,0,.18);cursor:pointer;display:inline-flex;align-items:center;gap:6px}' +
     '.pano-chip b{color:var(--ap-bl);font-weight:500}.pano-back i{font-style:normal;font-size:20px;line-height:12px;margin-top:-2px;color:var(--ap-bl)}.pano-title{cursor:default}' +
     '.pano-gyro{position:absolute;right:max(16px,env(safe-area-inset-right));top:max(14px,env(safe-area-inset-top))}' +
-    '.pano-hint{position:absolute;left:50%;bottom:max(22px,env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ap-bg);color:var(--ap-mu);border-radius:999px;padding:10px 18px;font:400 13px/1 var(--ap-f);box-shadow:0 4px 18px rgba(0,0,0,.18);transition:opacity .8s;white-space:nowrap}' +
+    '.pano-msg{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);max-width:min(440px,80vw);background:var(--ap-bg);color:var(--ap-tx);border-radius:16px;padding:12px 18px;font:500 14px/1.35 var(--ap-f);text-align:center;box-shadow:0 6px 24px rgba(0,0,0,.25);opacity:0;pointer-events:none;transition:opacity .4s;z-index:7}.pano-msg.on{opacity:1}.pano-hint{position:absolute;left:50%;bottom:max(22px,env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ap-bg);color:var(--ap-mu);border-radius:999px;padding:10px 18px;font:400 13px/1 var(--ap-f);box-shadow:0 4px 18px rgba(0,0,0,.18);transition:opacity .8s;white-space:nowrap}' +
     '.pano.touched .pano-hint{opacity:0}' +
     '.pano-load{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#ddd;font:400 14px var(--ap-f);background:#0d0d0f;opacity:0;pointer-events:none;transition:opacity .4s}' +
     '.pano.loading .pano-load{opacity:1}' +
@@ -485,6 +485,7 @@ window.NKPano = (function () {
       });
     }
     root.appendChild(el('div', 'pano-hint', 'Ведите пальцем, чтобы осмотреться'));
+    root.appendChild(el('div', 'pano-msg'));
     root.appendChild(el('div', 'pano-load', '<span>Загружаем панораму…</span>'));
     lv = el('div', 'pano-lv'); lvA = el('video'); lvB = el('video'); lvA.crossOrigin = lvB.crossOrigin = 'anonymous'; lb = el('div', 'pano-lb');
     [lvA, lvB].forEach(function (v) { v.muted = true; v.defaultMuted = true; v.playsInline = true; v.setAttribute('playsinline', ''); v.setAttribute('muted', ''); v.preload = 'auto'; lv.appendChild(v); });
@@ -492,8 +493,11 @@ window.NKPano = (function () {
     top.firstChild.addEventListener('click', function () { if (lmode) lmode.back(); else back(); });
     gy.addEventListener('click', function () {
       if (gyAct) { gyroOff(); return; }                       // второе нажатие — выйти из режима, снова листаем пальцем
-      var go = function () { gyAct = true; addEventListener('deviceorientation', onOri); gy.innerHTML = '<b>‹</b> Обычный режим'; };
-      if (window.DeviceOrientationEvent && DeviceOrientationEvent.requestPermission) DeviceOrientationEvent.requestPermission().then(function (s) { if (s === 'granted') go(); }).catch(go);
+      // телефон не дал данных датчика (на iPhone когда-то нажали «Запретить» или окно не показалось) — раньше кнопка просто молчала;
+      // теперь возвращаем её и коротко объясняем, что сделать
+      var no = function () { gyroOff(); var m = root.querySelector('.pano-msg'); m.textContent = 'Телефон не дал доступ к датчику движения. Закройте тур полностью, откройте снова и нажмите «Разрешить»'; m.classList.add('on'); clearTimeout(m._t); m._t = setTimeout(function () { m.classList.remove('on'); }, 6000); };
+      var go = function () { gyAct = true; gyroOn = false; addEventListener('deviceorientation', onOri); gy.innerHTML = '<b>‹</b> Обычный режим'; setTimeout(function () { if (gyAct && !gyroOn) no(); }, 1500); };
+      if (window.DeviceOrientationEvent && DeviceOrientationEvent.requestPermission) DeviceOrientationEvent.requestPermission().then(function (s) { if (s === 'granted') go(); else no(); }).catch(go);
       else go();
     });
     R = new THREE.WebGLRenderer({ canvas: cv, antialias: true, preserveDrawingBuffer: true });   // кадр можно скопировать (VR-режим)
