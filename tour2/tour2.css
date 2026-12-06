@@ -402,3 +402,6 @@ body.night #sky.fit{background-image:url(f/n_bg4.jpg?v=1)}
 .gate-ai span{opacity:.55}.gate-ai b{margin-left:.7em;font-weight:600;letter-spacing:.24em;background:linear-gradient(90deg,#8a7a63 0%,#d9a066 40%,#f4e3c8 50%,#d9a066 60%,#8a7a63 100%);background-size:250% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:gaish 5s 2s ease-in-out infinite}
 @keyframes gai{to{opacity:.85}}@keyframes gaish{0%{background-position:100% 0}60%,100%{background-position:0 0}}
 @media (max-width:420px){.gate-ai{font-size:9px;letter-spacing:.14em}}
+
+/* v104: подпись кнопки «дальше» слева от точки */
+.tower.lft b{left:auto;right:calc(50% + 40px)}
