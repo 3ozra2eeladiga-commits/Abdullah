@@ -626,7 +626,7 @@ window.NKPano = (function () {
   /* ---------- лифт: видео поверх панорамы ----------
      холл → (in) → кабина с кнопками → (yard) выход во двор / (roof) крыша; обратно — те же видео задом наперёд (*_r).
      «Взлететь над домом» (fly) — с крыши плавный взлёт, дальше тур летит сам (onFly). */
-  var LVV = '1';
+  var LVV = '2';
   function lurl(n) { return (window.NK_CDN || BASE) + 'f/l_' + n + '.mp4?v=' + LVV; }
   function warm(list) { list.forEach(function (n) { try { fetch(lurl(n)).catch(function () {}); } catch (e) {} }); }
   function lplay(n, done) {
