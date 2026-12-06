@@ -463,3 +463,7 @@ body:has(.ni-chip.on) .gate-ai{bottom:calc(max(10px,env(safe-area-inset-bottom))
 .xm-t.on em span{animation-delay:calc(2.6s + var(--i) * .16s)}
 @keyframes xmIn{to{opacity:1;filter:blur(0);transform:none}}
 .xm-t.out{opacity:0;filter:blur(8px)}.xm-t.fast{transition-duration:.45s}
+
+/* пока звучит голос: отдельные квартиры мягко загораются тёплым светом и гаснут — «можно выбрать» */
+.apts.on polygon.glow{animation:aptGlow 2.4s ease-in-out}
+@keyframes aptGlow{0%{fill:rgba(255,206,120,0);stroke:rgba(255,236,200,0)}40%{fill:rgba(255,206,120,.42);stroke:rgba(255,240,210,.85)}100%{fill:rgba(255,206,120,0);stroke:rgba(255,236,200,0)}}

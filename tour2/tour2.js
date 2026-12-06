@@ -230,7 +230,7 @@
   // хостинг сайта они не нагружают; один раз скачались — дальше лежат в памяти телефона
   var CDN = /(^|\.)gradosfera\.com$/.test(location.hostname) ? 'https://186-246-61-173.sslip.io/preview/tour2/' : '';
   window.NK_CDN = CDN;
-  var FV = '?v=124';
+  var FV = '?v=125';
   var Fly = (function () {
     // Два видео-слоя (А/Б): следующий кусок грузится в скрытый слой и показывается, только когда его кадр реально нарисован.
     // Все куски заранее скачиваются в память по очереди (iPhone сам заранее не грузит) — поэтому нажатие срабатывает сразу.
@@ -504,10 +504,38 @@
     // фасад целиком: на широком экране «cover» режет верх и низ — на фасаде кадр плавно уменьшается, чтобы влез по высоте
     function fitK() { var H = sky.clientHeight; return sky.classList.contains('fit') ? Math.min(1, (H - Math.min(76, H * 0.06)) * 16 / (sky.clientWidth * 9)) : 1; }
     function fitSet(on) { sky.classList.remove('fit'); sky.style.setProperty('--fk', 1); }   // v89: фасад снят дальше и виден целиком — без уменьшения и размытых краёв
-    function aptsOff() { fitSet(0); planEl.classList.remove('on'); document.body.classList.remove('apt-mode'); aptsEl.classList.remove('on'); leg.classList.remove('on'); aptFilter(0); }
+    function aptsOff() { gwStop(); fitSet(0); planEl.classList.remove('on'); document.body.classList.remove('apt-mode'); aptsEl.classList.remove('on'); leg.classList.remove('on'); aptFilter(0); }
     function aptsOn() {                        // контуры проявляются этаж за этажом снизу вверх, на каждый этаж — тихий щелчок
       aptBuild(NODES[cur] && NODES[cur].apts); aptsEl.classList.remove('on'); void aptsEl.offsetWidth; aptsEl.classList.add('on'); leg.classList.add('on'); document.body.classList.add('apt-mode');
       if (ac) for (var f = 0; f < 7; f++) key(ac.currentTime + 0.05 + f * 0.09, 0.16);
+      gwStart(curSet);
+    }
+    // пока звучит голос — на доме мягко загораются отдельные квартиры, одна за другой: «их можно выбрать» (без текста; один раз на двор и на фасад)
+    var gwT = [], gwSeen = {}, gwOn = false;
+    function gwStop() {
+      gwT.forEach(clearTimeout); gwT = []; gwOn = false;
+      [].forEach.call(aptsEl.querySelectorAll('polygon.glow'), function (q) { q.classList.remove('glow'); });
+    }
+    function gwStart(set) {
+      if (gwOn || gwSeen[set]) return; gwT.forEach(clearTimeout); gwT = [];
+      gwT.push(setTimeout(function () {
+        if (!aptsEl.classList.contains('on') || aptSel || aptR || planEl.classList.contains('on')) return;
+        var W = sky.clientWidth, H = sky.clientHeight, ps = [];
+        [].forEach.call(aptsEl.querySelectorAll('polygon'), function (q) {
+          var r = q.getBoundingClientRect(); if (r.width > 8 && r.left > W * 0.12 && r.right < W * 0.86 && r.top > H * 0.1 && r.bottom < H * 0.9) ps.push(q);
+        });
+        if (!ps.length) return;
+        gwSeen[set] = 1; gwOn = true; var t0 = Date.now(), last = null;
+        var tick = function () {
+          if (!gwOn) return; var el = (Date.now() - t0) / 1000;
+          if (el > 20 || (el > 7 && !voCur)) { gwOn = false; return; }
+          var q; do { q = ps[Math.floor(Math.random() * ps.length)]; } while (ps.length > 1 && q === last); last = q;
+          q.classList.remove('glow'); void q.getBoundingClientRect(); q.classList.add('glow');
+          gwT.push(setTimeout(function () { q.classList.remove('glow'); }, 2400));
+          gwT.push(setTimeout(tick, 520));
+        };
+        tick();
+      }, 1200));
     }
     function aptFilter(r) {
       aptR = r; aptsEl.setAttribute('data-r', r); aptClose();
@@ -518,12 +546,13 @@
       if (ac) key(ac.currentTime + 0.02, 0.22); aptFilter(0);
     }
     leg.addEventListener('click', function (e) {
-      var b = e.target.closest('button'); if (!b) return; e.stopPropagation();
+      var b = e.target.closest('button'); if (!b) return; e.stopPropagation(); gwStop();
       var r = +b.dataset.r === aptR ? 0 : +b.dataset.r; aptFilter(r);
       if (r) { play('appear', 0, 0.45); if (ac) for (var f = 0; f < 7; f++) key(ac.currentTime + 0.08 + f * 0.07, 0.14); }   // клетки этого типа проявились — звук
       else play('blip', 0, 0.5);
     });   // второе нажатие — снять   // второе нажатие — снять
     aptsEl.addEventListener('click', function (e) {
+      gwStop();
       var p = e.target.closest('polygon'); if (!p) { aptClear(); return; } if (busy) return;
       e.stopPropagation();
       if (aptSel === p) { aptClear(); return; }                // второй тап по той же — закрыть
