@@ -486,7 +486,7 @@ window.NKPano = (function () {
     }
     root.appendChild(el('div', 'pano-hint', 'Ведите пальцем, чтобы осмотреться'));
     root.appendChild(el('div', 'pano-load', '<span>Загружаем панораму…</span>'));
-    lv = el('div', 'pano-lv'); lvA = el('video'); lvB = el('video'); lb = el('div', 'pano-lb');
+    lv = el('div', 'pano-lv'); lvA = el('video'); lvB = el('video'); lvA.crossOrigin = lvB.crossOrigin = 'anonymous'; lb = el('div', 'pano-lb');
     [lvA, lvB].forEach(function (v) { v.muted = true; v.defaultMuted = true; v.playsInline = true; v.setAttribute('playsinline', ''); v.setAttribute('muted', ''); v.preload = 'auto'; lv.appendChild(v); });
     lv.appendChild(lb); root.appendChild(lv);
     top.firstChild.addEventListener('click', function () { if (lmode) lmode.back(); else back(); });
@@ -496,7 +496,7 @@ window.NKPano = (function () {
       if (window.DeviceOrientationEvent && DeviceOrientationEvent.requestPermission) DeviceOrientationEvent.requestPermission().then(function (s) { if (s === 'granted') go(); }).catch(go);
       else go();
     });
-    R = new THREE.WebGLRenderer({ canvas: cv, antialias: true });
+    R = new THREE.WebGLRenderer({ canvas: cv, antialias: true, preserveDrawingBuffer: true });   // кадр можно скопировать (VR-режим)
     R.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
     if (R.outputEncoding !== undefined) R.outputEncoding = THREE.sRGBEncoding;
     scene = new THREE.Scene(); cam = new THREE.PerspectiveCamera(62, 1, 0.1, 100);
@@ -525,7 +525,7 @@ window.NKPano = (function () {
   function size() {
     if (!R) return;
     var w = root.clientWidth || innerWidth, h = root.clientHeight || innerHeight; R.setSize(w, h, false); cam.aspect = w / h;
-    cam.fov = w < h ? 75 : 62; cam.updateProjectionMatrix();
+    cam.fov = vrFov || (w < h ? 75 : 62); cam.updateProjectionMatrix();
     lim();
   }
   // пределы наклона: вверх/вниз — только чуть-чуть, чтобы край кадра (растянутая «крышка») не был виден; квартиры-шары — ±30°
@@ -703,9 +703,12 @@ window.NKPano = (function () {
     setTimeout(function () { var f = onFly; if (f) f(); else back(); }, 900);
   }
   function lreset() { lvTok++; if (!lv) return; lv.classList.remove('on', 'ask'); root.classList.remove('inlift'); [lvA, lvB].forEach(function (v) { try { v.pause(); v.onended = null; v.classList.remove('on'); } catch (e) {} }); lvFront = null; }
-  function loop() {
-    raf = requestAnimationFrame(loop);
-    if (gyroOn) {
+  // VR-режим (js/vr.js): голова ведёт камеру — vrLook.dy (поворот за кадр) и vrLook.p (наклон); угол обзора как в очках
+  var vrLook = null, vrFov = 0;
+  function loop() { raf = requestAnimationFrame(loop); draw(); }
+  function draw() {
+    if (vrLook) { yaw += vrLook.dy; vrLook.dy = 0; pitch = Math.max(-1.2, Math.min(1.2, vrLook.p)); }
+    else if (gyroOn) {
       if (!qS) qS = qT.clone(); else qS.slerp(qT, 0.1);           // сглаживание: дрожь руки не видна
       eul2.setFromQuaternion(qS, 'YXZ');
       if (!g0) g0 = { y: yaw - eul2.y, p: 0 };
@@ -713,7 +716,7 @@ window.NKPano = (function () {
       else { g0.y = yaw - eul2.y; g0.p = Math.max(minP, Math.min(maxP, pitch)) - eul2.x; }   // пальцем двигаем — поправка без «мёртвой зоны»
     }
     else if (!down) { yaw += vYaw; vYaw = vYaw * 0.95 + (touched ? 0 : 0.0006) * 0.05; }
-    pitch = Math.max(minP, Math.min(maxP, pitch));
+    if (!vrLook) pitch = Math.max(minP, Math.min(maxP, pitch));
     cam.rotation.set(0, 0, 0); cam.rotateY(yaw); cam.rotateX(pitch); cam.updateMatrixWorld();
     R.render(scene, cam);
     var w = root.clientWidth, h = root.clientHeight, v = new THREE.Vector3();
@@ -755,5 +758,9 @@ window.NKPano = (function () {
     gyroOff();
   }
   function preload() { if (window.THREE && R) Object.keys(SCENES).forEach(function (k) { tex(im(SCENES[k]), function () {}); }); }
-  return { open: open, close: close, preload: preload, SCENES: SCENES };
+  function vr(look, fov) {                             // look: {dy, p} или null — выключить
+    vrLook = look || null; vrFov = look ? (fov || 80) : 0; if (look) gyroOff(); size();
+  }
+  function isOn() { return !!(root && root.classList.contains('on')); }
+  return { open: open, close: close, preload: preload, SCENES: SCENES, vr: vr, frame: function () { if (isOn()) draw(); }, isOn: isOn };
 })();
