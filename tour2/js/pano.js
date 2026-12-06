@@ -211,6 +211,26 @@ window.NKPano = (function () {
       { f: 0.658, v: 0.56, t: 'Санузел', go: 'k1c_bath' },
       { f: 0.000, v: 0.5, t: 'Выйти · к фасаду', exit: true }
     ] },
+    // квартира 2e: все комнаты из 3D-модели, кнопки на дверях (apt/spots.js)
+    k2e_studio: { img: 'pano/k2e_studio.jpg?v=1', t: 'Кухня-гостиная · 18,38 м²', sph: 1, start: 0.5, spots: [
+      { f: 0.953, v: 0.56, t: 'Прихожая', go: 'k2e_hall' }
+    ] },
+    k2e_bed: { img: 'pano/k2e_bed.jpg?v=1', t: 'Спальня · 14,62 м²', sph: 1, start: 0.5, spots: [
+      { f: 0.090, v: 0.56, t: 'Прихожая', go: 'k2e_hall' },
+      { f: 0.558, v: 0.56, t: 'Лоджия', go: 'k2e_loggia' }
+    ] },
+    k2e_bath: { img: 'pano/k2e_bath.jpg?v=1', t: 'Санузел · 5,58 м²', sph: 1, start: 0.5, spots: [
+      { f: 0.803, v: 0.56, t: 'Прихожая', go: 'k2e_hall' }
+    ] },
+    k2e_loggia: { img: 'pano/k2e_loggia.jpg?v=1', t: 'Лоджия · 2,60 м²', sph: 1, start: 0.5, spots: [
+      { f: 0.953, v: 0.56, t: 'Спальня', go: 'k2e_bed' }
+    ] },
+    k2e_hall: { img: 'pano/k2e_hall.jpg?v=1', t: 'Прихожая · 10,88 м²', sph: 1, start: 0.5, spots: [
+      { f: 0.314, v: 0.56, t: 'Санузел', go: 'k2e_bath' },
+      { f: 0.405, v: 0.56, t: 'Кухня-гостиная', go: 'k2e_studio' },
+      { f: 0.472, v: 0.56, t: 'Спальня', go: 'k2e_bed' },
+      { f: 1.000, v: 0.5, t: 'Выйти · к фасаду', exit: true }
+    ] },
     lift: { img: 'pano/p3.jpg?v=1', t: 'Лифтовый холл', start: 0.47, spots: [
       { f: 0.44, v: 0.48, t: 'Войти в лифт', lift: 'hall' },
       { f: 0.72, v: 0.55, t: 'В паркинг', go: 'park' }
