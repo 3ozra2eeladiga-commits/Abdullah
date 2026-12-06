@@ -78,7 +78,7 @@
   function vo(k, delay) {
     if (voOff || voSaid[k] || !ac || !master) return;
     voSaid[k] = 1; voStop(); var tok = voTok, c = ac, m = master;
-    fetch('s/vo/' + k + '.mp3?v=2').then(function (r) { if (!r.ok) throw 0; return r.arrayBuffer(); }).then(function (b) {
+    fetch('s/vo/' + k + '.mp3?v=3').then(function (r) { if (!r.ok) throw 0; return r.arrayBuffer(); }).then(function (b) {
       c.decodeAudioData(b, function (d) {
         if (tok !== voTok || ac !== c) { delete voSaid[k]; return; }      // ушли раньше, чем фраза началась — скажет в следующий раз
         try {
@@ -225,7 +225,7 @@
   // хостинг сайта они не нагружают; один раз скачались — дальше лежат в памяти телефона
   var CDN = /(^|\.)gradosfera\.com$/.test(location.hostname) ? 'https://186-246-61-173.sslip.io/preview/tour2/' : '';
   window.NK_CDN = CDN;
-  var FV = '?v=109';
+  var FV = '?v=110';
   var Fly = (function () {
     // Два видео-слоя (А/Б): следующий кусок грузится в скрытый слой и показывается, только когда его кадр реально нарисован.
     // Все куски заранее скачиваются в память по очереди (iPhone сам заранее не грузит) — поэтому нажатие срабатывает сразу.
