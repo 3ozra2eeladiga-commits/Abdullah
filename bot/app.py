@@ -1815,6 +1815,23 @@ def _cc_offsets(cc):
     return _TZ_OFF["cc"].get(cc, [])
 
 
+_STARTED = time.time()
+
+
+@app.get("/api/health-log")
+def health_log():
+    """Когда сторож (deploy/update.sh) сам перезапускал бота: время, память, диск. Переписок и ключей тут нет."""
+    try:
+        txt = open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "health.log"), encoding="utf-8").read()
+    except OSError:
+        txt = "перезапусков сторожем не было\n"
+    up = int(time.time() - _STARTED)
+    r = Response(f"бот работает {up // 3600} ч {up % 3600 // 60} мин\n\n" + txt, mimetype="text/plain; charset=utf-8")
+    r.headers["Access-Control-Allow-Origin"] = "*"
+    r.headers["Cache-Control"] = "no-store"
+    return r
+
+
 @app.get("/api/ru-ip")
 def ru_ip():
     if (not _GEO["v4s"] or time.time() - _GEO["t"] > 7 * 86400) and not _GEO["busy"]:

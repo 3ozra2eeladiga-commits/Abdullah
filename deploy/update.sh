@@ -4,6 +4,20 @@
 # Ключи (.env) и история переписок (flowerbot.db) не трогаются.
 set -uo pipefail   # без -e: одна ошибка (например, pip) НЕ должна помешать перезапуску бота
 cd /opt/flowerbot
+# Сторож: бот не отвечает 3 проверки подряд (~1 мин) — перезапускаем сами, без людей. Запись — в health.log (без переписок).
+code=$(curl -s -o /dev/null -m 8 -w "%{http_code}" http://127.0.0.1:8080/ 2>/dev/null || echo 000)
+if [ "$code" = "000" ] || [ "${code:0:1}" = "5" ]; then
+  n=$(( $(cat /tmp/flowerbot-fails 2>/dev/null || echo 0) + 1 )); echo $n > /tmp/flowerbot-fails
+  if [ $n -ge 3 ]; then
+    echo 0 > /tmp/flowerbot-fails
+    oom=$(journalctl -k --since "-30 min" 2>/dev/null | grep -ci "out of memory\|oom-kill" || true)
+    echo "$(date '+%F %T') перезапуск: ответ=$code; память свободно=$(free -m | awk '/Mem/{print $7}')МБ; диск свободно=$(df -h /opt | awk 'NR==2{print $4}'); oom=$oom" >> health.log
+    tail -n 50 health.log > health.log.t && mv health.log.t health.log
+    systemctl restart flowerbot
+  fi
+else
+  echo 0 > /tmp/flowerbot-fails
+fi
 git fetch -q origin main || { echo "git fetch не удался — выходим"; exit 0; }
 if [ "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)" ]; then
   [ "${1:-}" = "--auto" ] || echo "Уже последняя версия ✅"
