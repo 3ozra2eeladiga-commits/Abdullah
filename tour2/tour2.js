@@ -126,6 +126,7 @@
   setTimeout(function () { has3d = !!(window.NKIntro && window.NKIntro.init($('gl3d'))); }, 30);
 
   function reset() {
+    voSaid = {}; voStop(); if (window.NKGlowReset) window.NKGlowReset();   // новый заход: озвучка и подсветка окон — заново
     timers.forEach(clearTimeout); timers = []; stopAll(); running = false;
     // свернули/повернули телефон: VR, панорама и окна тоже закрываются — иначе при возврате поверх начала висел чёрный кадр
     try { if (window.NKVR && NKVR.active()) NKVR.off(); if (window.NKPano && NKPano.isOn()) NKPano.close(); } catch (e) {}
@@ -255,7 +256,7 @@
       m.addEventListener('click', off2); setTimeout(function () { m.classList.add('on'); }, 50); setTimeout(off2, 9000);
     }).catch(function () {});
   })();
-  var FV = '?v=153';
+  var FV = '?v=154';
   var Fly = (function () {
     // Два видео-слоя (А/Б): следующий кусок грузится в скрытый слой и показывается, только когда его кадр реально нарисован.
     // Все куски заранее скачиваются в память по очереди (iPhone сам заранее не грузит) — поэтому нажатие срабатывает сразу.
@@ -538,12 +539,13 @@
     }
     // пока звучит голос — на доме мягко загораются отдельные квартиры, одна за другой: «их можно выбрать» (без текста; один раз на двор и на фасад)
     var gwT = [], gwSeen = {}, gwOn = false;
+    window.NKGlowReset = function () { gwStop(); gwSeen = {}; };
     function gwStop() {
       gwT.forEach(clearTimeout); gwT = []; gwOn = false;
       [].forEach.call(aptsEl.querySelectorAll('polygon.glow'), function (q) { q.classList.remove('glow'); });
     }
     function gwStart(set) {
-      if (!gwSeen[set]) try { gwSeen[set] = localStorage.getItem('nk-glow-' + set) ? 1 : 0; } catch (e) {}   // показали один раз — больше никогда (и после перезапуска)
+      // v154: подсветка окон — один раз за заход; повернули телефон или вышли из программы — заход новый, покажем снова
       if (gwOn || gwSeen[set]) return; gwT.forEach(clearTimeout); gwT = [];
       gwT.push(setTimeout(function () {
         if (!aptsEl.classList.contains('on') || aptSel || aptR || planEl.classList.contains('on')) return;
@@ -552,7 +554,7 @@
           var r = q.getBoundingClientRect(); if (r.width > 8 && r.left > W * 0.12 && r.right < W * 0.86 && r.top > H * 0.1 && r.bottom < H * 0.9) ps.push(q);
         });
         if (!ps.length) return;
-        gwSeen[set] = 1; try { localStorage.setItem('nk-glow-' + set, '1'); } catch (e) {} gwOn = true; var t0 = Date.now(), last = null;
+        gwSeen[set] = 1; gwOn = true; var t0 = Date.now(), last = null;
         var tick = function () {
           if (!gwOn) return; var el = (Date.now() - t0) / 1000;
           if (el > 20 || (el > 7 && !voCur)) { gwOn = false; return; }
