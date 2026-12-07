@@ -11,6 +11,7 @@ import datetime
 import difflib
 import json
 import logging
+import math
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -1046,6 +1047,11 @@ def _open_window(city):
     return (min(opens) if opens else st), (max(closes) if closes else en)
 
 
+def _hm(h):
+    """8.5 → «08:30»."""
+    return f"{int(h):02d}:{int(round((h % 1) * 60)):02d}"
+
+
 def _shop_hours(city):
     """Часы работы магазина города (shop.json → cities[].hours), по умолчанию 8–22."""
     c = next((c for c in config.city_list() if c.get("name") == city), None)
@@ -1219,13 +1225,21 @@ def _too_late_today_msg(text, city):
             f"К какому времени удобно? Например: завтра к {start + 1:02d}:00")
 
 
-def _closed_hours_msg(hour, city):
+def _closed_hours_msg(hour, city, day_text=""):
     """Если названное время вне часов работы магазина — вежливый ответ с часами работы, иначе ""."""
     if hour is None or not city:
         return ""
     start, end = _shop_hours(city)
     if start <= hour < end:
         return ""
+    # Клиент назвал НЕ сегодня («завтра в 23:40») — «успеем сегодня» не предлагаем: только часы того дня.
+    day = re.search(r"послезавтра|завтра|\b\d{1,2}[./]\d{1,2}(?:[./]\d{2,4})?\b", str(day_text or ""), re.I)
+    if day and not re.search(r"сегодня", str(day_text or ""), re.I):
+        d = day.group(0).lower()
+        when = f"{d} к {end - 1:02d}:30" if hour >= end else f"{d} к {start + 1:02d}:00"
+        edge = "Самое позднее" if hour >= end else "Самое раннее"
+        return (f"Мы работаем с {start:02d}:00 до {end:02d}:00 🌸 В это время не доставляем. "
+                f"{edge} — {when}. Напишите, к какому времени удобно, например: «{when}»")
     # Не отказываем, а сразу предлагаем, когда успеем: сегодня перед закрытием или утром.
     slot = _last_slot_today(city) if hour >= end else None
     if slot:
@@ -2355,7 +2369,7 @@ def _order_missing(o, client_text):
                 "Подходит? Или напишите другое время/дату.")
     closed = "" if (o.get("_время_уточнит_флорист") or o.get("_время_у_получателя")) else _closed_hours_msg(
         _hour_from_text(o.get("время")), catalog.match_city(str(o.get("город") or "")) or
-                               catalog.match_city(str(o.get("адрес") or "")))
+                               catalog.match_city(str(o.get("адрес") or "")), f"{o.get('дата') or ''} {o.get('время') or ''}")
     if closed:
         return closed
     # Имена и телефоны — ОДНИМ вопросом (Абдулла: не тянуть по одному), спрашиваем только недостающее.
@@ -3798,6 +3812,28 @@ def respond(client, incoming, from_staff=False, quote=""):
         db.del_setting(f"asap:{client}")
     # ТЗ п.5: доставку гарантируем в часовой интервал. Клиент назвал время → предлагаем «с 14:30 до 15:30, подойдёт?».
     if not from_staff:
+        hfix = db.get_setting(f"hoursfix:{client}") or ""
+        if hfix and last_q.startswith("Мы доставляем с"):
+            db.del_setting(f"hoursfix:{client}")
+            day, fix_s = hfix.split("|", 1)
+            t_h = (incoming or "").strip().lower()
+            if re.match(r"^\W*(?:1|один|первое|да|ок|подойд|хорошо|давай)\b", t_h):
+                fixed = f"{day} к {fix_s}".strip()
+                db.add_message(client, "user", f"Время доставки: {fixed}")   # чтобы в заказ ушло новое время
+                db.set_setting(f"winok:{client}", fix_s)
+                nxt = _next_question([m["content"] for m in db.history(client, 60) if m["role"] == "user"],
+                                     city, _known_order(client))
+                text = f"Отлично 🌸 Привезём к {fix_s}." + (f" {nxt}" if nxt and nxt != ALMOST_DONE_Q else "")
+                if nxt:
+                    db.set_setting(f"lastq:{client}", nxt)
+                db.add_message(client, "assistant", text)
+                return Reply(text=text, city=city)
+            if re.match(r"^\W*(?:2|два|второе|друго)", t_h) and not re.search(r"\d{1,2}[:.]\d{2}|\bк\s*\d", t_h):
+                o_h, c_h = _open_window(city)
+                text = f"Напишите удобное время доставки — с {_hm(math.ceil((o_h + 0.5) * 2) / 2)} до {_hm(c_h - 0.5)} 🕒"
+                db.set_setting(f"lastq:{client}", text)
+                db.add_message(client, "assistant", text)
+                return Reply(text=text, city=city)
         winq = db.get_setting(f"winq:{client}") or ""
         if winq and last_q.startswith("Доставим с"):
             t_w = (incoming or "").strip().lower()
@@ -3825,6 +3861,22 @@ def respond(client, incoming, from_staff=False, quote=""):
                               + " " + (incoming or ""), re.I) \
                 and re.search(r"врем|час|когда|дат", _last_bot_text(client, last_q), re.I):
             tm = f"{hour_w:02d}:{m_w.group(2) if m_w else '00'}"
+            # Время вне часов работы (23:40, 6 утра) — интервал не предлагаем: объясняем часы и даём ближайшее время.
+            o_h, c_h = _open_window(city)
+            first, last = math.ceil((o_h + 0.5) * 2) / 2, c_h - 0.5
+            t_h = hour_w + (int(m_w.group(2)) if m_w else 0) / 60
+            if t_h < first or t_h > last:
+                fix = first if t_h < first else last
+                fix_s = f"{int(fix):02d}:{int(round((fix % 1) * 60)):02d}"
+                day = re.search(r"сегодня|послезавтра|завтра|\d{1,2}[./]\d{1,2}", incoming or "", re.I)
+                db.set_setting(f"hoursfix:{client}", f"{day.group(0) if day else ''}|{fix_s}")
+                sh, eh = _shop_hours(city)
+                dd = f"{day.group(0).lower()} " if day else ""
+                text = (f"Мы доставляем с {sh:02d}:00 до {eh:02d}:00 🌸 К {tm} не успеем.\n"
+                        f"1 — {dd}к {fix_s} ({'самое раннее' if fix == first else 'самое позднее'})\n2 — другое время")
+                db.set_setting(f"lastq:{client}", text)
+                db.add_message(client, "assistant", text)
+                return Reply(text=text, city=city)
             win = _delivery_window(db.get_setting(f"nightorder:{client}") or "", tm)
             if win:
                 db.set_setting(f"winq:{client}", tm)
@@ -4166,7 +4218,7 @@ def respond(client, incoming, from_staff=False, quote=""):
         if stop:
             return stop
     # Первое сообщение клиента — отвечаем анкетой: сразу все главные вопросы, чтобы потом не переспрашивать.
-    first_closed = _closed_hours_msg(_hour_from_text(incoming), catalog.match_city(incoming or "") or city) \
+    first_closed = _closed_hours_msg(_hour_from_text(incoming), catalog.match_city(incoming or "") or city, incoming) \
         if not from_staff and re.search(r"\d|ночью", incoming or "") else ""
     if not from_staff and "?" not in (incoming or "") and not picked and not addons and not first_closed \
             and not any(m["role"] == "assistant" for m in db.history(client, 6)):
@@ -5506,7 +5558,7 @@ def respond(client, incoming, from_staff=False, quote=""):
     closed = "" if from_staff else _closed_hours_msg(
         _hour_from_text(incoming) if re.search(r"\d|ночью", incoming or "") and not re.search(
             r"\d{5,}|₽|руб|тыс|бюджет|№", incoming or "", re.I) else None,
-        catalog.match_city(incoming or "") or city)
+        catalog.match_city(incoming or "") or city, incoming)
     rel = None if (from_staff or closed) else _relative_dt(incoming)
     if rel and not closed:
         st_, en_ = _shop_hours(catalog.match_city(incoming or "") or city or "")
