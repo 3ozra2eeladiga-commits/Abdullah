@@ -1740,6 +1740,7 @@ def _ru_load():
             _RU_NETS["v4"], _RU_NETS["v6"], _RU_NETS["t"] = sorted(v4), sorted(v6), time.time()
     except Exception as e:  # нет сети до RIPE — просто не предупреждаем
         log.warning("ru-ip list: %s", e)
+        _RU_NETS["err"] = str(e)[:120]
     finally:
         _RU_NETS["busy"] = False
 
@@ -1767,7 +1768,7 @@ def ru_ip():
         _RU_NETS["busy"] = True
         threading.Thread(target=_ru_load, daemon=True).start()
     ip = (request.headers.get("X-Forwarded-For") or request.remote_addr or "").split(",")[0].strip()
-    resp = Response(json.dumps({"ru": _ru_has(ip)}), mimetype="application/json")
+    resp = Response(json.dumps({"ru": _ru_has(ip), "n": len(_RU_NETS["v4"]), "err": _RU_NETS.get("err", "")}), mimetype="application/json")
     resp.headers["Access-Control-Allow-Origin"] = "*"
     resp.headers["Cache-Control"] = "no-store"
     return resp
