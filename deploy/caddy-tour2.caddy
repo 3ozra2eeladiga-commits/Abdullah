@@ -1,7 +1,8 @@
 # Файлы тура ЖК (панорамы, видео, страницы) отдаёт сам Caddy, без бота:
 # бот перезапускается или упал — тур всё равно открывается. Подключается строкой import в /etc/caddy/Caddyfile (делает update.sh).
+# /opt/nk-tour-live — ссылка на тур из репозитория novyi-kvartal-tour (запасной вариант — tour2 этого репозитория), её ставит update.sh.
 handle_path /preview/tour2/* {
-	root * /opt/flowerbot/tour2
+	root * /opt/nk-tour-live
 	header X-Robots-Tag noindex
 	@heavy path *.mp4 *.jpg
 	header @heavy Access-Control-Allow-Origin *
