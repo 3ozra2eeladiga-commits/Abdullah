@@ -263,3 +263,8 @@
 - 07.12 Идея «Дом по этажам» (3 варианта: макет/разрез/чертёж) — ideas/dom-po-etazham, артефакт https://claude.ai/artifact/EhuFmfxWA3nurQ1QN6hnhX. Ждёт выбора. Кровля — условная схема (плана нет).
 - Абдулла хочет отдельный GitHub-репозиторий для тура (чтобы подключить ещё человека). Создать репо может только он; потом add_repo и перенос tour2.
 - 07.12 Тур переехал в свой репозиторий **novyi-kvartal-tour** (приватный, /home/user/novyi-kvartal-tour). Сервер читает его deploy-ключом «Сервер» (только чтение, добавил Абдулла), качает в /opt/nk-tour каждые 20 с; Caddy отдаёт тур через ссылку /opt/nk-tour-live (если репозиторий не скачан — запасной tour2 из Abdullah). Проверка: https://186-246-61-173.sslip.io/preview/tour2/version.txt и /api/health-log. deploy.sh теперь пушит и в novyi-kvartal-tour. Хостинг тоже берёт страницы тура из novyi-kvartal-tour (ключ «Хостинг», ~/repos/nk-tour, sparse без видео/панорам) — сайт и сервер обновляются сами за ~30 с после пуша в novyi-kvartal-tour.
+- 07.12 НОВЫЙ ПОРЯДОК ВЫКЛАДКИ ТУРА (выбор Абдуллы: тест + автопроверка + откат; «правки нового человека через проверку» — пока НЕТ):
+  правки → ветка **test** репо novyi-kvartal-tour → https://gradosfera.com/tour2-test/ (сервер /preview/tour2-test/) → `node tests/check.js <url>` →
+  Абдулла смотрит и говорит «да» → `bash tests/release.sh` (проверка → main → проверка рабочего). Откат: `bash tests/rollback.sh [vN]`.
+  version.txt = номер версии. Теги пушить нельзя (прокси 403). Старый deploy.sh (Abdullah/tour2 → gradosfera) больше не основной; Abdullah/tour2 — запасная копия для сервера.
+  Сторож gk-watch.php теперь проверяет и тур (страница + панорамы/видео) → пишет только Абдулле.
