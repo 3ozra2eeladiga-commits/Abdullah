@@ -237,7 +237,22 @@
   // хостинг сайта они не нагружают; один раз скачались — дальше лежат в памяти телефона
   var CDN = /(^|\.)gradosfera\.com$/.test(location.hostname) ? 'https://186-246-61-173.sslip.io/preview/tour2/' : '';
   window.NK_CDN = CDN;
-  var FV = '?v=146';
+  // VPN: видео и панорамы идут с нашего сервера в России; через VPN они грузятся медленно.
+  // Телефон в российском часовом поясе, а адрес не российский — почти наверняка включён VPN: коротко предупреждаем (один раз).
+  (function () {
+    var tz = ''; try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) {}
+    if (!(CDN || window.NK_VPN_TEST) || !/^(Europe\/(Moscow|Simferopol|Kaliningrad|Samara|Volgograd|Saratov|Ulyanovsk|Astrakhan|Kirov)|Asia\/(Yekaterinburg|Omsk|Novosibirsk|Barnaul|Tomsk|Novokuznetsk|Krasnoyarsk|Irkutsk|Chita|Yakutsk|Khandyga|Vladivostok|Ust-Nera|Magadan|Sakhalin|Srednekolymsk|Kamchatka|Anadyr))$/.test(tz)) return;
+    var url = window.NK_VPN_TEST || CDN.replace(/preview\/tour2\/$/, 'api/ru-ip');
+    fetch(url, { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
+      if (j.ru !== false) return;
+      var m = document.createElement('div'); m.className = 'vpn';
+      m.innerHTML = '<b>Похоже, включён VPN</b><span>С ним тур грузится медленно. Лучше выключите VPN.</span>';
+      document.body.appendChild(m);
+      var off = function () { m.classList.remove('on'); setTimeout(function () { m.remove(); }, 600); };
+      m.addEventListener('click', off); setTimeout(function () { m.classList.add('on'); }, 50); setTimeout(off, 9000);
+    }).catch(function () {});
+  })();
+  var FV = '?v=147';
   var Fly = (function () {
     // Два видео-слоя (А/Б): следующий кусок грузится в скрытый слой и показывается, только когда его кадр реально нарисован.
     // Все куски заранее скачиваются в память по очереди (iPhone сам заранее не грузит) — поэтому нажатие срабатывает сразу.

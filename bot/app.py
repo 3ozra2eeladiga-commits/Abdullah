@@ -1706,6 +1706,73 @@ def preview(site, path="index.html"):
     return resp
 
 
+# Проверка «включён ли VPN» для тура ЖК: тур спрашивает, российский ли адрес у посетителя.
+# Если телефон стоит в российском часовом поясе, а адрес не российский — почти наверняка VPN, и тур предупреждает,
+# что видео будут грузиться медленно. Списки адресов России — официальная статистика RIPE (раз в неделю, в фоне).
+_RU_NETS = {"v4": [], "v6": [], "t": 0.0, "busy": False}
+_RU_CACHE = os.path.join(os.path.dirname(os.path.abspath(config.DB_PATH)) or ".", "ru_ip.cache.txt")
+
+
+def _ru_load():
+    import ipaddress
+    import urllib.request
+    try:
+        txt = ""
+        if os.path.isfile(_RU_CACHE) and time.time() - os.path.getmtime(_RU_CACHE) < 7 * 86400:
+            txt = open(_RU_CACHE, encoding="utf-8").read()
+        else:
+            raw = urllib.request.urlopen("https://ftp.ripe.net/pub/stats/ripencc/delegated-ripencc-latest", timeout=60).read().decode("ascii", "ignore")
+            txt = "\n".join(l for l in raw.splitlines() if l.startswith("ripencc|RU|ipv"))
+            if txt:
+                open(_RU_CACHE, "w", encoding="utf-8").write(txt)
+        v4, v6 = [], []
+        for l in txt.splitlines():
+            f = l.split("|")
+            if len(f) < 5:
+                continue
+            if f[2] == "ipv4":
+                a = int(ipaddress.IPv4Address(f[3]))
+                v4.append((a, a + int(f[4]) - 1))
+            elif f[2] == "ipv6":
+                n = ipaddress.IPv6Network(f"{f[3]}/{f[4]}", strict=False)
+                v6.append((int(n.network_address), int(n.broadcast_address)))
+        if v4:
+            _RU_NETS["v4"], _RU_NETS["v6"], _RU_NETS["t"] = sorted(v4), sorted(v6), time.time()
+    except Exception as e:  # нет сети до RIPE — просто не предупреждаем
+        log.warning("ru-ip list: %s", e)
+    finally:
+        _RU_NETS["busy"] = False
+
+
+def _ru_has(ip):
+    import bisect
+    import ipaddress
+    try:
+        a = ipaddress.ip_address(ip)
+    except ValueError:
+        return None
+    if a.is_private or a.is_loopback:
+        return None
+    lst = _RU_NETS["v4" if a.version == 4 else "v6"]
+    if not lst:
+        return None
+    n = int(a)
+    i = bisect.bisect_right(lst, (n, float("inf"))) - 1
+    return i >= 0 and lst[i][0] <= n <= lst[i][1]
+
+
+@app.get("/api/ru-ip")
+def ru_ip():
+    if (not _RU_NETS["v4"] or time.time() - _RU_NETS["t"] > 7 * 86400) and not _RU_NETS["busy"]:
+        _RU_NETS["busy"] = True
+        threading.Thread(target=_ru_load, daemon=True).start()
+    ip = (request.headers.get("X-Forwarded-For") or request.remote_addr or "").split(",")[0].strip()
+    resp = Response(json.dumps({"ru": _ru_has(ip)}), mimetype="application/json")
+    resp.headers["Access-Control-Allow-Origin"] = "*"
+    resp.headers["Cache-Control"] = "no-store"
+    return resp
+
+
 # Реле для сайта ЖК «Новый Квартал»: российский хостинг иногда не может достучаться до api.telegram.org,
 # тогда его бот (gk-lib.php) шлёт запрос сюда, а сервер бота пересылает его в Telegram.
 # Пропускаются только вызовы Bot API (бот/метод по шаблону), ответ Telegram возвращается как есть.

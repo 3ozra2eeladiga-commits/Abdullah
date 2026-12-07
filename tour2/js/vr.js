@@ -157,6 +157,8 @@
     var tg = e.tagName, r = e.getBoundingClientRect();
     if (!(r.width > 0 && r.height > 0 && r.right > 0 && r.bottom > 0 && r.left < W0 && r.top < H0)) return;
     if (vis(cs.backgroundColor)) { mx.globalAlpha = a; mx.fillStyle = cs.backgroundColor; rr(r.left, r.top, r.width, r.height, rad(cs, r)); mx.fill(); }
+    var bi = cs.backgroundImage;                      // линейный градиент фона (бордовые кнопки и т.п.) — без него белый текст пропадает на светлом
+    if (bi && bi.indexOf('linear-gradient(') === 0 && (cs.webkitBackgroundClip || cs.backgroundClip) !== 'text') { var g = grad(bi, r); if (g) { mx.globalAlpha = a; mx.fillStyle = g; rr(r.left, r.top, r.width, r.height, rad(cs, r)); mx.fill(); } }
     var bw = parseFloat(cs.borderTopWidth); if (bw > 0 && vis(cs.borderTopColor) && cs.borderTopStyle !== 'none') { mx.globalAlpha = a; mx.strokeStyle = cs.borderTopColor; mx.lineWidth = bw; rr(r.left + bw / 2, r.top + bw / 2, r.width - bw, r.height - bw, rad(cs, r)); mx.stroke(); }
     mx.globalAlpha = a;
     try {
@@ -165,6 +167,20 @@
       else if (tg === 'IMG') { if (e.complete && e.naturalWidth) fit(e, r, cs.objectFit, e.naturalWidth, e.naturalHeight); }
       else if (tg === 'svg') svg(e, a);
     } catch (x) {}
+  }
+  function grad(bi, r) {
+    try {
+      var m = bi.match(/^linear-gradient\((.*)\)$/); if (!m) return null;
+      var ang = 180, body = m[1], d = body.match(/^\s*(-?[\d.]+)deg\s*,/), k = body.match(/^\s*to ([a-z ]+),/);
+      if (d) ang = +d[1]; else if (k) ang = { top: 0, right: 90, bottom: 180, left: 270 }[k[1].trim().split(' ')[0]] || 180;
+      var st = [], re = /(rgba?\([^)]*\)|transparent)\s*([\d.]+%)?/g, x;
+      while ((x = re.exec(body))) st.push([x[1] === 'transparent' ? 'rgba(0,0,0,0)' : x[1], x[2] ? parseFloat(x[2]) / 100 : null]);
+      if (st.length < 2) return null;
+      var t = ang * D2R, dx = Math.sin(t), dy = -Math.cos(t), L = Math.abs(r.width / 2 * dx) + Math.abs(r.height / 2 * dy), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+      var g = mx.createLinearGradient(cx - dx * L, cy - dy * L, cx + dx * L, cy + dy * L);
+      st.forEach(function (s, i) { g.addColorStop(Math.max(0, Math.min(1, s[1] != null ? s[1] : i / (st.length - 1))), s[0]); });
+      return g;
+    } catch (e) { return null; }
   }
   var LEAF = { VIDEO: 1, CANVAS: 1, IMG: 1, svg: 1, SCRIPT: 1, STYLE: 1 };
   function kids(e, cs, a, list) {
