@@ -15,7 +15,17 @@ window.NKHud = (function () {
   var hud = $('hud'), tabs, rose, raf = 0, t0 = 0, last = 0, lastTxt = 0, timers = [];
   var cur = { alt: P[0].alt, dst: P[0].dst, hdg: P[0].hdg }, tgt = { alt: P[0].alt, dst: P[0].dst, hdg: P[0].hdg }, spd = 0, flying = false;
   function later(fn, ms) { timers.push(setTimeout(fn, ms)); }
+  // компас — по центру сверху; если ряд кнопок (День/Ночь, звук, EN, VR) доходит до центра — компас встаёт сразу за ним, не налезая
+  function placeComp() {
+    var c = $('hComp'); if (!c) return;
+    c.style.left = ''; c.style.marginLeft = '';
+    var cr = c.getBoundingClientRect(), right = 0;
+    document.querySelectorAll('#hDN, #hVo, .lgb, .vrb').forEach(function (e) { var b = e.getBoundingClientRect(); if (b.width && b.top < cr.bottom && b.bottom > cr.top) right = Math.max(right, b.right); });
+    if (right && cr.left < right + 14) { c.style.left = (right + 14) + 'px'; c.style.marginLeft = '0'; }
+  }
+  addEventListener('resize', placeComp); addEventListener('orientationchange', function () { setTimeout(placeComp, 300); });
   function init() {
+    setTimeout(placeComp, 50); setTimeout(placeComp, 1500);
     tabs = [].slice.call($('hTabs').children);
     var g = $('hRose'), s = '';
     for (var d = 0; d < 360; d += 10) {
@@ -61,6 +71,7 @@ window.NKHud = (function () {
     cur = { alt: P[0].alt, dst: P[0].dst, hdg: P[0].hdg }; tgt = { alt: cur.alt, dst: cur.dst, hdg: cur.hdg }; flying = false;
     $('hLog').innerHTML = ''; t0 = performance.now(); last = 0;
     hud.classList.add('on'); cancelAnimationFrame(raf); raf = requestAnimationFrame(tick);
+    placeComp(); later(placeComp, 1200);
     later(function () { log('Связь с дроном установлена'); }, 700);
     later(function () { log('Моздок · ул. Шевченко, 20'); }, 1500);
   }
