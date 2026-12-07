@@ -1,0 +1,131 @@
+<meta charset="utf-8">
+<title>Дом по этажам</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=Manrope:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE occasion, hushed: dark glass of the tour
+   IDEA an architect's exploded model: the house taken apart into its levels
+   PICTURE four plans stacked in 3D, parking at the bottom, roof on top; tap one and it lies flat
+   COLOUR night #101218 ground, warm ivory ink, champagne gold accent, soft blue for parking
+   TYPE Cormorant Garamond 600 + Manrope
+   LAYOUT laptop: model left (60%), level list right; phone: title, model, list */
+:root{color-scheme:dark;--bg:#0f1116;--ink:#f3efe7;--mut:#a9a49a;--gold:#d9b77e;--line:rgba(255,255,255,.12);--glass:rgba(24,27,34,.78)}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:radial-gradient(120% 90% at 30% 40%,#1c2230 0,#0f1116 60%) fixed,var(--bg);color:var(--ink);font:16px/1.55 Manrope,system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:1240px;margin:0 auto;padding:clamp(20px,3vw,40px) max(5vw,16px,env(safe-area-inset-right,0px)) 32px max(5vw,16px,env(safe-area-inset-left,0px))}
+.note{display:inline-block;font-size:13px;color:var(--gold);border:1px solid rgba(217,183,126,.4);border-radius:99px;padding:3px 12px;margin-bottom:14px}
+h1{font:600 clamp(34px,5vw,52px)/1.05 "Cormorant Garamond",serif;letter-spacing:-.01em;margin:0 0 8px}
+.lead{color:var(--mut);margin:0 0 18px;max-width:60ch}
+.grid{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:28px;align-items:center}
+.stage{position:relative;height:min(68vh,620px);min-height:440px;perspective:1600px;perspective-origin:50% 30%}
+.stack{position:absolute;left:50%;top:50%;width:min(62%,420px);aspect-ratio:1.25;transform-style:preserve-3d;transform:translate(-50%,-50%) rotateX(58deg) rotateZ(-38deg)}
+.lv{position:absolute;inset:0;transform-style:preserve-3d;transition:transform .6s cubic-bezier(.2,.8,.2,1),opacity .4s;cursor:pointer}
+.lv .pl{position:absolute;inset:0;border-radius:6px;background:#f6f4ef center/contain no-repeat;box-shadow:0 0 0 1px rgba(255,255,255,.35),0 30px 40px rgba(0,0,0,.45);transition:box-shadow .3s,filter .3s;filter:brightness(.82) saturate(.9)}
+.lv.roof .pl{background-size:cover}
+.lv:hover .pl,.lv.on .pl{filter:none;box-shadow:0 0 0 2px var(--gold),0 0 40px rgba(217,183,126,.45),0 30px 40px rgba(0,0,0,.45)}
+.lv .edge{position:absolute;left:0;right:0;bottom:0;height:10px;transform-origin:bottom;transform:rotateX(-90deg);background:linear-gradient(#cfc9bd,#8f897f);border-radius:0 0 4px 4px}
+.lv.park .edge{background:linear-gradient(#7d90b8,#465674)}
+.stage.dim .lv:not(.on){opacity:.28}
+.tag{position:absolute;display:flex;align-items:center;gap:8px;font-size:14px;white-space:nowrap;pointer-events:auto;cursor:pointer;transition:opacity .3s,color .3s;color:var(--ink)}
+.tag{background:rgba(15,17,22,.8);padding:4px 12px 4px 0;border-radius:99px}
+.tag i{display:block;width:34px;height:1px;background:var(--gold);opacity:.7}
+.tag b{font-weight:700}.tag span{color:var(--mut)}
+.stage.dim .tag:not(.on){opacity:.35}
+.list{display:grid;gap:10px}
+.it{all:unset;box-sizing:border-box;display:grid;grid-template-columns:52px minmax(0,1fr) auto;gap:14px;align-items:center;padding:12px 14px;border-radius:16px;background:var(--glass);border:1px solid var(--line);cursor:pointer;transition:border-color .25s,background .25s;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+.it:hover,.it.on{border-color:rgba(217,183,126,.7);background:rgba(40,36,28,.8)}
+.it:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.it .n{font:600 26px/1 "Cormorant Garamond",serif;color:var(--gold);text-align:center}
+.it .t{font-weight:700}.it .s{display:block;color:var(--mut);font-size:14px;font-weight:400}
+.it .go{font-size:13px;color:var(--gold);white-space:nowrap}
+.hint{font-size:13px;color:var(--mut);margin-top:6px}
+.btnrow{display:flex;flex-wrap:wrap;gap:16px;align-items:center;margin-top:28px;padding-top:20px;border-top:1px solid var(--line);color:var(--mut);font-size:14px}
+.fake{display:inline-flex;align-items:center;gap:8px;padding:10px 18px;border-radius:99px;background:rgba(20,22,28,.85);border:1px solid rgba(255,255,255,.18);color:var(--ink);font-weight:600;font-size:14px}
+.fake svg{width:18px;height:18px}
+.view{position:fixed;inset:0;z-index:5;background:rgba(8,9,12,.92);display:grid;grid-template-rows:auto minmax(0,1fr) auto;opacity:0;pointer-events:none;transition:opacity .35s;padding:calc(env(safe-area-inset-top,0px) + 14px) max(16px,env(safe-area-inset-right,0px)) calc(env(safe-area-inset-bottom,0px) + 14px) max(16px,env(safe-area-inset-left,0px))}
+.view.on{opacity:1;pointer-events:auto}
+.vh{display:flex;justify-content:space-between;align-items:center;gap:12px;max-width:1240px;width:100%;margin:0 auto 10px}
+.vh h2{font:600 clamp(24px,3.5vw,34px)/1.1 "Cormorant Garamond",serif;margin:0}
+.vh p{margin:2px 0 0;color:var(--mut);font-size:14px}
+.x{all:unset;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.1);cursor:pointer;font-size:22px;flex:none}
+.pan{overflow:auto;border-radius:14px;background:#f6f4ef;max-width:1240px;width:100%;margin:0 auto;-webkit-overflow-scrolling:touch}
+.pan img{display:block;width:100%;max-width:none;transition:width .3s}
+.vf{display:flex;justify-content:center;gap:10px;margin-top:10px;flex-wrap:wrap}
+.vf button{all:unset;padding:10px 16px;border-radius:99px;background:rgba(255,255,255,.1);cursor:pointer;font-size:14px;color:var(--ink)}
+.vf button.on{background:var(--gold);color:#1a1510;font-weight:700}
+@media(max-width:820px){.grid{grid-template-columns:minmax(0,1fr)}.it{grid-template-columns:44px minmax(0,1fr)}.it .go{display:none}.stack{left:40%}.stage{height:440px;min-height:0}.stack{width:min(64%,300px)}.tag{font-size:13px}.tag i{width:18px}}
+@media(prefers-reduced-motion:reduce){.lv,.pan img{transition:none}}
+</style>
+
+<div class="wrap">
+  <span class="note">Черновик идеи · на сайт не выложено</span>
+  <h1>Дом по этажам</h1>
+  <p class="lead">Дом «разобран» на уровни, как макет у архитектора: внизу паркинг, над ним первый этаж, жилые этажи и кровля. Нажмите на любой уровень — план откроется крупно.</p>
+  <div class="grid">
+    <div class="stage" id="stage"><div class="stack" id="stack"></div></div>
+    <div>
+      <div class="list" id="list"></div>
+      <p class="hint">В туре это будет одна кнопка «Схема дома» рядом с «Назад». Снимать ничего не нужно, Higgsfield не нужен: только готовые планы.</p>
+    </div>
+  </div>
+  <div class="btnrow"><span>Так кнопка будет выглядеть в туре:</span><span class="fake"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 3 3 8l9 5 9-5-9-5Z"/><path d="m3 12 9 5 9-5"/><path d="m3 16 9 5 9-5"/></svg>Схема дома</span></div>
+</div>
+
+<div class="view" id="view" role="dialog" aria-modal="true" aria-labelledby="vt">
+  <div class="vh"><div><h2 id="vt"></h2><p id="vs"></p></div><button class="x" id="vx" aria-label="Закрыть">×</button></div>
+  <div class="pan" id="pan"><img id="vi" alt=""></div>
+  <div class="vf" id="vf"></div>
+</div>
+
+<script>
+{
+const L=[
+  {k:'roof',n:'',t:'Кровля',s:'Лаунж-зона для жителей',img:'img/roof.webp',cls:'roof'},
+  {k:'fl',n:'2–8',t:'Жилые этажи',s:'20 квартир на этаже · 45–105 м²',img:'img/plan-floor.webp'},
+  {k:'c1',n:'1',t:'Первый этаж',s:'Коммерческие помещения, входы с улицы',img:'img/plan-commerce.webp'},
+  {k:'pk',n:'−1',t:'Паркинг',s:'Под домом · лифт до вашего этажа',img:'img/plan-parking.webp',cls:'park'}
+];
+const stage=document.getElementById('stage'),stack=document.getElementById('stack'),list=document.getElementById('list');
+const view=document.getElementById('view'),vi=document.getElementById('vi'),pan=document.getElementById('pan'),vf=document.getElementById('vf');
+const GAP=()=>stage.clientWidth<500?70:95;
+L.forEach((l,i)=>{l.n=l.n||'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 11 12 4l9 7"/><path d="M6 10v9h12v-9"/></svg>'});
+stack.innerHTML=L.map((l,i)=>`<div class="lv ${l.cls||''}" data-i="${i}"><div class="pl" style="background-image:url(${l.img})"></div><div class="edge"></div></div>`).join('');
+stage.insertAdjacentHTML('beforeend',L.map((l,i)=>`<div class="tag" data-i="${i}"><i></i><b>${l.t}</b><span>${l.k==='fl'?'2–8 эт.':l.k==='c1'?'1 эт.':l.k==='pk'?'−1':''}</span></div>`).join(''));
+list.innerHTML=L.map((l,i)=>`<button class="it" data-i="${i}"><span class="n">${l.n}</span><span><span class="t">${l.t}</span><span class="s">${l.s}</span></span><span class="go">Открыть ›</span></button>`).join('');
+const lvs=[...stack.children],tags=[...stage.querySelectorAll('.tag')],its=[...list.children];
+let sel=-1;
+function place(){
+  const g=GAP(),mid=(L.length-1)/2;
+  lvs.forEach((e,i)=>{const z=(mid-i)*g+(i===sel?28:0);e.style.transform=`translateZ(${z}px)`});
+  clearTimeout(place.t);place.t=setTimeout(tagsAt,650);
+}
+function tagsAt(){
+  const sr=stage.getBoundingClientRect();
+  lvs.forEach((e,i)=>{const r=e.querySelector('.pl').getBoundingClientRect(),t=tags[i];
+    t.style.left=Math.min(r.right-sr.left+4,sr.width-t.offsetWidth)+'px';t.style.top=(r.top-sr.top+r.height*.42)+'px'});
+}
+function hi(i){sel=i;stage.classList.toggle('dim',i>=0);[lvs,tags,its].forEach(a=>a.forEach((e,j)=>e.classList.toggle('on',j===i)));place()}
+function open(i){
+  const l=L[i];hi(i);
+  document.getElementById('vt').textContent=l.t;document.getElementById('vs').textContent=l.s;
+  vi.src=l.img;vi.alt=l.t;vi.style.width='100%';
+  vf.innerHTML=L.map((m,j)=>`<button data-i="${j}" class="${j===i?'on':''}">${m.t}</button>`).join('')+'<button data-z="1">Крупнее</button>';
+  view.classList.add('on');document.getElementById('vx').focus();
+}
+function close(){view.classList.remove('on');hi(-1)}
+[stack,stage,list].forEach(el=>el.addEventListener('click',e=>{const t=e.target.closest('[data-i]');if(t)open(+t.dataset.i)}));
+stage.addEventListener('mouseover',e=>{const t=e.target.closest('[data-i]');if(t&&!view.classList.contains('on'))hi(+t.dataset.i)});
+stage.addEventListener('mouseleave',()=>{if(!view.classList.contains('on'))hi(-1)});
+list.addEventListener('mouseover',e=>{const t=e.target.closest('[data-i]');if(t)hi(+t.dataset.i)});
+list.addEventListener('mouseleave',()=>hi(-1));
+vf.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.z){const big=vi.style.width!=='100%';vi.style.width=big?'100%':'220%';b.textContent=big?'Крупнее':'Весь план';return}
+  open(+b.dataset.i)});
+document.getElementById('vx').addEventListener('click',close);
+addEventListener('keydown',e=>{if(e.key==='Escape')close()});
+const ro=new ResizeObserver(place);ro.observe(stage);
+setTimeout(place,60);
+}
+</script>
