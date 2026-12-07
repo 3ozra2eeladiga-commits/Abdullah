@@ -1,0 +1,195 @@
+<title>Тур на Android</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday, short help form for staff
+   IDEA a service ticket from the developer: three steps, send
+   PICTURE the phone with two home-screen icons, the broken one marked
+   COLOUR warm paper ground, ink, terracotta accent from the tour
+   TYPE Onest throughout
+   LAYOUT one column, phone picture on top, form below; same on laptop at 560px */
+:root{color-scheme:light dark;--bg:light-dark(#f6f2ea,#17140f);--card:light-dark(#fffdf8,#221e18);--ink:light-dark(#221d16,#f3ede2);--mu:light-dark(#6d6457,#b3a896);--ln:light-dark(#e3dbcc,#3a332a);--ac:#d9622b;--ok:#2f8f5b}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Onest,-apple-system,"Segoe UI",sans-serif;margin:0;overflow-x:clip}
+.wrap{max-width:560px;margin:0 auto;padding-block:28px 48px;padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+h1{font-size:32px;line-height:1.1;letter-spacing:-.02em;margin:0 0 8px}
+.lead{color:var(--mu);margin:0 0 20px}
+.pic{background:var(--card);border:1px solid var(--ln);border-radius:20px;padding:18px;display:flex;justify-content:center;margin-bottom:22px}
+.pic svg{width:100%;max-width:300px;height:auto}
+form,.box{background:var(--card);border:1px solid var(--ln);border-radius:20px;padding:20px;display:grid;gap:22px}
+.q b{display:block;font-weight:600;margin-bottom:8px}
+.q small{display:block;color:var(--mu);font-size:14px;margin:-4px 0 8px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips label{display:flex;align-items:center;min-height:44px;padding:0 16px;border:1px solid var(--ln);border-radius:999px;cursor:pointer;background:var(--bg);font-size:15px}
+.chips input{position:absolute;opacity:0;pointer-events:none}
+.chips label:has(input:checked){border-color:var(--ac);background:color-mix(in srgb,var(--ac) 14%,var(--bg));font-weight:600}
+input[type=text],textarea{width:100%;font:16px Onest,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--ln);border-radius:12px;padding:12px 14px}
+textarea{min-height:80px;resize:vertical}
+.drop{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:110px;border:2px dashed var(--ln);border-radius:16px;cursor:pointer;text-align:center;padding:14px;color:var(--mu)}
+.drop strong{color:var(--ink);font-weight:600}
+.drop input{display:none}
+.list{display:grid;gap:6px;margin-top:10px;font-size:14px}
+.list div{display:flex;justify-content:space-between;gap:10px;padding:8px 12px;background:var(--bg);border-radius:10px}
+.list span{overflow-wrap:anywhere}
+.list i{font-style:normal;color:var(--mu);white-space:nowrap}
+.list .bad{color:#c0392b}
+button.go{min-height:52px;border:0;border-radius:999px;background:var(--ac);color:#fff;font:600 17px Onest,sans-serif;cursor:pointer}
+button.go:disabled{opacity:.55;cursor:default}
+.msg{font-size:15px;text-align:center;margin:0}
+.msg.err{color:#c0392b}
+.done{text-align:center}
+.done .tick{width:64px;height:64px;border-radius:50%;background:var(--ok);color:#fff;font-size:34px;line-height:64px;margin:0 auto 10px}
+.done h2{margin:0 0 6px;font-size:24px}
+.done p{margin:0 0 14px;color:var(--mu)}
+.link{background:none;border:0;color:var(--ac);font:600 15px Onest,sans-serif;cursor:pointer;min-height:44px}
+.admin{margin-top:28px}
+.admin h2{font-size:22px;margin:0 0 12px}
+.rep{background:var(--card);border:1px solid var(--ln);border-radius:16px;padding:14px 16px;margin-bottom:10px;font-size:15px}
+.rep .when{color:var(--mu);font-size:13px}
+.rep .f{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.rep .f a{color:var(--ac);font-weight:600}
+.rep .f img{width:84px;height:84px;object-fit:cover;border-radius:10px;border:1px solid var(--ln)}
+.note{font-size:13px;color:var(--mu);text-align:center;margin-top:16px}
+</style>
+
+<div class="wrap">
+  <h1>Тур не открывается со значка</h1>
+  <p class="lead">Помогите найти причину: ответьте на три вопроса и приложите видео. Займёт 2 минуты.</p>
+
+  <div class="pic" aria-hidden="true">
+    <svg viewBox="0 0 300 170">
+      <rect x="20" y="10" width="260" height="150" rx="22" fill="#2b2620"/>
+      <rect x="30" y="20" width="240" height="130" rx="14" fill="#6f86b8"/>
+      <rect x="30" y="20" width="240" height="130" rx="14" fill="url(#sky)"/>
+      <defs><linearGradient id="sky" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7f97c9"/><stop offset="1" stop-color="#d9a07a"/></linearGradient></defs>
+      <g transform="translate(78 52)">
+        <rect width="54" height="54" rx="14" fill="#f3ede2"/>
+        <path d="M14 38V22l13-7 13 7v16z" fill="#b48a5a"/><rect x="23" y="28" width="8" height="10" fill="#f3ede2"/>
+        <circle cx="50" cy="4" r="12" fill="#d9622b"/><path d="M45 -1l10 10M55 -1L45 9" stroke="#fff" stroke-width="3" stroke-linecap="round"/>
+        <text x="27" y="72" text-anchor="middle" font-size="11" fill="#fff" font-family="Onest,sans-serif">1-й значок</text>
+      </g>
+      <g transform="translate(168 52)">
+        <rect width="54" height="54" rx="14" fill="#f3ede2"/>
+        <path d="M14 38V22l13-7 13 7v16z" fill="#b48a5a"/><rect x="23" y="28" width="8" height="10" fill="#f3ede2"/>
+        <circle cx="50" cy="4" r="12" fill="#2f8f5b"/><path d="M44 4l4 4 8-8" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+        <text x="27" y="72" text-anchor="middle" font-size="11" fill="#fff" font-family="Onest,sans-serif">2-й значок</text>
+      </g>
+    </svg>
+  </div>
+
+  <form id="f" novalidate>
+    <div class="q">
+      <b>1. Что происходит, когда нажимаете первый значок?</b>
+      <div class="chips" id="what">
+        <label><input type="radio" name="what" value="Ничего / сразу закрывается">Ничего / сразу закрывается</label>
+        <label><input type="radio" name="what" value="Белый или чёрный экран">Белый или чёрный экран</label>
+        <label><input type="radio" name="what" value="Экран «Установите тур»">Экран «Установите тур»</label>
+        <label><input type="radio" name="what" value="Открывается браузер">Открывается браузер</label>
+        <label><input type="radio" name="what" value="Другое">Другое</label>
+      </div>
+    </div>
+    <div class="q">
+      <b>2. Браузер и телефон</b>
+      <div class="chips" id="br" style="margin-bottom:10px">
+        <label><input type="radio" name="br" value="Chrome">Chrome</label>
+        <label><input type="radio" name="br" value="Яндекс">Яндекс</label>
+        <label><input type="radio" name="br" value="Samsung">Samsung</label>
+        <label><input type="radio" name="br" value="Другой">Другой</label>
+      </div>
+      <input type="text" id="phone" placeholder="Модель телефона, например Xiaomi Redmi Note 12" autocomplete="off">
+    </div>
+    <div class="q">
+      <b>3. Видео и скриншоты</b>
+      <small>Видео: как нажимаете первый значок. Скриншот: оба значка на экране. До 20 МБ на файл.</small>
+      <label class="drop" for="file"><strong>Выбрать файлы</strong><span>видео или фото</span><input type="file" id="file" accept="video/*,image/*" multiple></label>
+      <div class="list" id="list"></div>
+    </div>
+    <div class="q">
+      <b>Что ещё важно? <span style="font-weight:400;color:var(--mu)">(не обязательно)</span></b>
+      <textarea id="txt" placeholder="Например: устанавливали через кнопку «Установить»"></textarea>
+    </div>
+    <button class="go" id="go" type="submit">Отправить</button>
+    <p class="msg" id="msg" hidden></p>
+  </form>
+
+  <div class="box done" id="done" hidden>
+    <div class="tick">✓</div>
+    <h2>Отправлено, спасибо!</h2>
+    <p>Мы посмотрим и исправим. Пока пользуйтесь вторым значком.</p>
+    <button class="link" id="again" type="button">Отправить ещё</button>
+  </div>
+
+  <div class="admin" id="admin" hidden>
+    <h2>Пришедшие ответы</h2>
+    <div id="reps"><p class="note">Пока ничего нет.</p></div>
+  </div>
+</div>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const MAX = 20 * 1024 * 1024;
+let files = [], db = null, assets = null;
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const mb = n => (n / 1048576).toFixed(1) + ' МБ';
+
+function drawList() {
+  $('list').innerHTML = files.map(f => '<div><span>' + esc(f.name) + '</span><i class="' + (f.size > MAX ? 'bad' : '') + '">' + (f.size > MAX ? 'больше 20 МБ' : mb(f.size)) + '</i></div>').join('');
+}
+$('file').addEventListener('change', e => { files = files.concat([...e.target.files]); e.target.value = ''; drawList(); });
+
+function say(t, err) { const m = $('msg'); m.textContent = t; m.className = 'msg' + (err ? ' err' : ''); m.hidden = !t; }
+const val = n => (document.querySelector('input[name=' + n + ']:checked') || {}).value || '';
+
+$('f').addEventListener('submit', async e => {
+  e.preventDefault();
+  if (!db) { say('Не получилось подключиться. Откройте ссылку заново (нужно войти в Claude).', true); return; }
+  const big = files.filter(f => f.size > MAX);
+  if (big.length) { say('Файл больше 20 МБ: ' + big[0].name + '. Запишите видео покороче (10–20 секунд).', true); return; }
+  if (!val('what') && !files.length && !$('txt').value.trim()) { say('Выберите ответ или приложите видео.', true); return; }
+  $('go').disabled = true;
+  const up = [];
+  try {
+    for (let i = 0; i < files.length; i++) {
+      say('Загружаю файл ' + (i + 1) + ' из ' + files.length + '…');
+      if (!assets) throw { code: 'no_assets' };
+      const r = await assets.upload(files[i]);
+      up.push({ id: r.id, type: r.contentType, name: files[i].name, size: r.sizeBytes });
+    }
+    say('Отправляю…');
+    await db.collection('reports').add({ what: val('what'), browser: val('br'), phone: $('phone').value.trim().slice(0, 120), text: $('txt').value.trim().slice(0, 2000), files: up, at: Date.now() });
+    say(''); $('f').hidden = true; $('done').hidden = false;
+  } catch (err) {
+    const c = err && err.code;
+    say(c === 'no_assets' || c === 'not_uploader' || c === 'not_granted' ? 'Нет доступа к загрузке файлов. Попросите прислать ссылку с правом отвечать.' : c === 'too_large' ? 'Файл слишком большой. Запишите видео покороче.' : 'Не отправилось. Проверьте интернет и попробуйте ещё раз.', true);
+  }
+  $('go').disabled = false;
+});
+$('again').addEventListener('click', () => { files = []; drawList(); $('f').reset(); $('done').hidden = true; $('f').hidden = false; });
+
+function fmt(t) { const d = new Date(t); return d.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' }) + ', ' + d.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }); }
+function drawReps(rows) {
+  if (!rows.length) { $('reps').innerHTML = '<p class="note">Пока ничего нет.</p>'; return; }
+  $('reps').innerHTML = rows.map(r => {
+    const fl = (r.files || []).map(f => {
+      const u = '/_blob/' + encodeURIComponent(f.id);
+      return /^image\//.test(f.type) ? '<a href="' + u + '"><img src="' + u + '" alt=""></a>' : '<a href="' + u + '">' + esc(f.name || 'видео') + '</a>';
+    }).join('');
+    return '<div class="rep"><div class="when">' + esc(fmt(r.at)) + '</div><div><b>' + esc(r.what || '—') + '</b></div><div>' + esc([r.browser, r.phone].filter(Boolean).join(' · ')) + '</div>' + (r.text ? '<div>' + esc(r.text) + '</div>' : '') + (fl ? '<div class="f">' + fl + '</div>' : '') + '</div>';
+  }).join('');
+}
+
+(async () => {
+  if (!window.claude || !claude.use) return;
+  db = await claude.use('db');
+  assets = await claude.use('assets');
+  const user = await claude.use('user');
+  if (db && user && await user.canEdit()) {
+    $('admin').hidden = false;
+    db.collection('reports').orderBy('at', 'desc').onSnapshot(s => drawReps(s.docs.map(d => d.data())), () => {});
+  }
+})();
+}
+</script>
