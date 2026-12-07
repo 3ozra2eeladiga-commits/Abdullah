@@ -1767,8 +1767,8 @@ def ru_ip():
     if (not _RU_NETS["v4"] or time.time() - _RU_NETS["t"] > 7 * 86400) and not _RU_NETS["busy"]:
         _RU_NETS["busy"] = True
         threading.Thread(target=_ru_load, daemon=True).start()
-    ip = (request.headers.get("X-Forwarded-For") or request.remote_addr or "").split(",")[0].strip()
-    resp = Response(json.dumps({"ru": _ru_has(ip), "ip": ip, "xff": request.headers.get("X-Forwarded-For", ""), "n": len(_RU_NETS["v4"]), "err": _RU_NETS.get("err", "")}), mimetype="application/json")
+    ip = request.remote_addr or ""   # настоящий адрес посетителя (waitress берёт его у Caddy)
+    resp = Response(json.dumps({"ru": _ru_has(ip), "n": len(_RU_NETS["v4"])}), mimetype="application/json")
     resp.headers["Access-Control-Allow-Origin"] = "*"
     resp.headers["Cache-Control"] = "no-store"
     return resp
@@ -2083,7 +2083,8 @@ def main():
                        on_question=on_question, on_resume=on_resume, on_qa=on_qa, on_shield=shield_text,
                        agent_link=agent_link)
     log.info("Сервер запущен на порту %s", config.PORT)
-    serve(app, host="0.0.0.0", port=config.PORT, threads=8)
+    serve(app, host="0.0.0.0", port=config.PORT, threads=8,
+          trusted_proxy="127.0.0.1", trusted_proxy_count=1, trusted_proxy_headers="x-forwarded-for")   # Caddy перед ботом: настоящий адрес посетителя
 
 
 if __name__ == "__main__":
