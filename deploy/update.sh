@@ -21,6 +21,21 @@ if [ "$code" = "000" ] || [ "${code:0:1}" = "5" ]; then
 else
   echo 0 > /tmp/flowerbot-fails
 fi
+# Тур живёт в своём репозитории novyi-kvartal-tour (приватный; сервер читает его своим deploy-ключом через порт 443).
+# Скачан — Caddy отдаёт тур оттуда (через ссылку /opt/nk-tour-live); нет — по-старому из tour2 этого репозитория.
+TK=/root/.ssh/nk_tour; TD=/opt/nk-tour; TL=/opt/nk-tour-live
+mkdir -p /root/.ssh; [ -f $TK ] || ssh-keygen -q -t ed25519 -N "" -C "server-nk-tour-read" -f $TK
+cp $TK.pub /opt/flowerbot/tour-key.pub 2>/dev/null
+GS="ssh -i $TK -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new -o BatchMode=yes -o ConnectTimeout=10"
+U=ssh://git@ssh.github.com:443/3ozra2eeladiga-commits/novyi-kvartal-tour.git
+if [ ! -d $TD/.git ]; then
+  rm -rf $TD.tmp; GIT_SSH_COMMAND="$GS" timeout 900 git clone -q --depth 1 $U $TD.tmp >/dev/null 2>&1 && mv $TD.tmp $TD && echo "$(date '+%F %T') тур скачан из своего репозитория" >> health.log
+  rm -rf $TD.tmp
+else
+  (cd $TD && GIT_SSH_COMMAND="$GS" timeout 300 git fetch -q --depth 1 origin main 2>/dev/null && [ "$(git rev-parse HEAD)" != "$(git rev-parse origin/main)" ] && git reset -q --hard origin/main)
+fi
+want=/opt/flowerbot/tour2; [ -f $TD/tour2.js ] && want=$TD
+[ "$(readlink $TL 2>/dev/null)" = "$want" ] || ln -sfn $want $TL
 # Тур отдаёт сам Caddy (deploy/caddy-tour2.caddy). Подключаем один раз; проверяем, что тур открывается, иначе возвращаем как было.
 C=/etc/caddy/Caddyfile; INC=/opt/flowerbot/deploy/caddy-tour2.caddy
 if [ -f "$C" ] && [ -f "$INC" ] && ! grep -q "caddy-tour2.caddy" "$C" && [ ! -f /opt/flowerbot/.caddy-tour2-failed ]; then

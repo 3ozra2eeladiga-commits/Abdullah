@@ -1825,6 +1825,19 @@ def health_log():
         txt = open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "health.log"), encoding="utf-8").read()
     except OSError:
         txt = "перезапусков сторожем не было\n"
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    try:
+        txt += "\nключ сервера для репозитория тура (публичный): " + open(os.path.join(root, "tour-key.pub"), encoding="utf-8").read().strip()
+    except OSError:
+        pass
+    try:
+        live = os.path.realpath("/opt/nk-tour-live")
+        ver = ""
+        if os.path.isdir(os.path.join(live, ".git")):
+            ver = subprocess.run(["git", "-C", live, "log", "-1", "--format=%h %ci"], capture_output=True, text=True, timeout=5).stdout.strip()
+        txt += f"\nтур отдаётся из: {live} {ver}"
+    except Exception:
+        pass
     up = int(time.time() - _STARTED)
     r = Response(f"бот работает {up // 3600} ч {up % 3600 // 60} мин\n\n" + txt, mimetype="text/plain; charset=utf-8")
     r.headers["Access-Control-Allow-Origin"] = "*"

@@ -20,3 +20,4 @@ geo_ip.cache.txt
 health.log
 health.log.t
 .caddy-tour2-failed
+tour-key.pub
