@@ -1768,7 +1768,7 @@ def ru_ip():
         _RU_NETS["busy"] = True
         threading.Thread(target=_ru_load, daemon=True).start()
     ip = (request.headers.get("X-Forwarded-For") or request.remote_addr or "").split(",")[0].strip()
-    resp = Response(json.dumps({"ru": _ru_has(ip), "n": len(_RU_NETS["v4"]), "err": _RU_NETS.get("err", "")}), mimetype="application/json")
+    resp = Response(json.dumps({"ru": _ru_has(ip), "ip": ip, "xff": request.headers.get("X-Forwarded-For", ""), "n": len(_RU_NETS["v4"]), "err": _RU_NETS.get("err", "")}), mimetype="application/json")
     resp.headers["Access-Control-Allow-Origin"] = "*"
     resp.headers["Cache-Control"] = "no-store"
     return resp
