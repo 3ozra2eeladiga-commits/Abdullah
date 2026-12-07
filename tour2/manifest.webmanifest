@@ -1,7 +1,7 @@
 {
   "name": "Новый Квартал — 3D-тур",
   "short_name": "Новый Квартал",
-  "start_url": "./",
+  "start_url": "./?src=app",
   "scope": "./",
   "display": "fullscreen",
   "orientation": "landscape",
