@@ -36,6 +36,14 @@ else
 fi
 want=/opt/flowerbot/tour2; [ -f $TD/tour2.js ] && want=$TD
 [ "$(readlink $TL 2>/dev/null)" = "$want" ] || ln -sfn $want $TL
+# Тестовая версия тура: ветка test → /opt/nk-tour-test → https://…/preview/tour2-test/ (сначала смотрим там, потом выкладываем людям)
+TT=/opt/nk-tour-test
+if [ ! -d $TT/.git ]; then
+  rm -rf $TT.tmp; GIT_SSH_COMMAND="$GS" timeout 900 git clone -q --depth 1 --branch test $U $TT.tmp >/dev/null 2>&1 && mv $TT.tmp $TT
+  rm -rf $TT.tmp
+else
+  (cd $TT && GIT_SSH_COMMAND="$GS" timeout 300 git fetch -q --depth 1 origin test 2>/dev/null && [ "$(git rev-parse HEAD)" != "$(git rev-parse FETCH_HEAD)" ] && git reset -q --hard FETCH_HEAD)
+fi
 # Тур отдаёт сам Caddy (deploy/caddy-tour2.caddy). Подключаем один раз; проверяем, что тур открывается, иначе возвращаем как было.
 C=/etc/caddy/Caddyfile; INC=/opt/flowerbot/deploy/caddy-tour2.caddy
 if [ -f "$C" ] && [ -f "$INC" ] && ! grep -q "caddy-tour2.caddy" "$C" && [ ! -f /opt/flowerbot/.caddy-tour2-failed ]; then
