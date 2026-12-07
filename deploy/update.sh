@@ -5,7 +5,10 @@
 set -uo pipefail   # без -e: одна ошибка (например, pip) НЕ должна помешать перезапуску бота
 cd /opt/flowerbot
 # Сторож: бот не отвечает 3 проверки подряд (~1 мин) — перезапускаем сами, без людей. Запись — в health.log (без переписок).
-code=$(curl -s -o /dev/null -m 8 -w "%{http_code}" http://127.0.0.1:8080/ 2>/dev/null || echo 000)
+# только что запущенного бота не трогаем 5 минут (он ещё стартует)
+since=$(systemctl show flowerbot -p ActiveEnterTimestamp --value 2>/dev/null); up=999999
+[ -n "$since" ] && up=$(( $(date +%s) - $(date -d "$since" +%s 2>/dev/null || echo 0) ))
+code=200; [ "$up" -ge 300 ] && code=$(curl -s -o /dev/null -m 8 -w "%{http_code}" http://127.0.0.1:8080/ 2>/dev/null || echo 000)
 if [ "$code" = "000" ] || [ "${code:0:1}" = "5" ]; then
   n=$(( $(cat /tmp/flowerbot-fails 2>/dev/null || echo 0) + 1 )); echo $n > /tmp/flowerbot-fails
   if [ $n -ge 3 ]; then
@@ -36,7 +39,10 @@ fi
 if git diff --name-only ORIG_HEAD HEAD 2>/dev/null | grep -q '^requirements'; then
   .venv/bin/pip install -q -r requirements.txt -r requirements-extra.txt || echo "⚠️ pip: предупреждение, продолжаем"
 fi
-systemctl restart flowerbot
+# только тур, документы, идеи, заметки — бота НЕ перезапускаем (файлы тура отдаются сразу, без перезапуска)
+if git diff --name-only ORIG_HEAD HEAD 2>/dev/null | grep -qvE '^(tour2/|docs/|ideas/|[^/]*\.md$|tour2-android-help\.html$)'; then
+  systemctl restart flowerbot
+fi
 echo "Обновлено ✅ $(git log -1 --format='%h %s')"
 exit 0
 }

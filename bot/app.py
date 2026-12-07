@@ -2145,7 +2145,8 @@ def _catalog_watch_loop():
 
 def main():
     _disable_windows_quick_edit()
-    catalog.refresh()
+    # каталог грузим в фоне: раньше сервер ждал его 3–4 минуты после каждого обновления, и тур (панорамы, видео) это время не открывался
+    threading.Thread(target=catalog.refresh, daemon=True).start()
     threading.Thread(target=_daily_loop, daemon=True).start()
     threading.Thread(target=_catalog_watch_loop, daemon=True).start()
     threading.Thread(target=qa_resume_after_restart, daemon=True).start()
