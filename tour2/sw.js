@@ -1,9 +1,9 @@
 // Офлайн: при первом открытии всё скачивается в память, дальше тур работает без интернета.
-var V = 'nk-tour-152';
-var FILES = ['./', 'index.html', 'tour2.css?v=152', 'tour2.js?v=152', 'manifest.webmanifest',
-  'js/three.min.js', 'js/house.js?v=152', 'js/intro3d.js?v=152', 'js/hud.js?v=152', 'js/pano.js?v=152', 'js/install.js?v=152', 'js/howto.js?v=152', 'js/lang.js?v=152', 'js/vr.js?v=152', 'js/nozoom.js?v=152', 'js/app.js?v=152', 'js/xmas.js?v=152',
+var V = 'nk-tour-153';
+var FILES = ['./', 'index.html', 'tour2.css?v=153', 'tour2.js?v=153', 'manifest.webmanifest',
+  'js/three.min.js', 'js/house.js?v=153', 'js/intro3d.js?v=153', 'js/hud.js?v=153', 'js/pano.js?v=153', 'js/install.js?v=153', 'js/howto.js?v=153', 'js/lang.js?v=153', 'js/vr.js?v=153', 'js/nozoom.js?v=153', 'js/app.js?v=153', 'js/xmas.js?v=153',
   'fonts/forum-400-cyrillic.woff2', 'fonts/onest-300-cyrillic.woff2', 'fonts/onest-500-cyrillic.woff2',
-  'm/logo.png', 'm/logo-ink.png', 'm/sky5.webp', 'f/p0.jpg?v=152', 'm/icon-192.png', 'm/icon-512.png', 'm/icon-180.png',
+  'm/logo.png', 'm/logo-ink.png', 'm/sky5.webp', 'f/p0.jpg?v=153', 'm/icon-192.png', 'm/icon-512.png', 'm/icon-180.png',
   's/music.mp3', 's/enter.mp3', 's/click.mp3', 's/swoop.mp3', 's/rise.mp3', 's/impact.mp3', 's/clouds.mp3', 's/zoom.mp3', 's/key.mp3', 's/blip.mp3', 's/appear.mp3'];
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(V).then(function (c) { return c.addAll(FILES.map(function (f) { return new Request(f, { cache: 'reload' }); })); }).then(function () { return self.skipWaiting(); }));
