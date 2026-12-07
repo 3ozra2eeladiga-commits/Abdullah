@@ -1706,69 +1706,123 @@ def preview(site, path="index.html"):
     return resp
 
 
-# Проверка «включён ли VPN» для тура ЖК: тур спрашивает, российский ли адрес у посетителя.
-# Если телефон стоит в российском часовом поясе, а адрес не российский — почти наверняка VPN, и тур предупреждает,
-# что видео будут грузиться медленно. Списки адресов России — официальная статистика RIPE (раз в неделю, в фоне).
-_RU_NETS = {"v4": [], "v6": [], "t": 0.0, "busy": False}
-_RU_CACHE = os.path.join(os.path.dirname(os.path.abspath(config.DB_PATH)) or ".", "ru_ip.cache.txt")
+# Проверка «включён ли VPN» для тура ЖК. Браузер сам не знает про VPN, поэтому сравниваем две вещи:
+# в какой стране интернет-адрес посетителя (официальные списки пяти регистраторов адресов, раз в неделю, в фоне)
+# и какое время стоит на телефоне. Время телефона не из этой страны (или телефон в России, а адрес не российский) —
+# почти наверняка VPN, и тур предупреждает, что видео будут грузиться медленно.
+_GEO = {"v4s": [], "v4e": [], "v4c": "", "v6s": [], "v6e": [], "v6c": "", "t": 0.0, "busy": False}
+_GEO_CACHE = os.path.join(os.path.dirname(os.path.abspath(config.DB_PATH)) or ".", "geo_ip.cache.txt")
+_GEO_SRC = [
+    "https://ftp.ripe.net/pub/stats/ripencc/delegated-ripencc-latest",
+    "https://ftp.arin.net/pub/stats/arin/delegated-arin-extended-latest",
+    "https://ftp.apnic.net/stats/apnic/delegated-apnic-latest",
+    "https://ftp.lacnic.net/pub/stats/lacnic/delegated-lacnic-latest",
+    "https://ftp.afrinic.net/pub/stats/afrinic/delegated-afrinic-latest",
+]
+_TZ_OFF = {"day": "", "cc": {}}
 
 
-def _ru_load():
+def _geo_load():
     import ipaddress
     import urllib.request
     try:
         txt = ""
-        if os.path.isfile(_RU_CACHE) and time.time() - os.path.getmtime(_RU_CACHE) < 7 * 86400:
-            txt = open(_RU_CACHE, encoding="utf-8").read()
+        if os.path.isfile(_GEO_CACHE) and time.time() - os.path.getmtime(_GEO_CACHE) < 7 * 86400:
+            txt = open(_GEO_CACHE, encoding="utf-8").read()
         else:
-            raw = urllib.request.urlopen("https://ftp.ripe.net/pub/stats/ripencc/delegated-ripencc-latest", timeout=60).read().decode("ascii", "ignore")
-            txt = "\n".join(l for l in raw.splitlines() if l.startswith("ripencc|RU|ipv"))
-            if txt:
-                open(_RU_CACHE, "w", encoding="utf-8").write(txt)
+            out = []
+            for u in _GEO_SRC:
+                try:
+                    raw = urllib.request.urlopen(u, timeout=90).read().decode("ascii", "ignore")
+                except Exception as e:
+                    log.warning("geo-ip %s: %s", u, e)
+                    continue
+                for l in raw.splitlines():
+                    f = l.split("|")
+                    if len(f) >= 7 and len(f[1]) == 2 and f[2] in ("ipv4", "ipv6") and f[6].startswith(("allocated", "assigned")):
+                        out.append("|".join(f[1:5]))
+            txt = "\n".join(out)
+            if len(out) > 100000:   # все пять списков (иначе не кэшируем — завтра попробуем снова)
+                open(_GEO_CACHE, "w", encoding="utf-8").write(txt)
         v4, v6 = [], []
         for l in txt.splitlines():
-            f = l.split("|")
-            if len(f) < 5:
-                continue
-            if f[2] == "ipv4":
-                a = int(ipaddress.IPv4Address(f[3]))
-                v4.append((a, a + int(f[4]) - 1))
-            elif f[2] == "ipv6":
-                n = ipaddress.IPv6Network(f"{f[3]}/{f[4]}", strict=False)
-                v6.append((int(n.network_address), int(n.broadcast_address)))
+            cc, kind, start, n = l.split("|")
+            if kind == "ipv4":
+                x = int(ipaddress.IPv4Address(start))
+                v4.append((x, x + int(n) - 1, cc))
+            else:
+                net = ipaddress.IPv6Network(f"{start}/{n}", strict=False)
+                v6.append((int(net.network_address), int(net.broadcast_address), cc))
+        del txt
         if v4:
-            _RU_NETS["v4"], _RU_NETS["v6"], _RU_NETS["t"] = sorted(v4), sorted(v6), time.time()
-    except Exception as e:  # нет сети до RIPE — просто не предупреждаем
-        log.warning("ru-ip list: %s", e)
-        _RU_NETS["err"] = str(e)[:120]
+            from array import array
+
+            def merged(lst):                  # соседние куски одной страны — в один (памяти нужно в разы меньше)
+                lst.sort(); out = []
+                for x in lst:
+                    if out and out[-1][2] == x[2] and x[0] <= out[-1][1] + 1:
+                        out[-1][1] = max(out[-1][1], x[1])
+                    else:
+                        out.append([x[0], x[1], x[2]])
+                return out
+            m4, m6 = merged(v4), merged(v6)
+            del v4, v6
+            _GEO.update(v4s=array("I", (x[0] for x in m4)), v4e=array("I", (x[1] for x in m4)), v4c="".join(x[2] for x in m4),
+                        v6s=[x[0] for x in m6], v6e=[x[1] for x in m6], v6c="".join(x[2] for x in m6), t=time.time())
+    except Exception as e:  # нет сети до регистраторов — просто не предупреждаем
+        log.warning("geo-ip list: %s", e)
     finally:
-        _RU_NETS["busy"] = False
+        _GEO["busy"] = False
 
 
-def _ru_has(ip):
+def _geo_cc(ip):
     import bisect
     import ipaddress
     try:
         a = ipaddress.ip_address(ip)
     except ValueError:
         return None
-    if a.is_private or a.is_loopback:
+    if not a.is_global:
         return None
-    lst = _RU_NETS["v4" if a.version == 4 else "v6"]
-    if not lst:
-        return None
+    k = "v4" if a.version == 4 else "v6"
+    st, en, cc = _GEO[k + "s"], _GEO[k + "e"], _GEO[k + "c"]
     n = int(a)
-    i = bisect.bisect_right(lst, (n, float("inf"))) - 1
-    return i >= 0 and lst[i][0] <= n <= lst[i][1]
+    i = bisect.bisect_right(st, n) - 1
+    return cc[2 * i:2 * i + 2] if i >= 0 and n <= en[i] else None
+
+
+def _cc_offsets(cc):
+    """Какие сдвиги времени от UTC (в минутах, на сегодня) бывают в этой стране."""
+    import zoneinfo
+    day = time.strftime("%Y-%m-%d")
+    if _TZ_OFF["day"] != day:
+        m = {}
+        now = datetime.datetime.now(datetime.timezone.utc)
+        for f in ("/usr/share/zoneinfo/zone.tab",):
+            try:
+                for l in open(f, encoding="utf-8"):
+                    if l.startswith("#"):
+                        continue
+                    p = l.split("\t")
+                    try:
+                        o = now.astimezone(zoneinfo.ZoneInfo(p[2].strip())).utcoffset()
+                        m.setdefault(p[0], set()).add(int(o.total_seconds() // 60))
+                    except Exception:
+                        pass
+            except OSError:
+                pass
+        _TZ_OFF.update(day=day, cc={k: sorted(v) for k, v in m.items()})
+    return _TZ_OFF["cc"].get(cc, [])
 
 
 @app.get("/api/ru-ip")
 def ru_ip():
-    if (not _RU_NETS["v4"] or time.time() - _RU_NETS["t"] > 7 * 86400) and not _RU_NETS["busy"]:
-        _RU_NETS["busy"] = True
-        threading.Thread(target=_ru_load, daemon=True).start()
-    ip = request.remote_addr or ""   # настоящий адрес посетителя (waitress берёт его у Caddy)
-    resp = Response(json.dumps({"ru": _ru_has(ip), "n": len(_RU_NETS["v4"])}), mimetype="application/json")
+    if (not _GEO["v4s"] or time.time() - _GEO["t"] > 7 * 86400) and not _GEO["busy"]:
+        _GEO["busy"] = True
+        threading.Thread(target=_geo_load, daemon=True).start()
+    cc = _geo_cc(request.remote_addr or "")   # настоящий адрес посетителя (waitress берёт его у Caddy)
+    body = {"ru": None if cc is None else cc == "RU", "cc": cc, "offs": _cc_offsets(cc) if cc else []}
+    resp = Response(json.dumps(body), mimetype="application/json")
     resp.headers["Access-Control-Allow-Origin"] = "*"
     resp.headers["Cache-Control"] = "no-store"
     return resp
