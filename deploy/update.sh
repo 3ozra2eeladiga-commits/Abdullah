@@ -35,6 +35,23 @@ if [ -f "$T" ] && ! grep -q "OnUnitActiveSec=20s" "$T"; then
   sed -i '/^OnUnitActiveSec=/a AccuracySec=1s' "$T"
   systemctl daemon-reload; systemctl restart flowerbot-update.timer
 fi
+# Тур отдаёт сам Caddy (deploy/caddy-tour2.caddy). Подключаем один раз; проверяем, что тур открывается, иначе возвращаем как было.
+C=/etc/caddy/Caddyfile; INC=/opt/flowerbot/deploy/caddy-tour2.caddy
+if [ -f "$C" ] && [ -f "$INC" ] && ! grep -q "caddy-tour2.caddy" "$C"; then
+  cp "$C" "$C.bak"
+  awk -v inc="$INC" '{print} !done && /\{[[:space:]]*$/ {print "    import " inc; done=1}' "$C.bak" > "$C"
+  D=$(awk 'NF{print $1; exit}' "$C.bak")
+  ok=0
+  if caddy validate --config "$C" --adapter caddyfile >/dev/null 2>&1 && systemctl reload caddy; then
+    sleep 2
+    t=$(curl -sk -o /dev/null -w "%{http_code}" -m 10 --resolve "$D:443:127.0.0.1" "https://$D/preview/tour2/tour2.js" || echo 000)
+    [ "$t" = "200" ] && ok=1
+  fi
+  if [ $ok = 1 ]; then echo "$(date '+%F %T') тур теперь отдаёт Caddy напрямую" >> health.log
+  else cp "$C.bak" "$C"; systemctl reload caddy; echo "$(date '+%F %T') Caddy для тура не получилось (ответ=${t:-нет}) — вернул как было" >> health.log; fi
+elif [ -f "$C" ] && grep -q "caddy-tour2.caddy" "$C" && git diff --name-only ORIG_HEAD HEAD 2>/dev/null | grep -q "^deploy/caddy-tour2.caddy$"; then
+  systemctl reload caddy
+fi
 # Зависимости ставим только если поменялись списки (pip долгий). Если что-то пошло не так — всё равно перезапускаем.
 if git diff --name-only ORIG_HEAD HEAD 2>/dev/null | grep -q '^requirements'; then
   .venv/bin/pip install -q -r requirements.txt -r requirements-extra.txt || echo "⚠️ pip: предупреждение, продолжаем"
