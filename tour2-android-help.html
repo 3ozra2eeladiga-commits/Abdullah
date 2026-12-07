@@ -52,9 +52,15 @@ button.go:disabled{opacity:.55;cursor:default}
 .rep .f a{color:var(--ac);font-weight:600}
 .rep .f img{width:84px;height:84px;object-fit:cover;border-radius:10px;border:1px solid var(--ln)}
 .note{font-size:13px;color:var(--mu);text-align:center;margin-top:16px}
+.brand{display:flex;align-items:center;gap:10px;margin-bottom:22px}
+.brand svg{width:36px;height:36px;border-radius:9px;box-shadow:0 0 0 1px var(--ln)}
+.brand b{font-weight:700;letter-spacing:.08em;font-size:17px}
+.brand span{color:var(--mu);font-size:14px}
+.foot{font-size:13px;color:var(--mu);text-align:center;margin-top:22px}
 </style>
 
 <div class="wrap">
+  <div class="brand"><svg viewBox="0 0 120 120" aria-hidden="true"><rect width="120" height="120" rx="28" fill="#fff"/><g fill="none" stroke="#111" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"><path d="M28 36l22 48 22-48"/><path d="M78 36L64 84" stroke="#ff5c6c"/><path d="M84 52l10 8-10 8"/></g></svg><b>VIZKOD</b><span>студия</span></div>
   <h1>Тур не открывается со значка</h1>
   <p class="lead">Помогите найти причину: ответьте на три вопроса и приложите видео. Займёт 2 минуты.</p>
 
@@ -125,6 +131,7 @@ button.go:disabled{opacity:.55;cursor:default}
     <h2>Пришедшие ответы</h2>
     <div id="reps"><p class="note">Пока ничего нет.</p></div>
   </div>
+  <p class="foot">Студия VIZKOD · vizkod.ru</p>
 </div>
 
 <script>
