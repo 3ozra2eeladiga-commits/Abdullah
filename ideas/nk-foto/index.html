@@ -11,6 +11,7 @@
    LAYOUT hero photo with title in its lower corner, then sections of photo grids; phone: 2 columns */
 :root{color-scheme:dark;--bg:#111113;--ink:#f4efe6;--mut:#a9a39a;--gold:#e8b763;--card:#1b1b1e}
 *{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
 body{background:var(--bg);color:var(--ink);font:16px/1.55 Manrope,system-ui,sans-serif;margin:0;overflow-x:clip}
 .pad{padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
 .hero{position:relative;min-height:min(78svh,720px);display:flex;align-items:flex-end;background:#0b0d14 url('t/facade-02.webp') center/cover no-repeat}
@@ -20,7 +21,9 @@ h1{font-size:clamp(34px,6vw,56px);line-height:1.05;letter-spacing:-.02em;margin:
 .lead{margin:0;max-width:36em;color:#e6e0d6}
 .how{margin:16px 0 0;display:flex;flex-wrap:wrap;gap:10px 18px;color:var(--mut);font-size:14px}
 .how b{color:var(--gold);font-weight:600}
-.all{display:inline-block;margin-top:18px;background:var(--gold);color:#16120a;font-weight:800;text-decoration:none;padding:12px 18px;border-radius:12px}
+.alls{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}
+.msg{min-height:1.5em;margin:10px 0 0;color:var(--gold);font-size:14px}
+.all{all:unset;cursor:pointer;display:inline-block;background:var(--gold);color:#16120a;font-weight:800;text-decoration:none;padding:12px 18px;border-radius:12px}
 main{max-width:1240px;margin:0 auto;padding-block:8px 48px}
 section{padding-top:36px}
 h2{font-size:24px;line-height:1.15;margin:0 0 4px;font-weight:800}
@@ -32,6 +35,8 @@ h2{font-size:24px;line-height:1.15;margin:0 0 4px;font-weight:800}
 .ph:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 .ph span{position:absolute;left:0;right:0;bottom:0;padding:22px 10px 8px;font-size:13px;font-weight:600;background:linear-gradient(transparent,rgba(0,0,0,.75))}
 .tall img{aspect-ratio:3/4}
+.cell{display:flex;flex-direction:column;gap:6px}
+.dl{all:unset;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px;height:44px;border-radius:10px;background:var(--gold);color:#16120a;font-weight:800;font-size:15px;text-decoration:none}
 footer{color:var(--mut);font-size:13px;padding-block:24px 40px;max-width:1240px;margin:0 auto}
 .lb{position:fixed;inset:0;z-index:20;background:rgba(6,6,8,.96);display:flex;flex-direction:column;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)}
 .lb .pic{flex:1;display:flex;align-items:center;justify-content:center;padding:8px;min-height:0}
@@ -47,7 +52,9 @@ footer{color:var(--mut);font-size:13px;padding-block:24px 40px;max-width:1240px;
 <header class="hero pad"><div>
   <h1>ЖК «Новый Квартал» — фото</h1>
   <p class="lead">Фасад днём и ночью, кадры из тура, фото с сайта. 35 фото в хорошем качестве.</p>
-  <p class="how"><span><b>Посмотреть:</b> нажмите на фото</span><span><b>Сохранить:</b> откройте фото, нажмите «Полный размер», затем зажмите фото пальцем → «Сохранить»</span></p></div></header>
+  <p class="how"><span><b>Посмотреть:</b> нажмите на фото</span><span><b>Скачать:</b> жёлтая кнопка «Скачать» под фото, потом подтвердите</span></p>
+  <div class="alls"><button class="all" id="zipall">⬇ Скачать все 35 фото одним архивом (24 МБ)</button></div>
+  <p class="msg" id="msg" role="status"></p></div></header>
 
 <main class="pad" id="main"></main>
 <footer class="pad">Новый Квартал · Пятигорск · gradosfera.com</footer>
@@ -58,11 +65,12 @@ footer{color:var(--mut);font-size:13px;padding-block:24px 40px;max-width:1240px;
     <div class="cap" id="cap"></div>
     <button class="btn" id="prev" aria-label="Предыдущее">←</button>
     <button class="btn" id="next" aria-label="Следующее">→</button>
-    <a class="btn go" id="full" target="_blank" rel="noopener">Полный размер</a>
+    <button class="btn go" id="full">⬇ Скачать</button>
     <button class="btn" id="close" aria-label="Закрыть">✕</button>
   </div>
 </div>
 
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script>
 {
 const S=[
@@ -77,13 +85,29 @@ const P=[["facade","facade-01","Фасад днём"],["facade","facade-02","Ф�
 const tall=new Set(['site-10']);
 const main=document.getElementById('main');
 main.innerHTML=S.map(([k,t,s])=>'<section><h2>'+t+'</h2><p class="sub">'+s+'</p><div class="grid">'+
-  P.map((p,i)=>p[0]!==k?'':'<button class="ph'+(tall.has(p[1])?' tall':'')+'" data-i="'+i+'"><img loading="lazy" src="t/'+p[1]+'.webp" alt="'+p[2]+'"><span>'+p[2]+'</span></button>').join('')+'</div></section>').join('');
+  P.map((p,i)=>p[0]!==k?'':'<div class="cell"><button class="ph'+(tall.has(p[1])?' tall':'')+'" data-i="'+i+'"><img loading="lazy" src="t/'+p[1]+'.webp" alt="'+p[2]+'"><span>'+p[2]+'</span></button><button class="dl" data-i="'+i+'">⬇ Скачать</button></div>').join('')+'</div></section>').join('');
 const lb=document.getElementById('lb'),big=document.getElementById('big'),cap=document.getElementById('cap'),full=document.getElementById('full');
 let cur=0;
 function show(i){cur=(i+P.length)%P.length;const p=P[cur];big.src='t/'+p[1]+'.webp';big.alt=p[2];
   const hi=new Image();hi.onload=()=>{if(P[cur]===p)big.src=hi.src};hi.src='f/'+p[1]+'.jpg';
-  full.href='f/'+p[1]+'.jpg';cap.innerHTML='';cap.textContent=p[2];const sm=document.createElement('small');sm.textContent=(cur+1)+' из '+P.length;cap.appendChild(sm);lb.hidden=false;}
-main.addEventListener('click',e=>{const b=e.target.closest('.ph');if(b)show(+b.dataset.i)});
+  cap.innerHTML='';cap.textContent=p[2];const sm=document.createElement('small');sm.textContent=(cur+1)+' из '+P.length;cap.appendChild(sm);lb.hidden=false;}
+main.addEventListener('click',e=>{const d=e.target.closest('.dl');if(d){save(+d.dataset.i);return}const b=e.target.closest('.ph');if(b)show(+b.dataset.i)});
+const msg=document.getElementById('msg');
+function say(t){msg.textContent=t;const m=document.querySelector('.lb:not([hidden]) .cap small');if(m)m.textContent=t}
+let dlp=null;function dl(){return dlp||(dlp=window.claude&&window.claude.use?window.claude.use('downloads'):Promise.resolve(null))}
+async function grab(url,name){say('Загружаю…');try{const [d,r]=await Promise.all([dl(),fetch(url)]);const b=await r.blob();
+  if(!d){say('Скачать здесь нельзя: откройте фото и зажмите его пальцем → «Сохранить»');return}
+  await d.save({filename:name,data:b});say('Готово: '+name)}catch(e){const c=e&&e.code;
+  say(c==='declined'?'Отменено':c==='rate_limited'?'Подождите пару секунд и нажмите ещё раз':c==='host_unavailable'?'В этом приложении нельзя сохранить — откройте ссылку в браузере':'Не получилось. Откройте фото и зажмите его пальцем → «Сохранить»')}}
+function save(i){const p=P[i];grab('f/'+p[1]+'.jpg','Новый Квартал — '+p[2].replace(/[:,]/g,'')+'.jpg')}
+const SN={};S.forEach(([k,t],j)=>SN[k]=(j+1)+' '+t);
+document.getElementById('zipall').onclick=async()=>{try{const d=await dl();if(!d){say('Скачать здесь нельзя: сохраняйте фото по одному');return}
+  if(!window.JSZip){say('Архив не готов, сохраните фото по одному');return}
+  const z=new JSZip();for(let i=0;i<P.length;i++){say('Собираю архив: '+(i+1)+' из '+P.length);const p=P[i];
+    const b=await (await fetch('f/'+p[1]+'.jpg')).blob();z.file(SN[p[0]]+'/'+p[1].slice(-2)+' '+p[2].replace(/[:,]/g,'')+'.jpg',b)}
+  say('Почти готово…');const blob=await z.generateAsync({type:'blob',compression:'STORE'});
+  await d.save({filename:'Новый Квартал — 35 фото.zip',data:blob});say('Готово: архив сохранён')}catch(e){const c=e&&e.code;say(c==='declined'?'Отменено':c==='host_unavailable'?'В этом приложении нельзя сохранить — откройте ссылку в браузере':'Не получилось собрать архив, сохраните фото по одному')}};
+document.getElementById('full').onclick=()=>save(cur);
 document.getElementById('prev').onclick=()=>show(cur-1);
 document.getElementById('next').onclick=()=>show(cur+1);
 document.getElementById('close').onclick=()=>{lb.hidden=true};
