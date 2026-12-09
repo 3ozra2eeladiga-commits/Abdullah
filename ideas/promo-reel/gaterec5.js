@@ -1,0 +1,10 @@
+const {chromium,devices}=require('playwright');const fs=require('fs');fs.mkdirSync('recg5',{recursive:true});
+(async()=>{const b=await chromium.launch();
+const c=await b.newContext({...devices['iPhone 13'],locale:'ru-RU'});
+await c.route(/testmode\.js/,r=>r.fulfill({status:200,contentType:'text/javascript',body:''}));
+const p=await c.newPage();await p.goto('https://gradosfera.com/tour2-test/');await p.waitForTimeout(2500);
+await p.addStyleTag({content:'.vpn,.tbadge,#testBadge,.test-badge{display:none!important}'});
+const cdp=await c.newCDPSession(p);await cdp.send('Animation.enable');await cdp.send('Animation.setPlaybackRate',{playbackRate:0.25});await p.reload();await p.waitForTimeout(2000);await p.addStyleTag({content:'.vpn,.tbadge,#testBadge,.test-badge{display:none!important}'});let n=0;const T0=Date.now()/1000;
+cdp.on('Page.screencastFrame',async f=>{fs.writeFileSync('recg5/f'+String(n).padStart(5,'0')+'_'+f.metadata.timestamp.toFixed(3)+'.jpg',Buffer.from(f.data,'base64'));n++;cdp.send('Page.screencastFrameAck',{sessionId:f.sessionId}).catch(()=>{})});
+await cdp.send('Page.startScreencast',{format:'jpeg',quality:90,maxWidth:1170,maxHeight:2532,everyNthFrame:1});
+await p.waitForTimeout(44000);await cdp.send('Page.stopScreencast');fs.writeFileSync('recg5/log.json',JSON.stringify({T0,log:[]}));console.log('frames',n);await b.close()})();
