@@ -63,11 +63,27 @@ _conn.executescript(
 )
 
 
+class _Result:
+    """Never let an active SQLite statement escape the connection lock."""
+    def __init__(self, cursor):
+        self.lastrowid = cursor.lastrowid
+        self.rows = cursor.fetchall() if cursor.description else []
+
+    def fetchone(self):
+        return self.rows[0] if self.rows else None
+
+    def fetchall(self):
+        return self.rows
+
+
 def _exec(sql, args=()):
     with _lock:
-        cur = _conn.execute(sql, args)
-        _conn.commit()
-        return cur
+        with _conn:
+            cur = _conn.execute(sql, args)
+            try:
+                return _Result(cur)
+            finally:
+                cur.close()
 
 
 def add_message(client, role, content):

@@ -3,6 +3,7 @@
 У каждого товара короткий код (первые 6 символов его id), чтобы бот мог
 сослаться на товар и прислать его фото.
 """
+from concurrent.futures import ThreadPoolExecutor
 import json
 import logging
 import random
@@ -63,13 +64,15 @@ class Catalog:
         self.sections = []  # [(название, [товар, ...])]
         self.by_code = {}
         self.loaded_at = 0
+        self.failed_sections = len(SOURCES)
+        self._refreshing = threading.Lock()
         self._lock = threading.Lock()
 
     def _fetch(self, path):
         if "{c}" in path:
             path, cat = path.rsplit("&c=", 1)
             path = path.replace("{c}", cat)
-        r = requests.get(self.base_url + path, timeout=30)
+        r = requests.get(self.base_url + path, timeout=(4, 9))
         r.raise_for_status()
         return json.loads(r.content.decode("utf-8-sig"))
 
@@ -91,38 +94,55 @@ class Catalog:
             "images": [i for i in images if i and not PLACEHOLDER_IMG_RE.search(i)],
         }
 
+    def _section(self, source):
+        name, path, kind = source
+        try:
+            data = self._fetch(path)
+            rows = data["it"] if kind == IT else data
+            if not isinstance(rows, list):
+                raise ValueError("invalid catalog")
+            return [self._item(row, kind) for row in rows]
+        except Exception as exc:
+            log.warning("Каталог %s, %s: %s", self.base_url, name, type(exc).__name__)
+            return None
+
+    @property
+    def stale(self):
+        return bool(not self.by_code or self.failed_sections or not self.loaded_at or
+                    time.time() - self.loaded_at >= config.CATALOG_REFRESH_MINUTES * 60)
+
     def refresh(self):
-        sections, by_code = [], {}
-        previous = dict(self.sections)
-        for name, path, kind in SOURCES:
-            try:
-                data = self._fetch(path)
-            except Exception as e:
-                log.warning("Каталог: не удалось загрузить %s: %s", name, e)
-                # Сайт не ответил — оставляем этот раздел из прошлой загрузки
-                old = [it for it in previous.get(name, []) if it["code"] not in by_code]
-                by_code.update({it["code"]: it for it in old})
-                sections.append((name, old))
-                continue
-            raw_items = data["it"] if kind == IT else data
-            items = []
-            for raw in raw_items:
-                item = self._item(raw, kind)
-                if item["code"] in by_code or item["price"] <= 0:
-                    continue
-                if item["stock"] is not None and item["stock"] <= 0:
-                    continue
-                by_code[item["code"]] = item
-                items.append(item)
-            sections.append((name, items))
-        if by_code:
+        if not self._refreshing.acquire(False):
+            return
+        try:
+            previous = dict(self.sections)
+            sections, by_code, failed = [], {}, 0
+            with ThreadPoolExecutor(max_workers=3) as pool:
+                results = list(pool.map(self._section, SOURCES))
+            for (name, _, _), rows in zip(SOURCES, results):
+                if rows is None:
+                    failed += 1
+                    rows = previous.get(name, [])
+                items = []
+                for item in rows:
+                    if item["code"] in by_code or item["price"] <= 0:
+                        continue
+                    if item["stock"] is not None and item["stock"] <= 0:
+                        continue
+                    by_code[item["code"]] = item
+                    items.append(item)
+                sections.append((name, items))
             with self._lock:
+                self.failed_sections = failed
                 self.sections, self.by_code = sections, by_code
-                self.loaded_at = time.time()
-            log.info("Каталог обновлён: %d товаров", len(by_code))
+                if not failed:
+                    self.loaded_at = time.time()
+            log.info("Каталог %s: %d товаров, ошибок %d", self.base_url, len(by_code), failed)
+        finally:
+            self._refreshing.release()
 
     def ensure_fresh(self):
-        if time.time() - self.loaded_at > config.CATALOG_REFRESH_MINUTES * 60:
+        if self.stale or not self.by_code:
             self.refresh()
 
     def get(self, code):
@@ -243,8 +263,8 @@ class Catalog:
                     score += 100
                 if ready_first and name == READY_SECTION:
                     score += 3                  # букет нужен сегодня/завтра — сначала уже собранные (Абдулла)
-                if budget and not (lo <= it["price"] <= budget) and it["code"] not in keep_codes:
-                    continue                    # вне окна бюджета (±500 ₽)
+                if budget and not (lo <= it["price"] <= budget):
+                    continue                    # вне бюджета
                 # Поштучные цветы: показываем только те, которых в наличии хватает на нужное количество
                 if need_qty and it["stock"] is not None and it["stock"] < need_qty and it["code"] not in keep_codes:
                     continue
@@ -323,15 +343,22 @@ def _stem(word):
     return word[:min(6, max(3, len(word) - 3))]
 
 
-def _budget(q):
+def _money_text(q):
+    t = (q or "").lower()
+    t = re.sub(r"(?<![\d.,])(\d{1,3})[.,](\d{1,2})\s*(?:тыс[а-яё]*|[кk])\b",
+               lambda m: str(int(m[1])*1000 + int(m[2].ljust(3, "0"))) + " ₽", t)
+    return re.sub(r"(?<=\d)[.,\s](?=\d{3}\b)", "", t)
+
+
+def _single_budget(q):
     """«до 3000», «3 тыс», «бюджет 5000», «за 3.000», «недорого/бюджетно» -> число рублей."""
-    q = re.sub(r"(?<=\d)[.,\s](?=\d{3}\b)", "", q or "")   # «3.000», «3 000» → «3000»
-    m = re.search(r"(?:до|бюджет|за|около|не дороже|на|примерно|где-то)\s*(\d[\d\s]{2,6})(?![\d:.])", q) or \
+    q = _money_text(q)   # «3.000», «3 000» → «3000»
+    m = re.search(r"(?:до|бюджет|за|около|не дороже|не больше|максимум|на|примерно|где-то)\s*(\d[\d\s]{2,6})(?![\d:.])", q) or \
         re.search(r"(\d[\d\s]{2,6})\s*(?:₽|р\b|руб)", q)
     if m and int(re.sub(r"\s", "", m.group(1))) >= 500 \
             and not re.match(r"\s*(?:шт|роз|тюльпан|пион|хризантем|цвет|гвоздик)", q[m.end():]):
         return int(re.sub(r"\s", "", m.group(1)))    # «на 101 розу» — это количество, а не бюджет
-    m = re.search(r"(\d+)\s*(?:тыс|к\b)", q)
+    m = re.search(r"(\d+)\s*(?:тыс|[кk]\b)", q)
     if m:
         return int(m.group(1)) * 1000
     # «недорого», «бюджетно», «подешевле», «эконом» — около 3000 ₽
@@ -340,13 +367,17 @@ def _budget(q):
     return None
 
 
-BUDGET_WINDOW = 500   # окно подбора ±500 ₽: «на 3000» → 2500–3500; «2500–3000» → 2000–3500
+
+
+def _budget(q):
+    bounds = _budget_range(q)
+    return bounds[1] if bounds else None
 
 
 def _budget_range(q):
-    """Бюджет клиента → (от, до) с окном ±500 ₽. Понимает одну сумму («до 3000», «на 3000», «3 тыс») и диапазон
+    """Бюджет клиента → (от, до) без превышения верхней границы. Понимает одну сумму («до 3000», «на 3000», «3 тыс») и диапазон
     в любой форме («2500–3000», «от 2 до 3 тысяч», «2-3к»). Нет бюджета — None."""
-    t = re.sub(r"(?<=\d)[.,\s](?=\d{3}\b)", "", (q or "").lower())      # «3.000», «3 000» → «3000»
+    t = _money_text(q)      # «3.000», «3 000» → «3000»
     m = re.search(r"(?:от\s*)?(\d{1,6})\s*(тыс\w*|к\b)?\s*(?:-|–|—|до)\s*(\d{1,6})\s*(тыс\w*|к\b)?", t)
     if m and not re.search(r"\d{1,2}[:.]\d{2}", m.group(0)):
         a, b = int(m.group(1)), int(m.group(3))
@@ -356,9 +387,9 @@ def _budget_range(q):
         a, b = (a * 1000 if a < 100 else a) if k == 1000 else a, (b * 1000 if b < 100 else b) if k == 1000 else b
         if 300 <= a <= b <= 300000 and (m.group(0).lstrip().startswith("от") or re.search(r"[-–—]", m.group(0))
                                          or k == 1000 or a >= 300):
-            return max(0, a - BUDGET_WINDOW), b + BUDGET_WINDOW
-    n = _budget(t)
-    return (max(0, n - BUDGET_WINDOW), n + BUDGET_WINDOW) if n else None
+            return a, b
+    n = _single_budget(t)
+    return (0, n) if n else None
 
 
 def _quantity(q):
@@ -404,13 +435,18 @@ class Catalogs:
     def get_city(self, city):
         return self.by_city.get(city)
 
-    def refresh(self):
-        for c in self.by_city.values():
-            c.refresh()
+    def refresh(self, force=True):
+        def update(c):
+            try:
+                c.refresh() if force else c.ensure_fresh()
+            except Exception:
+                c.failed_sections = len(SOURCES)
+                log.exception("Ошибка обновления %s", c.base_url)
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            list(pool.map(update, self.by_city.values()))
 
     def ensure_fresh(self):
-        for c in self.by_city.values():
-            c.ensure_fresh()
+        self.refresh(force=False)
 
     def get(self, code, city=None):
         if city and city in self.by_city:
@@ -428,11 +464,9 @@ class Catalogs:
         return None
 
     def find_by_number(self, num, city=None):
-        """Товар по номеру с сайта (№600) — сначала в каталоге нужного города."""
+        """Товар по номеру с сайта (№600) — только в указанном городе."""
         if city and city in self.by_city:
-            it = self.by_city[city].find_by_number(num)
-            if it:
-                return it
+            return self.by_city[city].find_by_number(num)
         for c in self.by_city.values():
             it = c.find_by_number(num)
             if it:
@@ -509,11 +543,9 @@ class Catalogs:
         return pieces[:limit], bouquets[:limit]
 
     def find_by_id(self, item_id, city=None):
-        """Товар по id из ссылки сайта (bukid) — сначала в каталоге нужного города."""
+        """Товар по id из ссылки сайта (bukid) — только в указанном городе."""
         if city and city in self.by_city:
-            it = self.by_city[city].find_by_id(item_id)
-            if it:
-                return it
+            return self.by_city[city].find_by_id(item_id)
         for c in self.by_city.values():
             it = c.find_by_id(item_id)
             if it:

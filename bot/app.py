@@ -584,6 +584,29 @@ def deliver(client, text, from_staff=False, quote=""):
         if order_id:
             brain.start_new_order(client)          # следующий заказ — с нуля (без «доставка/завтра» прошлого)
             db.set_setting(f"active_order:{client}", order_id)   # ТЗ п.11: активен, пока не нажмут «Заказ доставлен»
+        # Клиенту сказали «передала флористу» — значит, флорист ОБЯЗАН получить заявку. Если каких-то полей не
+        # хватает, она всё равно уходит, но с пометкой — флорист уточнит у клиента. Заказ не должен теряться.
+        if reply.order:
+            # Фото заказанных товаров — чтобы флорист сразу видел, что собирать.
+            order_city = db.get_city(client) or reply.city
+            items = []
+            for it in reply.order.get("товары", []):
+                code = (it.get("код") or "").strip().lower()
+                obj = catalog.get(code, order_city) if code else brain._find_by_title(str(it.get("название") or ""), order_city)
+                if obj and obj.get("images"):
+                    items.append(obj)
+            card = _format_order(order_id, client, reply)
+            if not _order_ready(reply.order):
+                log.warning("Неполный заказ отправлен флористу с пометкой (%s): %s", client, reply.order)
+                card = "⚠️ В ЗАКАЗЕ НЕ ХВАТАЕТ ДАННЫХ — уточните у клиента (см. прочерки «—»)\n\n" + card
+            db.set_setting(f"ostatus:{order_id}", "check")
+            db.set_setting(f"oawait:{order_id}", client)      # пока флорист реально не напишет клиенту
+            db.set_setting(f"ocheck:{client}", order_id)
+            telegram_bot.notify_staff_order(client, items, card, buttons=_check_buttons(order_id), order_id=order_id)
+            telegram_bot.ring(order_id, lambda oid=order_id: db.get_setting(f"ostatus:{oid}") == "check", client,
+                              quiet=brain.shops_closed_now(db.get_city(client)))
+        elif reply.order_raw:
+            log.warning("Заказ не распознан (%s): %s", client, reply.order_raw)
         if order_id and reply.text:
             reply.text += f"\nНомер заказа: №{db.order_no(order_id)} (на {db.order_day(order_id)})"   # по нему клиент может спросить или отменить
         if reply.text and not from_staff and re.search(r"шалом|shalom", text or "", re.I) \
@@ -628,28 +651,6 @@ def deliver(client, text, from_staff=False, quote=""):
             for item in reply.photos:
                 _send_photo(client, item)
 
-        # Клиенту сказали «передала флористу» — значит, флорист ОБЯЗАН получить заявку. Если каких-то полей не
-        # хватает, она всё равно уходит, но с пометкой — флорист уточнит у клиента. Заказ не должен теряться.
-        if reply.order:
-            # Фото заказанных товаров — чтобы флорист сразу видел, что собирать.
-            items = []
-            for it in reply.order.get("товары", []):
-                code = (it.get("код") or "").strip().lower()
-                obj = catalog.get(code) if code else brain._find_by_title(str(it.get("название") or ""), None)
-                if obj and obj.get("images"):
-                    items.append(obj)
-            card = _format_order(order_id, client, reply)
-            if not _order_ready(reply.order):
-                log.warning("Неполный заказ отправлен флористу с пометкой (%s): %s", client, reply.order)
-                card = "⚠️ В ЗАКАЗЕ НЕ ХВАТАЕТ ДАННЫХ — уточните у клиента (см. прочерки «—»)\n\n" + card
-            db.set_setting(f"ostatus:{order_id}", "check")
-            db.set_setting(f"oawait:{order_id}", client)      # пока флорист реально не напишет клиенту
-            db.set_setting(f"ocheck:{client}", order_id)
-            telegram_bot.notify_staff_order(client, items, card, buttons=_check_buttons(order_id))
-            telegram_bot.ring(order_id, lambda oid=order_id: db.get_setting(f"ostatus:{oid}") == "check", client,
-                              quiet=brain.shops_closed_now(db.get_city(client)))
-        elif reply.order_raw:
-            log.warning("Заказ не распознан (%s): %s", client, reply.order_raw)
         if reply.avail_item and not from_staff:   # выбрал букет из каталога — флорист сразу проверяет наличие
             it = reply.avail_item
             photo = images.public_url(it) if config.PUBLIC_BASE_URL else (it.get("images") or [None])[0]
@@ -2058,6 +2059,8 @@ def qa_dialogs():
 @app.get("/")
 def health():
     by_city = ", ".join(f"{name}: {len(c.by_code)}" for name, c in catalog.by_city.items())
+    by_city += " | " + ", ".join(f"{name}: {'проверка' if c.stale else 'обновлено'} ({c.failed_sections} ошибок)" for name,c in catalog.by_city.items())
+    by_city += f" | Очередь Telegram: {len(db.settings_like('outbox:%'))}"
     diag = "".join(f"\n{k}: {v}" for k, v in llm.DIAG.items())
     return f"Бот работает. Версия: {VERSION}\nТоваров в каталоге — {by_city}{diag}"
 
@@ -2159,6 +2162,7 @@ def _catalog_watch_loop():
 def main():
     _disable_windows_quick_edit()
     # каталог грузим в фоне: раньше сервер ждал его 3–4 минуты после каждого обновления, и тур (панорамы, видео) это время не открывался
+    threading.Thread(target=telegram_bot.retry_orders, daemon=True).start()
     threading.Thread(target=catalog.refresh, daemon=True).start()
     threading.Thread(target=_daily_loop, daemon=True).start()
     threading.Thread(target=_catalog_watch_loop, daemon=True).start()

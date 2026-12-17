@@ -597,7 +597,7 @@ def _picked_by_ordinal(client, incoming, city):
     idx = next(i for pat, i in ORDINALS if re.match(pat, word))
     if not shown or not (-len(shown) <= idx < len(shown)):
         return []
-    it = catalog.get(shown[idx], city) or catalog.get(shown[idx])
+    it = catalog.get(shown[idx], city)
     return [it] if it else []
 
 
@@ -699,7 +699,7 @@ def _picked_by_digit(client, incoming, city):
         code = album[n - 1] if 0 < n <= len(album) and album[n - 1] in cards else (
             (db.get_setting(f"shown:{client}") or "").split(",")[n - 1]
             if 0 < n <= len((db.get_setting(f"shown:{client}") or "").split(",")) else "")
-        it = (catalog.get(code, city) or catalog.get(code)) if code else None
+        it = (catalog.get(code, city)) if code else None
         if it and CARD_RE.search(it.get("title", "")):
             return [it]
     m2 = None if m else PHOTO_NUM_RE.search(incoming or "")
@@ -711,7 +711,7 @@ def _picked_by_digit(client, incoming, city):
     i = int(m.group(1)) - 1
     if i >= len(shown):
         return []
-    it = catalog.get(shown[i], city) or catalog.get(shown[i])
+    it = catalog.get(shown[i], city)
     return [it] if it else []
 
 
@@ -725,7 +725,7 @@ def _picked_by_price(client, incoming, city):
     n = _money(t)
     if not n:
         return []
-    shown = [catalog.get(c, city) or catalog.get(c)
+    shown = [catalog.get(c, city)
              for c in (db.get_setting(f"shown:{client}") or "").split(",") if c]
     shown = [x for x in shown if x]
     exact = [x for x in shown if x["price"] == n]
@@ -2494,12 +2494,12 @@ def _apply_client_state(order, client, city):
     ch_code = (db.get_setting(f"chosen:{client}") or "").strip().lower()
     if ch_code and not ch_code.startswith("photo:") and not any(
             isinstance(it, dict) and not CARD_RE.search(str(it.get("название") or "")) for it in order["товары"]):
-        ch0 = catalog.get(ch_code, city) or catalog.get(ch_code)
+        ch0 = catalog.get(ch_code, city)
         if ch0:                             # ИИ не вписал букет («...», «Итого: 0 ₽») — берём выбранный клиентом
             order["товары"].insert(0, {"код": ch0["code"], "название": ch0["title"], "кол-во": 1,
                                        "цена_за_шт": ch0["price"], "сумма": ch0["price"]})
     if ch_code and not ch_code.startswith("photo:"):
-        ch_it = catalog.get(ch_code, city) or catalog.get(ch_code)
+        ch_it = catalog.get(ch_code, city)
         def _is_chosen(it):
             c = str(it.get("код") or "").strip().lower()
             return c == ch_code or (ch_it and str(it.get("название") or "").strip().lower()[:20] == ch_it["title"].lower()[:20])
@@ -2518,7 +2518,7 @@ def _apply_client_state(order, client, city):
     for it in order["товары"]:
         if not isinstance(it, dict) or CARD_RE.search(str(it.get("название") or "")):
             continue
-        c_it = catalog.get(str(it.get("код") or "").lower(), city) or catalog.get(str(it.get("код") or "").lower()) \
+        c_it = catalog.get(str(it.get("код") or "").lower(), city) \
             or _find_by_title(str(it.get("название") or ""), city)
         try:
             qty = int(it.get("кол-во") or 1)
@@ -2543,7 +2543,7 @@ def _apply_client_state(order, client, city):
             uniq.append(it)
             continue
         code_k = str(it.get("код") or "").strip().lower()
-        it_cat = catalog.get(code_k, city) or catalog.get(code_k) if code_k else None
+        it_cat = catalog.get(code_k, city) if code_k else None
         name_k = re.sub(r"[\W_]+", "", str((it_cat or {}).get("title") or it.get("название") or "").lower())[:40]
         if (code_k and code_k in seen_t) or (name_k and name_k in seen_t):
             continue                       # тот же букет второй раз (один раз с кодом, другой — только названием)
@@ -2570,10 +2570,10 @@ def _apply_client_state(order, client, city):
             for it in items):
         items.insert(0, {"код": ch, "кол-во": 1})
     rq = int(db.get_setting(f"roseqty:{client}") or 0)
-    if rq and ch and _is_piece_flower(catalog.get(ch, city) or catalog.get(ch) or {}, city):
+    if rq and ch and _is_piece_flower(catalog.get(ch, city) or {}, city):
         for it in items:                    # розы поштучно: в заказе ровно столько штук, сколько просил клиент
             if isinstance(it, dict) and str(it.get("код") or "").strip().lower() == ch:
-                c_r = catalog.get(ch, city) or catalog.get(ch)
+                c_r = catalog.get(ch, city)
                 it["кол-во"] = rq
                 if c_r:
                     it["цена_за_шт"] = c_r["price"]
@@ -2729,7 +2729,7 @@ def _apply_client_state(order, client, city):
             amount = ""                      # «пышнее на +1 ₽» — это не доплата, а округление бюджета (3000 vs 2999)
         if amount:
             order["доплата"] = int(amount) * (-1 if sign == "-" else 1)
-            base_it = catalog.get(_code, city) or catalog.get(_code)
+            base_it = catalog.get(_code, city)
             total_s = f" — итого {_rub(base_it['price'] + int(amount) * (1 if sign != '-' else -1))}" if base_it else ""
             note = (f"Собрать такой же, но пышнее: добавить цветов на {amount} ₽{total_s}" if sign != "-"
                     else f"Собрать такой же, но поменьше по составу: на {amount} ₽ меньше{total_s}")
@@ -3030,7 +3030,7 @@ def _clear_addon(client):
 def _finish_addon(client, city, order_id):
     """Открытка и её текст подтверждены — дописываем в отправленный заказ и сообщаем флористу."""
     text_card = db.get_setting(f"cardtext:{client}") or ""
-    cards = [catalog.get(c) for c in (db.get_setting(f"addons:{client}") or "").split(",") if c]
+    cards = [catalog.get(c, city) for c in (db.get_setting(f"addons:{client}") or "").split(",") if c]
     cards = [c for c in cards if c and CARD_RE.search(c["title"])]
     if text_card == "нет" or not cards:
         _clear_addon(client)
@@ -3293,7 +3293,6 @@ def _rules():
 
 
 def system_prompt(history, city, picked=(), flower_block="", size_change=False, known=None):
-    catalog.ensure_fresh()
     facts = _known_facts([m["content"] for m in history if m["role"] == "user"])
     for k in DRAFT_KEYS + ("открытка",):
         v = (known or {}).get(k)
@@ -3314,6 +3313,8 @@ def system_prompt(history, city, picked=(), flower_block="", size_change=False, 
                 f"не отказывай: выбери ближайший магазин и поставь его метку [ГОРОД ...], а при сомнении коротко "
                 f"спроси, из какого магазина удобнее везти. Пока магазин не выбран, не предлагай конкретные букеты.")
 
+    if city_cat.stale:
+        head += "Каталог обновляется. Цены и наличие предварительные. Не обещай наличие, предупреди о проверке флористом.\n"
     query = _catalog_query(history)
     discussed = {c for m in history if m["role"] == "assistant" for c in CODE_RE.findall(m["content"])}
     site = config.cities().get(city, "")
@@ -3650,7 +3651,7 @@ def respond(client, incoming, from_staff=False, quote=""):
     upq = None if from_staff else db.get_setting(f"upq:{client}")
     if upq and re.fullmatch(r"\W*([12])\W*", incoming or ""):
         code, sign, n = (upq.split("|") + ["", "", ""])[:3]
-        it_u = catalog.get(code, city) or catalog.get(code)
+        it_u = catalog.get(code, city)
         db.del_setting(f"upq:{client}")
         if it_u and n.isdigit():
             base, n = int(it_u["price"]), int(n)
@@ -3701,9 +3702,9 @@ def respond(client, incoming, from_staff=False, quote=""):
             m_ = re.fullmatch(r"\W*(?:№|номер|фото)?\s*([1-9]\d?)\W*", incoming or "", re.I)
             shown_ = [c for c in (db.get_setting(f"album_all:{client}") or db.get_setting(f"shown:{client}") or "").split(",") if c]
             if m_ and int(m_.group(1)) <= len(shown_):
-                it_ = catalog.get(shown_[int(m_.group(1)) - 1], city) or catalog.get(shown_[int(m_.group(1)) - 1])
+                it_ = catalog.get(shown_[int(m_.group(1)) - 1], city)
                 picked = [it_] if it_ else []
-        item = picked[0] if picked else (catalog.get(ch, city) or catalog.get(ch) if ch and not plural else None)
+        item = picked[0] if picked else (catalog.get(ch, city) if ch and not plural else None)
         db.add_message(client, "user", content)
         if item:
             db.del_setting(f"freshask:{client}")
@@ -4727,7 +4728,7 @@ def respond(client, incoming, from_staff=False, quote=""):
     if not from_staff and city and (db.get_setting(f"lastq:{client}") or "") == "Сколько штук собрать?":
         m_q = re.fullmatch(r"\W*(\d{1,3})\s*(?:шт\w*|штук\w*|[а-яё]+)?\W*", _num_words_to_digits(incoming or ""), re.I)
         ch_q = db.get_setting(f"chosen:{client}") or ""
-        it_q = catalog.get(ch_q, city) or catalog.get(ch_q) if ch_q else None
+        it_q = catalog.get(ch_q, city) if ch_q else None
         if m_q and it_q and int(m_q.group(1)) > 0:
             qty = int(m_q.group(1))
             db.set_setting(f"roseqty:{client}", qty)
@@ -4905,7 +4906,7 @@ def respond(client, incoming, from_staff=False, quote=""):
         up = db.get_setting(up_key) or ""
         if up:
             code, up_sign, up_amount = (up.split("|") + ["", "", ""])[:3]
-            up_target = catalog.get(code, city) or catalog.get(code)
+            up_target = catalog.get(code, city)
             if up_target and not up_amount and not size_change:
                 n = _money(incoming)
                 # «Да» на «На какую сумму собрать? Например, 5 500 ₽» — берём сумму из нашего же примера.
@@ -5292,7 +5293,7 @@ def respond(client, incoming, from_staff=False, quote=""):
     big = False
     if not from_staff and re.search(r"скидк|скидоч|уступ|подешевле\s+за\s+(?:объ[её]м|количеств)", incoming or "", re.I):
         ch_d = db.get_setting(f"chosen:{client}") or ""
-        it_d = catalog.get(ch_d, city) or catalog.get(ch_d) if ch_d and not ch_d.startswith("photo:") else None
+        it_d = catalog.get(ch_d, city) if ch_d and not ch_d.startswith("photo:") else None
         rq_d = int(db.get_setting(f"roseqty:{client}") or 0)
         piece_d = bool(it_d) and _is_piece_flower(it_d, city)
         total_d = (it_d["price"] * (max(rq_d, 1) if piece_d else 1)) if it_d else 0
@@ -5442,7 +5443,7 @@ def respond(client, incoming, from_staff=False, quote=""):
             # (ближе к его бюджету, если он известен).
             bud = catalog_budget(query) or 0
             pool = [it for it in city_cat.relevant_items("букет", shown, limit=200, bouquets_only=True)
-                    if it["code"] not in shown and it.get("images")
+                    if it["code"] not in shown and it.get("images") and (not bud or it["price"] <= bud)
                     and not (_no_dried(client) and DRIED_RE.search(it.get("title") or ""))]
             pool.sort(key=lambda it: abs(it["price"] - bud) if bud else 0)
             for it in pool[:n_show - len(reply.photos)]:
@@ -5636,14 +5637,6 @@ def respond(client, incoming, from_staff=False, quote=""):
             + "\nОтветьте цифрой 🌸"
         reply.photos, reply.question = [], ""
         db.set_setting(f"lastq:{client}", reply.text)
-    # Клиент назвал бюджет (хоть в первом сообщении) — дороже не показываем (кроме уже выбранного/открыток).
-    if not from_staff and reply.photos and not keep_photos and not picked:
-        bud = next((catalog_budget(m["content"]) for m in reversed(history)
-                    if m["role"] == "user" and catalog_budget(m["content"])), None)
-        if bud:
-            fit = [p for p in reply.photos if p["price"] <= bud * 1.1 or catalog.is_addon(p, city)]
-            if fit:
-                reply.photos = fit
     # Букет уже выбран — других букетов не показываем, пока клиент сам не попросит («покажите другие»).
     chosen = "" if from_staff else (db.get_setting(f"chosen:{client}") or "")
     # ИИ переспрашивает то, что клиент УЖЕ сказал (доставка/дата/время) — заменяем на вопрос о недостающем.
@@ -5668,9 +5661,11 @@ def respond(client, incoming, from_staff=False, quote=""):
                 bud = next((catalog_budget(m) for m in reversed(um) if catalog_budget(m)), None)
                 opts = catalog.get_city(city).relevant_items(_catalog_query(history), limit=MIN_OPTIONS * 2,
                                                              bouquets_only=True)
-                opts = [p for p in opts if not bud or p["price"] <= bud * 1.1][:MIN_OPTIONS] or opts[:MIN_OPTIONS]
+                opts = [p for p in opts if not bud or p["price"] <= bud][:MIN_OPTIONS]
                 reply.photos = opts
                 reply.text = f"Вот варианты{f' до {bud} ₽' if bud else ''} 🌸 Какой нравится? Ответьте «этот» на фото."
+                if not opts and bud:
+                    reply.text = f"Пока не нашла подходящий вариант до {bud} ₽. Уточнить у флориста?"
                 if not db.get_setting(f"site_sent:{client}") and config.cities().get(city) \
                         and not re.search(r"Упаковка:|Открытку добавим|Что написать|Заменим|Уточню у флориста", reply.text or ""):
                     reply.text += f"\nВсе букеты на сайте: {config.cities()[city]}"
@@ -6054,4 +6049,15 @@ def respond(client, incoming, from_staff=False, quote=""):
             reply.text = "Вот варианты 🌸 Какой нравится? Напишите номер фото (1, 2, 3…) или ответьте на фото."
             db.set_setting(f"shown:{client}", ",".join(p["code"] for p in album))
             db.del_setting(f"lastq:{client}")
+    if reply.photos and not (from_staff or reply.order or picked or keep_photos):
+        limit = next((catalog_budget(m["content"]) for m in reversed(history)
+                      if m["role"] == "user" and catalog_budget(m["content"])), None)
+        if limit:
+            allowed = [it for it in reply.photos if it["price"] <= limit or catalog.is_addon(it, city)]
+            if len(allowed) != len(reply.photos):
+                reply.photos = allowed
+                db.set_setting(f"shown:{client}", ",".join(it["code"] for it in allowed))
+                if not reply.question:
+                    reply.text = (f"Вот варианты до {limit} ₽ 🌸" if allowed else
+                                  f"Пока не нашла подходящий вариант до {limit} ₽. Уточнить у флориста?")
     return reply

@@ -10,6 +10,7 @@
 - /test — режим проверки: сотрудник сам пишет боту как клиент (без Инстаграма). /test ещё раз — выключить.
 """
 import json
+from concurrent.futures import ThreadPoolExecutor, as_completed
 import logging
 import re
 import threading
@@ -200,7 +201,7 @@ def staff_city(user_id):
     return db.get_setting(f"staffcity:{user_id}") or "all"
 
 
-def staff_chats(client=None):
+def staff_chats(client=None, *, fixed_city=None):
     """Кому слать заявки/вопросы по клиенту. Каждый сотрудник получает только свой город (/city);
     город клиента неизвестен — получают все. По умолчанию (город не выбран) каждый получает все заявки."""
     if config.TELEGRAM_ORDERS_CHAT:
@@ -209,7 +210,7 @@ def staff_chats(client=None):
     for uid in config.temp_staff_ids():
         if uid not in ids:
             ids.append(uid)
-    city = db.get_city(client) if client else None
+    city = fixed_city if fixed_city is not None else (db.get_city(client) if client else None)
     if city not in catalog.city_names:
         city = None
     return [str(i) for i in ids if staff_city(i) != "off" and (not city or staff_city(i) in ("all", city))]
@@ -465,21 +466,102 @@ def ring_all(who):
     threading.Thread(target=run, daemon=True).start()
 
 
-def notify_staff_order(client, items, text, buttons=None):
-    """Новый заказ сотрудникам: сначала ФОТО заказанных товаров (что собирать), потом карточка заказа.
-    Отвечают именно на карточку — текст уйдёт клиенту."""
-    sent = []
-    for chat in staff_chats(client):
-        for it in items:
-            # Подпись «В заказ:» и без привязки к товару: в режиме /test это фото видно в том же чате,
-            # и ответ на него не должен считаться выбором клиента.
+_dispatch = ThreadPoolExecutor(max_workers=4, thread_name_prefix="orders")
+_inflight = set()
+_dispatch_lock = threading.Lock()
+
+
+def _deliver_card(chat, client, items, text, buttons):
+    try:
+        msg = send(chat, text, **_keyboard(buttons or SEEN_BUTTON))
+        if not msg:
+            return None
+        db.link_staff_message(chat, msg["message_id"], client)
+    except Exception as exc:
+        log.warning("Карточка не подтверждена: %s", type(exc).__name__)
+        return None
+    if items:
+        _photos.submit(_order_photos, chat, items)
+    return [chat, {"message_id": msg["message_id"]}, text[:4000], False]
+
+
+_photos = ThreadPoolExecutor(max_workers=3, thread_name_prefix="order-images")
+
+
+def _order_photos(chat, items):
+    for it in items:
+        try:
             send_photo(chat, it, caption=f"{STAFF_PHOTO_MARK} {it['title']} — {it['price']} ₽", link=False,
                        **({"disable_notification": True} if quiet_now() else {}))
-        msg = send(chat, text, **_keyboard(buttons or SEEN_BUTTON))
-        if msg:
-            db.link_staff_message(chat, msg["message_id"], client)
-            sent.append((chat, msg, text[:4000], False))
-    _remember_copies(sent)
+        except Exception:
+            log.warning("Не удалось отправить фото к карточке")
+
+
+def notify_staff_order(client, items, text, buttons=None, order_id=None):
+    if order_id is None:
+        copies = [_deliver_card(chat, client, items, text, buttons) for chat in staff_chats(client)]
+        _remember_copies([copy for copy in copies if copy])
+        return any(copies)
+    key = f"outbox:{order_id}"
+    job = dict(client=client, city=db.get_city(client) or "", items=items, text=text, buttons=buttons, pending=list(staff_chats(client)),
+               sent=[], attempt=0, due=0, created=time.time())
+    db.set_setting(key, json.dumps(job, ensure_ascii=False))
+    _schedule(key)
+
+
+def _schedule(key):
+    with _dispatch_lock:
+        if key in _inflight:
+            return
+        _inflight.add(key)
+    _dispatch.submit(_dispatch_order, key)
+
+
+def _dispatch_order(key):
+    try:
+        job = json.loads(db.get_setting(key) or "null")
+        if not job or job["due"] > time.time():
+            return
+        oid = key.split(":", 1)[1]
+        if db.get_setting(f"ostatus:{oid}") != "check" or time.time()-job["created"] > 86400:
+            db.del_setting(key)
+            return
+        chats = list(dict.fromkeys(staff_chats(job["client"], fixed_city=job["city"])))
+        targets = [chat for chat in chats if chat in job["pending"] or (not job["pending"] and not job["sent"])]
+        job["pending"] = targets[:]
+        job["attempt"] += 1
+        job["due"] = time.time() + min(900, 30 * 2 ** min(job["attempt"]-1, 5))
+        db.set_setting(key, json.dumps(job, ensure_ascii=False))
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            futures = {pool.submit(_deliver_card, chat, job["client"], job["items"],
+                                   job["text"], job["buttons"]): chat for chat in targets}
+            for future in as_completed(futures):
+                copy = future.result()
+                if copy:
+                    job["sent"].append(copy)
+                    job["pending"].remove(futures[future])
+                    db.set_setting(key, json.dumps(job, ensure_ascii=False))
+        _remember_copies(job["sent"])
+        if job["sent"] and not job["pending"]:
+            db.del_setting(key)
+        else:
+            log.warning("Заявка %s: ожидается подтверждение Telegram, попытка %s", oid, job["attempt"])
+    except Exception:
+        log.exception("Ошибка очереди заявок")
+    finally:
+        with _dispatch_lock:
+            _inflight.discard(key)
+
+
+def retry_orders():
+    while True:
+        try:
+            for key, raw in db.settings_like("outbox:%"):
+                if json.loads(raw)["due"] <= time.time():
+                    _schedule(key)
+        except Exception:
+            log.exception("Не удалось проверить очередь заявок")
+        time.sleep(10)
 
 
 def photo_bytes(photo):
