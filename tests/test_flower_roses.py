@@ -154,13 +154,62 @@ class Roses(unittest.TestCase):
         self.assertEqual(brain.catalog.match_city("Змейка"),"Минеральные Воды")
         self.assertEqual(brain.catalog.match_city("в Ессентуки"),self.city)
 
-    def test_exact_photo_followup(self):
-        self.deliver("Добрый вечер! Мне нужны розы побыстрее")
-        first = self.deliver("1")[0][1]["media"]
-        self.assertTrue(all("Роза Пятигорск" in p["caption"] for p in first))
-        for t in ("Фото пришлете?", "Фото пришлёте?", "А где розы?", "Скиньте фотографии", "Пришлите фото, пожалуйста"):
-            again=self.deliver(t)[0][1]["media"]
-            self.assertEqual([x["media"] for x in first],[x["media"] for x in again])
+    def test_followup_new_photos(self):
+        for i,t in enumerate(("Фото пришлете?", "Фото пришлёте?", "А где розы?", "Скиньте фотографии", "Будут фото?", "Покажи разницу")):
+            self.c = f"tgb:followup{i}"
+            self.deliver("Добрый вечер! Мне нужны розы побыстрее")
+            first = self.deliver("1")[0][1]["media"]
+            again = self.deliver(t)[0][1]["media"]
+            self.assertTrue(all("Роза Пятигорск" in p["caption"] for p in again))
+            self.assertFalse({x["media"] for x in first} & {x["media"] for x in again})
+
+    def test_video(self):
+        for i,it in enumerate(self.pools[0]):
+            it["title"] = f"Роза PINK {i}" if i<22 else f"Роза RED {i}"
+        self.start()
+        seen=set()
+        for t in ("1","Это всё?", "Розовые"):
+            events=self.deliver(t)
+            self.assertEqual([x[0] for x in events],["sendMediaGroup","sendMessage"])
+            photos=events[0][1]["media"]
+            self.assertFalse(seen & {p["media"] for p in photos})
+            seen.update(p["media"] for p in photos)
+        self.assertTrue(all("PINK" in p["caption"] for p in photos))
+        self.assertIn("Розовые", events[-1][1]["text"])
+        next_events=self.deliver("Будут фото?")
+        if next_events[0][0]=="sendPhoto":
+            self.assertIn("PINK",next_events[0][1]["caption"])
+            next_events=self.deliver("Ещё")
+        self.assertIn("Новых сортов",next_events[0][1]["text"])
+        self.assertFalse(db.get_setting("chosen:"+self.c))
+
+    def test_color_before_city(self):
+        for i,it in enumerate(self.pools[0]):
+            it["title"] = f"Роза PINK {i}" if i<20 else f"Роза RED {i}"
+        self.deliver("Нужны 15 розовых роз до 4000 рублей")
+        events=self.deliver("1")
+        self.assertTrue(all("PINK" in p["caption"] for p in events[0][1]["media"]))
+        self.assertEqual(db.get_setting("rose_colors:"+self.c),"розовые")
+        self.deliver("А белые?")
+        self.assertEqual(db.get_setting("rose_limit:"+self.c),"4000")
+        self.assertEqual(db.get_setting("roseqty:"+self.c),"15")
+        brain.start_new_order(self.c)
+        self.assertFalse(db.get_setting("rose_colors:"+self.c))
+
+    def test_duplicate_varieties(self):
+        a,b,c,d,e=self.pools[0][:5]
+        for it,title in zip((a,b,c,d,e),("EXPLORER 70см (Эквадор)","Эксплорер 60-70см (Местная)",
+                                         "EXPLORER 80-90см (Эквадор)","Pink Ohara","Pink Xpression")):
+            it["title"]="Роза "+title
+        e["images"]=[d["images"][0]+"?v=1"]
+        self.assertEqual(len(brain._distinct_roses([a,b,c,d,e],[],10)),2)
+        self.assertFalse(brain._distinct_roses([b,c,e],[a,d],10))
+
+    def test_ai_promise(self):
+        self.start()
+        self.deliver("1")
+        with patch.object(brain,"respond",return_value=brain.Reply(text="Покажу разницу.",city=self.city)):
+            self.assertEqual(self.deliver("А в чём отличие?")[0][0],"sendMediaGroup")
 
     def test_auto_retry_only_missing(self):
         self.start()
@@ -198,7 +247,7 @@ class Roses(unittest.TestCase):
     def test_only_prepared_photos(self):
         self.start()
         pool=self.pools[0][:12]
-        with patch.object(base.images,"cached_rose",side_effect=lambda it: b"cached" if it in pool else None):
+        with patch.object(base.images,"cached_rose",side_effect=lambda it: it["code"].encode() if it in pool else None):
             self.deliver("1")
         self.assertTrue(set(db.get_setting("photo_batch:"+self.c).split(",")) <= {x["code"] for x in pool})
 

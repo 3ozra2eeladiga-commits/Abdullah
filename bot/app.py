@@ -609,6 +609,13 @@ def deliver(client, text, from_staff=False, quote=""):
             accepted = _confirm_summary(client, text, shown) if not from_staff and (not quote or quote == shown) else None
             reply = accepted or brain.respond(client, text, from_staff=from_staff, quote=quote)
             if (not from_staff and not reply.order and not reply.photos and not reply.handoff
+                    and not reply.question and not reply.staff_note and db.get_city(client)
+                    and db.get_setting(f"roses:{client}") == "роза"
+                    and (_PHOTO_PROMISE.search(reply.text or "") or re.search(
+                        r"\b(?:покажу|могу показать|показать вам|пришлю фото|скину фото)\b", reply.text or "", re.I))
+                    and not re.search(r"букет|открытк|корзин|коробк|без фото|не надо", text, re.I)):
+                reply = brain._rose_menu(client, db.get_city(client), text, False, promised=True) or reply
+            if (not from_staff and not reply.order and not reply.photos and not reply.handoff
                     and not reply.question and _PHOTO_PROMISE.search(reply.text or "")):
                 reply.text = "Не нашла подходящих фотографий. Уточнить варианты у флориста?"
                 db.add_message(client, "assistant", reply.text)

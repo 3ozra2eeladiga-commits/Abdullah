@@ -1635,7 +1635,7 @@ def _contacts(client):
 
 
 # Состояние ОДНОГО заказа: после отправленной заявки — сбрасываем, следующий заказ с нуля.
-ORDER_STATE_KEYS = ("fare_quote", "fare", "delivery_town", "rose_limit", "summary_sent", "neworder", "activeq", "hoursfix", "winq", "winok", "exacttime", "chosen", "addons", "pack", "cardtext", "cardstep", "nocard", "wantcard", "wantcard_text", "shown",
+ORDER_STATE_KEYS = ("fare_quote", "fare", "delivery_town", "rose_colors", "rose_limit", "summary_sent", "neworder", "activeq", "hoursfix", "winq", "winok", "exacttime", "chosen", "addons", "pack", "cardtext", "cardstep", "nocard", "wantcard", "wantcard_text", "shown",
                     "pickup_shop", "shop_said", "resumeq", "roses", "roseqty", "rosebq", "fl", "discount_ask", "said_chosen", "surprise", "noaddr", "notime", "nightorder", "placeq", "addr_extra", "addr_base",
                     "upsize", "asap", "draft", "lastq", "anyday", "lateask", "florist_note", "replace_note", "photo_item",
                     "delivq", "delivq_need", "ownref", "availq", "wish", "album_all", "photo_batch", "photo_retry")
@@ -3720,7 +3720,7 @@ def _rose_request(t):
 
 
 def _rose_photos_requested(text):
-    """После выбора города «Фото пришлёте?» означает фото тех же сортов."""
+    """Запрос фотографий в контексте выбора роз."""
     if re.search(r"без фото|не (?:надо|нуж|хочу|присыл|отправ|показы)|букет|открытк|корзин|коробк|\d", text, re.I):
         return False
     return bool(re.search(r"\b(?:фото\w*|фотк\w*|снимк\w*|картинк\w*|альбом\w*)\b",text,re.I)
@@ -3732,19 +3732,78 @@ def _ready_roses(items):
     return ready if len(ready)>=3 else items
 
 
-def _rose_menu(client, city, incoming, city_new):
+# Оттенки сверены с основными фото двух витрин. Для новых сортов используем
+# явное название цвета, неизвестные оставляем только в общей выдаче.
+_ROSE_TONES = {
+    "розовые": ("mandala", "elba", "star blush", "be sweet", "cozumel", "swan",
+                "frutteto", "smoothie", "miss piggy", "country blues", "pink"),
+    "красные": ("explorer", "nina", "red"),
+    "белые": ("mondial", "snowflake", "athena", "moonstone", "white"),
+    "персиковые": ("princes crown", "country home", "kahala"),
+    "сиреневые": ("ocean song",),
+}
+
+
+def _rose_colors(text):
+    return [color for color in _ROSE_TONES
+            if re.search(r"\b" + color[:-2] + r"(?:ые|ая|ого|ых|ую|ыми|ой|ым|ый|ом|ое)\b", text, re.I)]
+
+
+def _rose_sort(it):
+    title = it["title"].lower().replace("эксплорер", "explorer")
+    return re.split(r"\s+\d+\s*(?:-|–|см|cm)|\s*\(", title, 1)[0].strip()
+
+
+def _rose_matches(it, colors):
+    title = _rose_sort(it)
+    return not colors or any(color in _rose_colors(title) or
+        any(re.search(r"\b" + word + r"\b", title) for word in _ROSE_TONES[color])
+        for color in colors)
+
+
+def _distinct_roses(items, shown, limit):
+    sorts = {_rose_sort(it) for it in shown}
+    urls = {it["images"][0].split("?")[0] for it in shown}
+    originals = {images.cached_rose(it) for it in shown}
+    options = []
+    candidates = list(items)
+    random.shuffle(candidates)
+    for it in candidates:
+        name, url = _rose_sort(it), it["images"][0].split("?")[0]
+        original = images.cached_rose(it)
+        if name in sorts or url in urls or (original and original in originals):
+            continue
+        options.append(it)
+        sorts.add(name)
+        urls.add(url)
+        originals.add(original)
+    return _mixed_prices(_ready_roses(options), limit)
+
+
+def _rose_followup(text):
+    if re.search(r"букет|тюльпан|пион|гвоздик|лили[яи]|достав|открытк|корзин|коробк|оператор|флорист|\bне\b|без\b", text, re.I):
+        return False
+    return bool(_rose_colors(text) or re.fullmatch(
+        r"\W*(?:а |ну )?(?:(?:покажите?|покажи|пришлите|давайте) )?"
+        r"(?:это вс[её]|и вс[её]|ещ[её]|другие|есть ещ[её]|что ещ[её]|какие ещ[её]|"
+        r"разницу|в ч[её]м разница|чем отличаются|сравнить|сравни)"
+        r"(?: сорта| варианты| розы| есть| фото| пожалуйста)?\W*", text, re.I))
+
+
+def _rose_menu(client, city, incoming, city_new, *, promised=False):
     if db.get_setting(f"chosen:{client}") or db.get_pending_order(client) or db.get_setting(f"cardstep:{client}"):
         return
     mode = db.get_setting(f"roses:{client}") == "роза"
     if mode and re.search(r"какие есть букеты|покаж\w* (?:мне )?букеты|хочу букет", incoming, re.I):
         db.del_setting(f"roses:{client}")
         db.del_setting(f"roseqty:{client}")
+        db.del_setting(f"rose_colors:{client}")
         db.del_setting(f"fl:{client}")
         return
-    retry = mode and (_PHOTO_MISSING.search(incoming) or _rose_photos_requested(incoming) or (
+    retry = mode and (_PHOTO_MISSING.search(incoming) or (_rose_photos_requested(incoming) and db.get_setting(f"photo_retry:{client}")) or (
         re.fullmatch(r"\s*[12]\s*", incoming) and db.get_setting(f"photo_retry:{client}")
         and not db.get_setting(f"album_all:{client}")))
-    more = mode and re.fullmatch(r"\W*(?:а |покажите? )?(?:ещ[её]|другие)(?: сорта| варианты| розы)?\W*", incoming, re.I)
+    more = mode and (promised or _rose_followup(incoming) or _rose_photos_requested(incoming))
     if mode and re.fullmatch(r"\W*(?:фото\s*)?[1-9]\d?\s*[,—-]\s*\d{1,3}\s*(?:шт\w*|роз\w*)\W*", incoming, re.I):
         return
     request = incoming
@@ -3761,11 +3820,15 @@ def _rose_menu(client, city, incoming, city_new):
             db.add_message(client, "user", incoming)
             db.add_message(client, "assistant", note)
             return Reply(text=note, city=city)
-    if not (retry or more):
+    colors = _rose_colors(request)
+    if not colors and mode and (retry or more or new_limit):
+        colors = (db.get_setting(f"rose_colors:{client}") or "").split()
+    db.set_setting(f"rose_colors:{client}", " ".join(colors))
+    if not retry and (not more or new_limit or _rose_qty(request)):
         qty = _rose_qty(request)
         if new_limit and not qty:
             qty = int(db.get_setting(f"roseqty:{client}") or 0)
-        budget = catalog_budget(request) or 0
+        budget = catalog_budget(request) or (db.get_setting(f"rose_limit:{client}") if more else 0) or 0
         if qty:
             db.set_setting(f"roseqty:{client}", str(qty))
         else:
@@ -3775,28 +3838,35 @@ def _rose_menu(client, city, incoming, city_new):
     budget = int(db.get_setting(f"rose_limit:{client}") or 0)
     if SOON_RE.search(request) and not _time_span(incoming) and not re.search(r"завтра", incoming + " " + request, re.I):
         db.set_setting(f"asap:{client}", "1")
-    pool = {it["code"]: it for it in _piece_flowers(city, "роза", qty, limit=None)
-            if ROSE_WORD_RE.search(it["title"]) and it["price"] > 0
+    available = _piece_flowers(city, "роза", qty, limit=None)
+    previous = (db.get_setting(f"album_all:{client}") or "").split(",")
+    shown = [it for it in available if it["code"] in previous and ROSE_WORD_RE.search(it["title"])]
+    pool = {it["code"]: it for it in available if _rose_matches(it, colors)
+            and ROSE_WORD_RE.search(it["title"]) and it["price"] > 0
             and (not budget or it["price"] * max(1, qty) <= budget)}
     if retry:
         codes = db.get_setting(f"photo_retry:{client}") or db.get_setting(f"photo_batch:{client}") or ""
         photos = [pool[c] for c in codes.split(",") if c in pool]
         if not photos:
-            photos = _mixed_prices(_ready_roses(list(pool.values())))
+            photos = _distinct_roses(pool.values(), shown, 10)
     else:
-        seen = set((db.get_setting(f"album_all:{client}") or "").split(",")) if more else set()
-        photos = _mixed_prices(_ready_roses([it for code, it in pool.items() if code not in seen]))
+        photos = _distinct_roses(pool.values(), shown, 5 if more and not colors else 10)
     _add_user_once(client, incoming)
     db.del_setting(f"lastq:{client}")
     db.set_setting(f"roses:{client}", "роза")
     if photos:
         db.set_setting(f"fl:{client}", "роза")
         db.set_setting(f"photo_retry:{client}", ",".join(it["code"] for it in photos))
-        text = f"Розы · {_client_town(client, city)} 🌹 Цена под каждым фото за 1 шт. "
+        label = (" и ".join(colors).capitalize() + " розы") if colors else "Розы"
+        text = f"{label} · {_client_town(client, city)} 🌹 Цена под каждым фото за 1 шт. "
         text += (f"Какой сорт выбрать для {qty} шт.? Напишите номер фото." if qty else
                  "Напишите номер фото и сколько роз собрать.")
-    elif more and pool:
-        text = "Показала все подходящие сорта роз 🌹 Уточнить другие варианты у флориста?"
+    elif pool:
+        numbers = ", ".join(str(i) for i, code in enumerate(previous, 1) if code in pool)
+        text = "Новых сортов по вашему запросу в каталоге больше нет 🌹"
+        if numbers:
+            text += f" Подходящие фото выше — № {numbers}."
+        text += " Уточнить другие варианты у флориста?"
     else:
         text = f"Сейчас не нашла подходящих фото роз в каталоге. Уточнить варианты у флориста?"
     db.add_message(client, "assistant", text)
@@ -3967,7 +4037,7 @@ def respond(client, incoming, from_staff=False, quote=""):
             db.set_setting(f"delivery_town:{client}", catalog.nearby_town(incoming, city))
             if menu:
                 # Номера старого альбома не относятся к новому меню городов.
-                for k in ("album_all", "shown", "photo_batch", "photo_retry", "cards_shown", "roses", "rosebq", "rose_limit"):
+                for k in ("album_all", "shown", "photo_batch", "photo_retry", "cards_shown", "roses", "rosebq", "rose_limit", "rose_colors"):
                     db.del_setting(f"{k}:{client}")
                 if re.fullmatch(r"\W*(?:[12]|один|одна|два|первый|второй)\W*", incoming, re.I):
                     content = detect = incoming = city
@@ -4084,7 +4154,7 @@ def respond(client, incoming, from_staff=False, quote=""):
     if last_q:
         db.del_setting(f"lastq:{client}")
     if not from_staff and city and (not quote or _PHOTO_MISSING.search(incoming)
-            or (db.get_setting(f"roses:{client}") == "роза" and _rose_photos_requested(incoming))):
+            or (db.get_setting(f"roses:{client}") == "роза" and (_rose_photos_requested(incoming) or _rose_followup(incoming)))):
         roses = _rose_menu(client, city, incoming, city_new)
         if roses:
             return roses
