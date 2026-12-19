@@ -239,6 +239,8 @@ def _format_order(order_id, client, reply):
     if extra:
         lines.append(f"   ➕ {'Собрать ПЫШНЕЕ: добавить цветов на' if extra > 0 else 'Собрать СКРОМНЕЕ: на'} "
                      f"{abs(extra)} ₽{'' if extra > 0 else ' меньше'}")
+    if o.get("_call_before") and not pickup:
+        lines.append("☎️ Позвонить перед выездом")
     if o.get("_closed_buds"):
         lines.append("🌹 Пожелание клиента — только закрытые бутоны")
     if given(o.get("упаковка")):
@@ -667,7 +669,7 @@ def deliver(client, text, from_staff=False, quote=""):
                 and len(db.history(client, 6)) >= 4 and not _irritated_answer(text):   # недоволен ботом посреди разговора
             _to_human(client, text)
             return
-        if not from_staff and not db.is_paused(client) and (CALLBACK_RE.search(text or "") or (HUMAN_REQ_RE.search(text or "")
+        if not from_staff and not db.is_paused(client) and not brain.CALL_BEFORE.search(text) and (CALLBACK_RE.search(text or "") or (HUMAN_REQ_RE.search(text or "")
                 and not re.search(r"\bдля\b|букет|цвет|роз|подар", text or "", re.I))):   # «букет для менеджера» — не то
             _to_human(client, text)
             return
@@ -798,6 +800,7 @@ def deliver(client, text, from_staff=False, quote=""):
                 db.add_message(client, "assistant", prompt)
                 reply = brain.Reply(text=prompt, city=reply.city)
         if reply.order:
+            reply.order["_call_before"] = bool(db.get_setting(f"call_before:{client}"))
             reply.order["_closed_buds"] = bool(db.get_setting(f"closed_buds:{client}"))
         order_id = db.save_order(client, reply.order) if reply.order else None
         if order_id:
@@ -900,6 +903,7 @@ def deliver(client, text, from_staff=False, quote=""):
             photo = images.public_url(it) if config.PUBLIC_BASE_URL else (it.get("images") or [None])[0]
             _avail_request(client, photo,
                            f"🔎 Клиент выбрал: {it['title']} — {it['price']} ₽\n"
+                           + ("☎️ Позвонить перед выездом\n" if db.get_setting(f"call_before:{client}") else "")
                            + ("🌹 Пожелание клиента — только закрытые бутоны\n" if db.get_setting(f"closed_buds:{client}") else "")
                            + (f"‼️ {reply.avail_note}\n" if reply.avail_note else "")
                            + "Проверьте наличие (бот пока собирает данные)",

@@ -1637,7 +1637,7 @@ def _contacts(client):
 
 
 # Состояние ОДНОГО заказа: после отправленной заявки — сбрасываем, следующий заказ с нуля.
-ORDER_STATE_KEYS = ("site_preview", "closed_buds", "net_limit", "total_search", "fare_quote", "fare", "delivery_town", "rose_options", "rose_except", "rose_length", "rose_colors", "rose_limit", "summary_sent", "neworder", "activeq", "hoursfix", "winq", "winok", "exacttime", "chosen", "addons", "pack", "cardtext", "cardstep", "nocard", "wantcard", "wantcard_text", "shown",
+ORDER_STATE_KEYS = ("self_recipient", "recipient_check", "call_before", "site_preview", "closed_buds", "net_limit", "total_search", "fare_quote", "fare", "delivery_town", "rose_options", "rose_except", "rose_length", "rose_colors", "rose_limit", "summary_sent", "neworder", "activeq", "hoursfix", "winq", "winok", "exacttime", "chosen", "addons", "pack", "cardtext", "cardstep", "nocard", "wantcard", "wantcard_text", "shown",
                     "pickup_shop", "shop_said", "resumeq", "roses", "roseqty", "rosebq", "fl", "discount_ask", "said_chosen", "surprise", "noaddr", "notime", "nightorder", "placeq", "addr_extra", "addr_base",
                     "upsize", "asap", "draft", "lastq", "anyday", "lateask", "florist_note", "replace_note", "photo_item",
                     "delivq", "delivq_need", "ownref", "availq", "wish", "album_all", "photo_batch", "photo_retry")
@@ -3052,6 +3052,8 @@ def _known_order(client):
         d["заказчик"] = ct0["me_name"] + (f", {ph.group(0)}" if ph else "")
     if not _meaningful(d.get("получатель")) and ct0.get("to_name") and ct0.get("to_phone"):
         d["получатель"] = f"{ct0['to_name']}, {ct0['to_phone']}"
+    if ct0.get("to_phone") and ct0.get("to_name"):
+        d["_получатель_есть"] = True
     if ct0.get("pickup") and ct0.get("me_name") and (ct0.get("me_phone") or ct0.get("nophone")):
         d["_самовывоз_контакт"] = True
     sur = db.get_setting(f"surprise:{client}") or ""
@@ -4180,10 +4182,110 @@ def _city_price_notice(client, old, new):
     return "После смены города цена отличается 🌸\n" + "\n".join(lines) if lines else ""
 
 
+CALL_BEFORE = re.compile(r"(?:позвон|перезвон|звонок|набери|свяж)\w*.{0,35}(?:перед|до)\s+(?:выезд|отправк)|(?:перед|до)\s+(?:выезд|отправк)\w*.{0,35}(?:звон|набери|свяж)",re.I)
+
+
+def _delivery_detail(client, city, text):
+    if db.get_setting(f"cardstep:{client}"):
+        return
+    if CALL_BEFORE.search(text):
+        if re.search(r"не (?:надо|нужно|звон|позвон|перезвон)|без звонка",text,re.I):
+            db.del_setting(f"call_before:{client}")
+        else:
+            db.set_setting(f"call_before:{client}","1")
+    def reply(msg):
+        db.add_message(client,"user",text)
+        db.add_message(client,"assistant",msg)
+        db.set_setting(f"lastq:{client}",msg)
+        return Reply(text=msg,city=city)
+    if not city or db.get_setting(f"total_search:{client}"):
+        return
+    key = f"recipient_check:{client}"
+    roles = json.loads(db.get_setting(key) or "{}")
+    if _is_pickup(client) or re.search(r"самовывоз|заберу|отмен",text,re.I):
+        db.del_setting(f"self_recipient:{client}")
+        if roles:
+            db.del_setting(key)
+        return
+    self_key = f"self_recipient:{client}"
+    if db.get_setting(self_key):
+        db.del_setting(self_key)
+        if re.fullmatch(r"\W*(?:да|верно|конечно|хорошо|используйте)\W*",text,re.I):
+            st = _contacts(client)
+            if st.get("me_name") and st.get("me_phone"):
+                st.update(to_name=st["me_name"],to_phone=st["me_phone"])
+                db.set_setting(f"contacts:{client}",json.dumps(st,ensure_ascii=False))
+                d = _draft(client)
+                d["получатель"] = f"{st['me_name']}, {st['me_phone']}"
+                db.set_setting(f"draft:{client}",json.dumps(d,ensure_ascii=False))
+                db.clear_pending_order(client)
+                nxt = _next_question([m["content"] for m in db.history(client,60) if m["role"]=="user"],city,_known_order(client))
+                return reply("Для курьера указала ваши данные 🌸\n"+(nxt or ALMOST_DONE_Q))
+        if re.fullmatch(r"\W*нет\W*",text,re.I):
+            return reply("Напишите имя и телефон получателя 🌸")
+    if re.fullmatch(r"\W*(?:я )?(?:получаю|получу|принимаю) сам[а]?\W*",text,re.I):
+        st = _contacts(client)
+        cust = str(_known_order(client).get("заказчик") or "")
+        if not (st.get("me_name") and st.get("me_phone")) and PHONE_RE.search(cust):
+            st.update(me_name=_name_from(PHONE_RE.sub("",cust)),me_phone=PHONE_RE.search(cust)[0])
+            db.set_setting(f"contacts:{client}",json.dumps(st,ensure_ascii=False))
+        if st.get("me_name") and st.get("me_phone"):
+            db.set_setting(self_key,"1")
+            return reply(f"Использовать для курьера ваши данные — {st['me_name']}, телефон …{st['me_phone'][-4:]}?")
+        return reply("Подскажите ваше имя и телефон для курьера 🌸")
+    phones = list(PHONE_RE.finditer(text))
+    if len(phones)>=2:
+        db.del_setting(key)
+        if len(phones)!=2 or re.search(r"\b[123][.)]\s|получател|заказчик|мой номер|мой телефон|мне|мам[аеу]|\bя\b",text,re.I):
+            return
+        roles = _contacts_from_text(text)
+        db.set_setting(key,json.dumps(roles,ensure_ascii=False))
+        db.clear_pending_order(client)
+    if roles:
+        choice = re.fullmatch(r"\W*(?:получатель\s*)?(1|2|перв\w*|втор\w*)\W*",text,re.I)
+        if not choice:
+            def hint(prefix):
+                digits = re.sub(r"\D","",roles[prefix+"_phone"])
+                return (roles.get(prefix+"_name") or "Телефон") + " · …" + digits[-4:]
+            return reply(f"Кто получит цветы? 🌸\n1 — {hint('me')}\n2 — {hint('to')}\nНапишите 1 или 2.")
+        if choice[1].lower().startswith(("1","перв")):
+            roles = {("to" if k.startswith("me") else "me")+k[2:]:v for k,v in roles.items()}
+        db.set_setting(f"contacts:{client}",json.dumps(roles,ensure_ascii=False))
+        db.del_setting(key)
+        d = _draft(client)
+        for k,role in (("заказчик","me"),("получатель","to")):
+            d[k] = ", ".join(filter(None,[roles[role+"_name"],roles[role+"_phone"]]))
+        db.set_setting(f"draft:{client}",json.dumps(d,ensure_ascii=False))
+        nxt = _next_question([m["content"] for m in db.history(client,60) if m["role"]=="user"],city,_known_order(client))
+        return reply("Получатель — " + (roles["to_name"] or "номер …"+roles["to_phone"][-4:]) + " 🌸\n" + (nxt or ALMOST_DONE_Q))
+    digits = re.sub(r"[\s()+-]", "", text)
+    if digits.isdigit() and 6<=len(digits)<=10 and digits[0] in "789":
+        return reply(f"В номере …{digits[-4:]} не хватает цифр. Пришлите полный номер из 11 цифр, пожалуйста 🌸")
+    if not db.get_setting(f"chosen:{client}") or phones or "?" in text or _INCLUDES_DELIVERY.search(text):
+        return
+    if re.fullmatch(r"(?:пожалуйста,?\s*)?(?:позвоните|перезвоните|звонок)(?: мне)? (?:перед выездом|до выезда)[.! ]*",text,re.I):
+        nxt = _next_question([m["content"] for m in db.history(client,60) if m["role"]=="user"],city,_known_order(client))
+        return reply("Записала пожелание для флориста — позвонить перед выездом 🌸\n"+(nxt or ALMOST_DONE_Q))
+    if (_has_address([text]) and not _place_in_address(text) and not _time_span(text)
+            and re.fullmatch(r"(?:адрес[: —]+)?(?:ул(?:ица)?\.?\s+|пер\.\s+|проспект\s+)?[а-яё-]+(?: [а-яё-]+){0,2},?\s+(?:д\.?\s*)?\d{1,4}[а-я]?(?:/\d+)?(?:,?\s+(?:кв|квартира|этаж|подъезд|корпус)\.?\s*\d+)*[. ]*",text,re.I)
+            and (re.search(r"адрес|улиц|дом",_last_bot_text(client,""),re.I) or re.match(r"(ул\.|улица |адрес)",text,re.I))):
+        d = _draft(client)
+        d.update({"адрес":text,"получение":"доставка"})
+        db.set_setting(f"draft:{client}",json.dumps(d,ensure_ascii=False))
+        db.set_setting(f"addr_base:{client}",text)
+        db.clear_pending_order(client)
+        msgs = [m["content"] for m in db.history(client,60) if m["role"]=="user"]+[text]
+        nxt = _next_question(msgs,city,_known_order(client))
+        return reply(f"Адрес доставки — {text} 🌸\n"+(nxt or ALMOST_DONE_Q))
+
+
 def respond(client, incoming, from_staff=False, quote=""):
     if from_staff:
         return _respond(client, incoming, from_staff, quote)
     old = db.get_city(client)
+    detail = _delivery_detail(client,old,incoming)
+    if detail:
+        return detail
     if not db.get_setting(f"cardstep:{client}") and not re.search(r"открытк|текст для",incoming,re.I):
         if re.search(r"не (?:только |нужны |обязательно )?закрыт\w* бутон|можно (?:и )?(?:открыт|раскры)|лучше раскрыт|отмен\w* пожелание",incoming,re.I):
             db.del_setting(f"closed_buds:{client}")
@@ -5226,7 +5328,7 @@ def _respond(client, incoming, from_staff=False, quote=""):
     # Клиент прислал номер без нескольких цифр (8990019) — сразу просим полный, а не гадаем, чей он.
     digits_only = re.sub(r"[\s()+-]", "", incoming or "")
     if not from_staff and digits_only.isdigit() and 6 <= len(digits_only) <= 10 and digits_only[0] in "789":
-        text = "В номере не хватает цифр — пришлите полностью, 11 цифр 🙏"
+        text = f"В номере …{digits_only[-4:]} не хватает цифр — пришлите полностью, 11 цифр 🙏"
         db.add_message(client, "assistant", text)
         return Reply(text=text, city=city)
     # Текст открытки (бот спросил его после выбора открытки): вопрос — отвечает ИИ, потом снова просим текст;
