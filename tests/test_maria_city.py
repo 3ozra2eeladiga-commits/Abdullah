@@ -80,3 +80,56 @@ class City(unittest.TestCase):
             self.assertIn("51 шт. — 10 200 ₽ без упаковки",caption)
             self.assertNotIn("rose_count",item)
             self.assertNotIn("без упаковки",base.tg._album_caption(item,1))
+
+    def test_stem_filter(self):
+        for phrase in ("60см","60 см","60 сантиметров","длина 60"):
+            self.assertEqual(b._stem_request(phrase),(60,60))
+        self.assertEqual(b._stem_request("50–70 см"),(50,70))
+        self.assertIsNone(b._stem_request("51 роза до 2000 рублей"))
+        self.assertTrue(b._stem_matches("Роза Snowflake 60-70 (Эквадор)",(65,65)))
+        self.assertFalse(b._stem_matches("Роза Pink 40см",(60,60)))
+
+    def test_stem_menu(self):
+        cc=catalog.Catalog("mock")
+        roses=[dict(base.bouquet(i,150),title=f"Роза Explorer {size}см",stock=70)
+               for i,size in enumerate(["40","50-60","80-90"])]
+        cc.sections=[(catalog.SOURCES[5][0],roses)]
+        cc.by_code={x["code"]:x for x in roses}
+        with patch.dict(b.catalog.by_city,{P:cc}):
+            b.respond(self.c,"51 роза 60 см до 9000 рублей")
+            r=b.respond(self.c,"1")
+            self.assertEqual([it["code"] for it in r.photos],["000001"])
+            self.assertIn("точную длину",r.text)
+            db.set_setting("album_all:"+self.c,"000001")
+            r=b.respond(self.c,"А 80 см?")
+            self.assertEqual([it["code"] for it in r.photos],["000002"])
+            self.assertEqual(r.photos[0]["rose_count"],51)
+            self.assertEqual(db.get_setting("rose_limit:"+self.c),"9000")
+            self.assertFalse(b.respond(self.c,"120 см").photos)
+            self.assertIn("№ 1",b.respond(self.c,"Любой длины").text)
+            self.assertFalse(db.get_setting("rose_length:"+self.c))
+            b.start_new_order(self.c)
+            self.assertFalse(db.get_setting("rose_length:"+self.c))
+
+    def test_except_red(self):
+        cc=catalog.Catalog("mock")
+        roses=[dict(base.bouquet(i,150),title=f"Роза {name} 60см",stock=70)
+               for i,name in enumerate(["Explorer","Pink Ohara","Madame Red","Белая","неизвестная"])]
+        cc.sections=[(catalog.SOURCES[5][0],roses)]
+        cc.by_code={x["code"]:x for x in roses}
+        with patch.dict(b.catalog.by_city,{P:cc}):
+            db.set_city(self.c,P)
+            db.set_setting("roses:"+self.c,"роза")
+            for msg in ("Любого цвета, кроме красных","60 см","Ещё"):
+                r=b.respond(self.c,msg)
+                self.assertEqual({it["code"] for it in r.photos},{"000001","000003"})
+            self.assertEqual(len(b.respond(self.c,"Тогда красные").photos),2)
+
+    def test_pink_shades(self):
+        for phrase,wanted,excluded in (("Нежно-розовые","Mandala","Pink Floyd"),("ярко розовых","Pink Floyd","Pink Ohara")):
+            colors=b._rose_colors(phrase)
+            self.assertEqual(len(colors),1)
+            self.assertTrue(b._rose_matches({"title":wanted},colors))
+            self.assertFalse(b._rose_matches({"title":excluded},colors))
+            self.assertFalse(b._rose_matches({"title":"Pink Unknown"},colors))
+            self.assertTrue(b._rose_matches({"title":excluded},["розовые"]))

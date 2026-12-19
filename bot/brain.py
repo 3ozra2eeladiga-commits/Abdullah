@@ -1637,7 +1637,7 @@ def _contacts(client):
 
 
 # Состояние ОДНОГО заказа: после отправленной заявки — сбрасываем, следующий заказ с нуля.
-ORDER_STATE_KEYS = ("fare_quote", "fare", "delivery_town", "rose_colors", "rose_limit", "summary_sent", "neworder", "activeq", "hoursfix", "winq", "winok", "exacttime", "chosen", "addons", "pack", "cardtext", "cardstep", "nocard", "wantcard", "wantcard_text", "shown",
+ORDER_STATE_KEYS = ("fare_quote", "fare", "delivery_town", "rose_except", "rose_length", "rose_colors", "rose_limit", "summary_sent", "neworder", "activeq", "hoursfix", "winq", "winok", "exacttime", "chosen", "addons", "pack", "cardtext", "cardstep", "nocard", "wantcard", "wantcard_text", "shown",
                     "pickup_shop", "shop_said", "resumeq", "roses", "roseqty", "rosebq", "fl", "discount_ask", "said_chosen", "surprise", "noaddr", "notime", "nightorder", "placeq", "addr_extra", "addr_base",
                     "upsize", "asap", "draft", "lastq", "anyday", "lateask", "florist_note", "replace_note", "photo_item",
                     "delivq", "delivq_need", "ownref", "availq", "wish", "album_all", "photo_batch", "photo_retry")
@@ -3739,6 +3739,8 @@ def _ready_roses(items):
 _ROSE_TONES = {
     "розовые": ("mandala", "elba", "star blush", "be sweet", "cozumel", "swan",
                 "frutteto", "smoothie", "miss piggy", "country blues", "pink"),
+    "нежно-розовые": ("mandala", "elba", "star blush", "be sweet", "cozumel", "swan", "frutteto", "pink ohara"),
+    "ярко-розовые": ("pink floyd", "smoothie", "country blues"),
     "красные": ("explorer", "nina", "red"),
     "белые": ("mondial", "snowflake", "athena", "moonstone", "white"),
     "персиковые": ("princes crown", "country home", "kahala"),
@@ -3747,8 +3749,21 @@ _ROSE_TONES = {
 
 
 def _rose_colors(text):
+    text = re.sub(r"\b(нежно|ярко)[\s–—-]*(?=розов)", r"\1-", text, flags=re.I)
     return [color for color in _ROSE_TONES
-            if re.search(r"\b" + color[:-2] + r"(?:ые|ая|ого|ых|ую|ыми|ой|ым|ый|ом|ое)\b", text, re.I)]
+            if re.search((r"(?<!-)\b" if color=="розовые" else r"\b") + color[:-2] + r"(?:ые|ая|ого|ых|ую|ыми|ой|ым|ый|ом|ое)\b", text, re.I)]
+
+
+def _color_filters(text):
+    parts = re.split(r"\b(?:кроме|за исключением|только не|не|без|исключая)\s+",text,flags=re.I)
+    positive = _rose_colors(parts[0])
+    negative = []
+    for part in parts[1:]:
+        block = re.split(r"\b(?:а|но|лучше)\b",part,1,flags=re.I)
+        negative.extend(_rose_colors(block[0]))
+        if len(block)>1:
+            positive.extend(_rose_colors(block[1]))
+    return list(dict.fromkeys(positive)),list(dict.fromkeys(negative))
 
 
 def _rose_sort(it):
@@ -3782,10 +3797,33 @@ def _distinct_roses(items, shown, limit):
     return _mixed_prices(_ready_roses(options), limit)
 
 
+_STEM_CM = re.compile(r"(?<![\d.,])(\d{2,3})(?:\s*[-–—]\s*(\d{2,3}))?\s*(?:см|cm|сантиметр\w*)\b", re.I)
+
+
+def _stem_request(text):
+    if re.search(r"букет|открытк|коробк|игрушк|тюльпан", text, re.I):
+        return None
+    if re.search(r"(?:люб\w+ длины|длина (?:не важна|любая)|без ограничений по длине)", text, re.I):
+        return ()
+    m = _STEM_CM.search(text) or re.search(r"\b(?:длин\w*|высот\w*|стеб\w*)\s+(\d{2,3})\b",text,re.I)
+    if not m:
+        return None
+    low = int(m[1])
+    high = int(m[2]) if m.lastindex == 2 else low
+    return tuple(sorted((low,high)))
+
+
+def _stem_matches(title, bounds):
+    if not bounds:
+        return True
+    m = _STEM_CM.search(title) or re.search(r"\b(\d{2,3})\s*[-–—]\s*(\d{2,3})\s*(?=\(|$)",title)
+    return bool(m and int(m[1]) <= bounds[1] and int(m[2] or m[1]) >= bounds[0])
+
+
 def _rose_followup(text):
-    if re.search(r"букет|тюльпан|пион|гвоздик|лили[яи]|достав|открытк|корзин|коробк|оператор|флорист|\bне\b|без\b", text, re.I):
+    if re.search(r"букет|тюльпан|пион|гвоздик|лили[яи]|достав|открытк|корзин|коробк|оператор|флорист|без фото|не (?:хочу фото|присыл|показы|отправ)", text, re.I):
         return False
-    return bool(_rose_colors(text) or re.fullmatch(
+    return bool(re.search(r"люб\w* цвет", text, re.I) or _stem_request(text) is not None or _rose_colors(text) or re.fullmatch(
         r"\W*(?:а |ну )?(?:(?:покажите?|покажи|пришлите|давайте) )?"
         r"(?:это вс[её]|и вс[её]|ещ[её]|другие|есть ещ[её]|что ещ[её]|какие ещ[её]|"
         r"разницу|в ч[её]м разница|чем отличаются|сравнить|сравни)"
@@ -3800,6 +3838,8 @@ def _rose_menu(client, city, incoming, city_new, *, promised=False):
         db.del_setting(f"roses:{client}")
         db.del_setting(f"roseqty:{client}")
         db.del_setting(f"rose_colors:{client}")
+        db.del_setting(f"rose_length:{client}")
+        db.del_setting(f"rose_except:{client}")
         db.del_setting(f"fl:{client}")
         return
     retry = mode and (_PHOTO_MISSING.search(incoming) or (_rose_photos_requested(incoming) and db.get_setting(f"photo_retry:{client}")) or (
@@ -3812,7 +3852,7 @@ def _rose_menu(client, city, incoming, city_new, *, promised=False):
     if city_new and not _rose_request(request) and not re.search(r"букет|коробк|корзин", incoming, re.I):
         request = next((m["content"] for m in reversed(db.history(client, 12))
                         if m["role"] == "user" and re.search(r"роз|букет|цветы|пион|тюльпан", m["content"], re.I)), "")
-    new_limit = mode and not re.search(r"букет|достав|оплат|открыт|самовывоз", incoming, re.I) and catalog_budget(incoming)
+    new_limit = mode and not re.search(r"букет|достав|оплат|открыт|самовывоз", incoming, re.I) and catalog_budget(_STEM_CM.sub(" ", incoming))
     if not (retry or more or new_limit or _rose_request(request)):
         return
     if not db.history(client, 1):
@@ -3822,15 +3862,23 @@ def _rose_menu(client, city, incoming, city_new, *, promised=False):
             db.add_message(client, "user", incoming)
             db.add_message(client, "assistant", note)
             return Reply(text=note, city=city)
-    colors = _rose_colors(request)
-    if not colors and mode and (retry or more or new_limit):
+    length = _stem_request(incoming)
+    if length is None:
+        length = _stem_request(request)
+    if length is None and mode and (retry or more or new_limit):
+        length = tuple(map(int,(db.get_setting(f"rose_length:{client}") or "").split()))
+    db.set_setting(f"rose_length:{client}", " ".join(map(str,length or ())))
+    colors, excluded = _color_filters(request)
+    if not colors and not excluded and mode and (retry or more or new_limit) and not re.search(r"люб\w* цвет",request,re.I):
         colors = (db.get_setting(f"rose_colors:{client}") or "").split()
+        excluded = (db.get_setting(f"rose_except:{client}") or "").split()
+    db.set_setting(f"rose_except:{client}", " ".join(excluded))
     db.set_setting(f"rose_colors:{client}", " ".join(colors))
     if not retry and (not more or new_limit or _rose_qty(request)):
         qty = _rose_qty(request)
         if new_limit and not qty:
             qty = int(db.get_setting(f"roseqty:{client}") or 0)
-        budget = catalog_budget(request) or (db.get_setting(f"rose_limit:{client}") if more else 0) or 0
+        budget = catalog_budget(_STEM_CM.sub(" ",request)) or (db.get_setting(f"rose_limit:{client}") if more else 0) or 0
         if qty:
             db.set_setting(f"roseqty:{client}", str(qty))
         else:
@@ -3843,9 +3891,12 @@ def _rose_menu(client, city, incoming, city_new, *, promised=False):
     available = _piece_flowers(city, "роза", qty, limit=None)
     previous = (db.get_setting(f"album_all:{client}") or "").split(",")
     shown = [it for it in available if it["code"] in previous and ROSE_WORD_RE.search(it["title"])]
-    pool = {it["code"]: it for it in available if _rose_matches(it, colors)
+    pool = {it["code"]: it for it in available if _rose_matches(it, colors) and _stem_matches(it["title"], length)
+            and (not excluded or (_rose_matches(it, list(_ROSE_TONES)) and not _rose_matches(it, excluded)))
             and ROSE_WORD_RE.search(it["title"]) and it["price"] > 0
             and (not budget or it["price"] * max(1, qty) <= budget)}
+    if length:
+        shown = [it for it in shown if _stem_matches(it["title"], length)]
     if retry:
         codes = db.get_setting(f"photo_retry:{client}") or db.get_setting(f"photo_batch:{client}") or ""
         photos = [pool[c] for c in codes.split(",") if c in pool]
@@ -3865,6 +3916,8 @@ def _rose_menu(client, city, incoming, city_new, *, promised=False):
         text = f"{label} · {_client_town(client, city)} 🌹 Цена под каждым фото за 1 шт. "
         text += (f"Какой сорт выбрать для {qty} шт.? Напишите номер фото." if qty else
                  "Напишите номер фото и сколько роз собрать.")
+        if not length:
+            text += " Можно указать длину стебля, например «60 см»."
     elif pool:
         numbers = ", ".join(str(i) for i, code in enumerate(previous, 1) if code in pool)
         text = "Новых сортов по вашему запросу в каталоге больше нет 🌹"
@@ -3873,6 +3926,13 @@ def _rose_menu(client, city, incoming, city_new, *, promised=False):
         text += " Уточнить другие варианты у флориста?"
     else:
         text = f"Сейчас не нашла подходящих фото роз в каталоге. Уточнить варианты у флориста?"
+    if excluded and photos:
+        text += " Исключила оттенки — " + ", ".join(excluded) + "."
+    if length:
+        size = "–".join(map(str,dict.fromkeys(length)))
+        text = f"Длина стебля — {size} см. " + text
+        if photos:
+            text += " Если указан диапазон, точную длину уточнит флорист."
     db.add_message(client, "assistant", text)
     return Reply(text=text, city=city, photos=photos)
 
@@ -4113,7 +4173,7 @@ def _respond(client, incoming, from_staff=False, quote=""):
             db.set_setting(f"delivery_town:{client}", catalog.nearby_town(incoming, city))
             if menu:
                 # Номера старого альбома не относятся к новому меню городов.
-                for k in ("album_all", "shown", "photo_batch", "photo_retry", "cards_shown", "roses", "rosebq", "rose_limit", "rose_colors"):
+                for k in ("album_all", "shown", "photo_batch", "photo_retry", "cards_shown", "roses", "rosebq", "rose_limit", "rose_colors", "rose_length", "rose_except"):
                     db.del_setting(f"{k}:{client}")
                 if re.fullmatch(r"\W*(?:[12]|один|одна|два|первый|второй)\W*", incoming, re.I):
                     content = detect = incoming = city
