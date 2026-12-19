@@ -259,3 +259,69 @@ class Checkout(unittest.TestCase):
         self.assertIn("2 000 ₽",r.text)
         self.assertIn("интервал",r.text)
         self.assertNotIn("Всё верно?",r.text)
+
+    def test_edit_choices(self):
+        self.say("с 20 до 22")
+        menu=self.say("нет")
+        for label in ("Состав","Адрес","Время","Контакты"):
+            self.assertIn(label,menu)
+        self.assertIn("интервал",self.say("Время").lower())
+        self.staff.assert_not_called()
+
+    def test_edit_mark(self):
+        self.say("с 20 до 22")
+        self.say("нет")
+        result=self.say("с 10 до 14")
+        self.assertIn("✎ Доставка завтра с 10:00 до 14:00",result)
+        self.assertEqual(result.count("✎"),1)
+        self.say("да")
+        self.staff.assert_called_once()
+
+    def test_staff_urgency(self):
+        self.order["_срочно"]=True
+        self.order["время"]="с 18:00 до 19:00"
+        ticket=app._format_order(1,self.c,b.Reply(order=self.order))
+        self.assertLess(ticket.index("Когда"),ticket.index("ТОВАР"))
+        self.assertIn("Как можно раньше",ticket)
+        self.assertIn("как можно скорее",ticket)
+        self.assertNotIn("18:00",ticket)
+
+    def test_choose_express(self):
+        db.set_setting("winq:"+self.c,"с 18:00 до 19:00")
+        db.add_message(self.c,"user","Доставка сегодня")
+        with patch.object(b,"_last_slot_today",return_value=True):
+            result=self.say("Срочная доставка")
+        self.assertIn("как можно скорее",result)
+        self.assertNotIn("интервал",result.lower())
+        self.assertFalse(db.get_setting("winq:"+self.c))
+        self.assertTrue(db.get_setting("asap:"+self.c))
+
+    def test_check_number_price(self):
+        self.order["_расчёт_доставки"]={"route":"ул. Ленина, 10","amount":1500,"city":CITY}
+        oid=db.save_order(self.c,self.order)
+        db.set_setting(f"ostatus:{oid}","check")
+        with patch.object(app.telegram_bot,"notify_staff_wait"),patch.object(app,"_send_text") as send:
+            app.on_check(oid,"ok")
+            result=send.call_args.args[1]
+            self.assertIn(f"№{db.order_no(oid)}",result)
+            self.assertIn(db.order_day(oid),result)
+            self.assertIn("1 500 ₽",result)
+            app.on_check(oid,"ok")
+            send.assert_called_once()
+
+    def test_confirmed_price_guard(self):
+        self.order["доставка_цена"]="уточнят"
+        self.assertEqual(app._confirmed_delivery(self.order),"")
+        self.order["_расчёт_доставки"]={"route":"ул. Ленина, 11","amount":1500,"city":CITY}
+        self.assertEqual(app._confirmed_delivery(self.order),"")
+        self.order["_расчёт_доставки"]["route"]=self.order["адрес"]
+        self.assertEqual(app._confirmed_delivery(dict(self.order,получение="самовывоз")),"")
+
+    def test_normal_after_urgent(self):
+        db.set_setting("asap:"+self.c,"1")
+        self.assertIn("с 12:00 до 14:00",self.say("завтра с 12 до 14"))
+        self.assertFalse(db.get_setting("asap:"+self.c))
+        o=db.get_pending_order(self.c)
+        ticket=app._format_order(1,self.c,b.Reply(order=o))
+        self.assertNotIn("Как можно раньше",ticket)
+        self.assertIn("с 12:00 до 14:00",ticket)

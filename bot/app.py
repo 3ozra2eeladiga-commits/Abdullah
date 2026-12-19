@@ -192,6 +192,14 @@ def _order_ready(o):
     return all(brain._meaningful(o.get(k)) for k in need)
 
 
+def _mark_revision(previous, summary):
+    if not previous or previous == summary:
+        return summary
+    old = set(previous.splitlines())
+    return "\n".join(("✎ " + line if line and line not in old else line)
+                     for line in summary.splitlines())
+
+
 def _confirm_summary(client, text, shown):
     """Принимаем только последнее показанное резюме и только прямой ответ на него."""
     if not shown or not re.fullmatch(
@@ -225,8 +233,14 @@ def _format_order(order_id, client, reply):
         return val(x) != "—"
 
     pickup = o.get("получение") == "самовывоз"
-    lines = [telegram_bot.city_tag(client), f"🔎 ЗАЯВКА НА ПРОВЕРКУ №{db.order_no(order_id)} (на {db.order_day(order_id)})", _label(client), "━━━━━━━━━━━━━━",
-             "🛍 ТОВАР:"]
+    lines = [telegram_bot.city_tag(client), f"🔎 ЗАЯВКА НА ПРОВЕРКУ №{db.order_no(order_id)} (на {db.order_day(order_id)})"]
+    urgent = o.get("_срочно") and not pickup
+    if urgent:
+        lines.append("⚡ Срочная доставка · Как можно раньше")
+    win = brain._delivery_window(o.get("дата"), o.get("время"), catalog.match_city(str(o.get("город") or ""))) if not pickup else ""
+    when = f"{val(o.get('дата'))}, {'как можно скорее' if urgent else (win or val(o.get('время')))}"
+    lines.append(f"🕒 Когда: {when}")
+    lines.extend([_label(client), "━━━━━━━━━━━━━━", "🛍 ТОВАР:"])
     for it in o.get("товары", []):
         qty = it.get("кол-во", 1)
         each = it.get("цена_за_шт") or it.get("цена")
@@ -247,9 +261,6 @@ def _format_order(order_id, client, reply):
         lines.append(f"   🎀 Упаковка: {val(o['упаковка'])}")
     lines.append(f"   💰 Сумма товаров: {val(o.get('сумма_товаров'))} ₽")
     lines.append("")
-    win = brain._delivery_window(o.get("дата"), o.get("время"), catalog.match_city(str(o.get("город") or ""))) if not pickup else ""
-    when = f"{val(o.get('дата'))}, {win or val(o.get('время'))}"
-    lines.append(f"🕒 Когда: {when}")
     if pickup:
         lines.append(f"🏪 Самовывоз — {val(o.get('город'))}, {val(o.get('адрес'))}")
     else:
@@ -712,7 +723,7 @@ def deliver(client, text, from_staff=False, quote=""):
             before = {key: db.get_setting(f"{key}:{client}") or "" for key in ("shown", "seen")}
             if city_turn:
                 before["shown"] = ""
-            accepted = _confirm_summary(client, text, shown) if not from_staff and (not quote or quote == shown) else None
+            accepted = _confirm_summary(client, text, shown) if not from_staff and (not quote or quote == shown or quote == db.get_setting(f"summary_display:{client}")) else None
             reply = accepted or brain.respond(client, text, from_staff=from_staff, quote=quote)
             if (not from_staff and not reply.order and not reply.photos and not reply.handoff
                     and not reply.question and not reply.staff_note and db.get_city(client)
@@ -878,12 +889,16 @@ def deliver(client, text, from_staff=False, quote=""):
             reply.text = "\n\n".join(p for i, p in enumerate(paras) if p.strip() and p not in paras[:i])
             if summary and original.endswith(summary):
                 try:
-                    sent_summary = _send_text(client, original)
+                    marked = _mark_revision(db.get_setting(f"summary_previous:{client}"), summary)
+                    displayed = original[:-len(summary)] + marked
+                    sent_summary = _send_text(client, displayed)
                 except Exception as exc:
                     log.warning("Не удалось отправить итог: %s", type(exc).__name__)
                     sent_summary = False
                 if sent_summary:
                     db.set_setting(f"summary_sent:{client}", summary)
+                    db.set_setting(f"summary_display:{client}", displayed)
+                    db.set_setting(f"summary_previous:{client}", summary)
                     db.set_setting(f"lastq:{client}", "Всё верно?")
                 else:
                     _send_text(client, "Не удалось отправить итог. Напишите «повторить итог» 🌸")
@@ -1030,6 +1045,25 @@ def on_question(qid, action):
     return f"{QUESTION_ACTIONS[action]} — клиенту отправлено."
 
 
+def _confirmed_delivery(o):
+    if o.get("получение") != "доставка":
+        return ""
+    amount = o.get("доставка_цена")
+    quote = o.get("_расчёт_доставки")
+    if isinstance(quote, dict):
+        def normalized(value):
+            return " ".join(re.findall(r"\w+", str(value or "").casefold()))
+        route = normalized(quote.get("route"))
+        address = normalized(o.get("адрес"))
+        city = normalized(o.get("город"))
+        if not address or normalized(quote.get("city")) != city or route not in (address, city + " " + address):
+            return ""
+        amount = quote.get("amount")
+    if not re.fullmatch(r"[0-9]+", str(amount)):
+        return ""
+    return "Доставка — " + (brain._rub(amount) if int(amount) else "бесплатно")
+
+
 def on_check(order_id, action):
     """Флорист нажал кнопку под заявкой. Сообщаем клиенту результат проверки. Возвращает текст для флориста."""
     action = {"swap": "no"}.get(action, action)        # старые заявки с кнопкой «Нужна замена»
@@ -1040,6 +1074,11 @@ def on_check(order_id, action):
     if db.get_setting(f"ostatus:{order_id}") != "check":
         return f"По заявке №{db.order_no(order_id)} уже отмечено, повторно не отправляю."
     label, text = CHECK_ACTIONS[action]
+    if action == "ok":
+        text += f"\n\nЗаявка №{db.order_no(order_id)} на {db.order_day(order_id)}"
+        cost = _confirmed_delivery(row[1] or {})
+        if cost:
+            text += "\n" + cost
     with _client_locks[client]:
         _send_text(client, text)
         db.add_message(client, "assistant", text)

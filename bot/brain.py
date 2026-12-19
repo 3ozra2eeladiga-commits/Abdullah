@@ -1161,7 +1161,7 @@ def _hour_from_text(t):
 
 
 URGENT_MIN_HOURS = 1  # shop_info.md — отсчёт после оплаты, точный срок согласует флорист
-URGENT_TIME = "как можно скорее после оплаты (интервал уточнит флорист)"
+URGENT_TIME = "как можно скорее после оплаты"
 
 
 _DATE_WORD_RE = re.compile(r"послезавтра|завтра|сегодня|понедельник\w*|вторник\w*|сред[ауы]\b|четверг\w*|пятниц\w*|суббот\w*|"
@@ -1640,7 +1640,7 @@ def _contacts(client):
 
 
 # Состояние ОДНОГО заказа: после отправленной заявки — сбрасываем, следующий заказ с нуля.
-ORDER_STATE_KEYS = ("self_recipient", "recipient_check", "call_before", "site_preview", "closed_buds", "net_limit", "total_search", "fare_quote", "fare", "delivery_town", "rose_options", "rose_except", "rose_length", "rose_colors", "rose_limit", "summary_sent", "neworder", "activeq", "hoursfix", "winq", "winok", "exacttime", "chosen", "addons", "pack", "cardtext", "cardstep", "nocard", "wantcard", "wantcard_text", "shown",
+ORDER_STATE_KEYS = ("summary_previous", "summary_display", "self_recipient", "recipient_check", "call_before", "site_preview", "closed_buds", "net_limit", "total_search", "fare_quote", "fare", "delivery_town", "rose_options", "rose_except", "rose_length", "rose_colors", "rose_limit", "summary_sent", "neworder", "activeq", "hoursfix", "winq", "winok", "exacttime", "chosen", "addons", "pack", "cardtext", "cardstep", "nocard", "wantcard", "wantcard_text", "shown",
                     "pickup_shop", "shop_said", "resumeq", "roses", "roseqty", "rosebq", "fl", "discount_ask", "said_chosen", "surprise", "noaddr", "notime", "nightorder", "placeq", "addr_extra", "addr_base",
                     "upsize", "asap", "draft", "lastq", "anyday", "lateask", "florist_note", "replace_note", "photo_item",
                     "delivq", "delivq_need", "ownref", "availq", "wish", "album_all", "photo_batch", "photo_retry")
@@ -4310,10 +4310,29 @@ def _delivery_detail(client, city, text):
         return reply(f"Адрес доставки — {text} 🌸{warning}\n"+(nxt or ALMOST_DONE_Q))
 
 
+EDIT_MENU = "Что поправить? Напишите название пункта 🌸\nСостав · Адрес · Время · Контакты"
+
+
 def respond(client, incoming, from_staff=False, quote=""):
     if from_staff:
         return _respond(client, incoming, from_staff, quote)
     old = db.get_city(client)
+    if not quote and not db.get_setting(f"cardstep:{client}"):
+        if db.get_setting(f"lastq:{client}") == EDIT_MENU and db.get_pending_order(client):
+            pickup = _is_pickup(client)
+            prompt = {"состав":"Что изменить в составе заказа?",
+                      "адрес":"Из какого магазина заберёте заказ?" if pickup else ADDRESS_Q,
+                      "время":"Когда вам удобно забрать заказ?" if pickup else TIME_Q,
+                      "контакты":"Чьи данные исправить? Напишите роль, имя и телефон."}.get(incoming.strip(" .!").lower())
+            if prompt:
+                db.add_message(client,"user",incoming)
+                db.set_setting(f"lastq:{client}",prompt)
+                db.add_message(client,"assistant",prompt)
+                return Reply(text=prompt,city=old)
+        if re.fullmatch(r"(?:(?:выбираю|хочу|нужна) )?срочн(?:ая|ую) доставк[ау][.! ]*", incoming.strip(), re.I):
+            incoming = "Доставка сегодня как можно скорее"
+            for key in ("winq","winok","hoursfix","exacttime","notime"):
+                db.del_setting(f"{key}:{client}")
     if (not quote and not db.get_setting(f"cardstep:{client}") and
             re.fullmatch(r"(?:мне |нужен )?только букет(?:,? пожалуйста)?[.! ]*", incoming.strip(), re.I)):
         incoming = "Только букет, без открытки"
@@ -5635,7 +5654,8 @@ def _respond(client, incoming, from_staff=False, quote=""):
             return Reply(text=text, photos=cards, city=city)
     # Клиент ответил «нет» на итог «Всё верно?» — не повторяем итог, спрашиваем, что поправить.
     if not from_staff and db.get_pending_order(client) and BARE_NO_RE.search(incoming or ""):
-        text = "Что поправить?"
+        text = EDIT_MENU
+        db.set_setting(f"lastq:{client}",text)
         db.add_message(client, "assistant", text)
         return Reply(text=text, city=city)
     # После оформленного заказа клиент хочет ещё один — это НОВЫЙ заказ: старый букет не держим, показываем варианты.
