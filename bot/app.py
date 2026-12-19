@@ -78,6 +78,13 @@ def _send_album(client, items):
     sent = telegram_bot.send_client_album(client, items, start=len(prev)) or []
     if sent:
         db.set_setting(f"album_all:{client}", ",".join(prev + sent))
+        options = json.loads(db.get_setting(f"rose_options:{client}") or "{}") if prev else {}
+        groups = {it["code"]:it["sizes"] for it in items if it.get("sizes")}
+        for n,code in enumerate(sent,len(prev)+1):
+            if code in groups:
+                options[str(n)] = [[v["code"],v["price"]] for v in groups[code]]
+        if options or not prev:
+            db.set_setting(f"rose_options:{client}",json.dumps(options))
     return sent
 
 

@@ -123,6 +123,19 @@ _album_downloads = ThreadPoolExecutor(max_workers=8, thread_name_prefix="album-i
 
 
 def _album_caption(item, number):
+    if item.get("sizes"):
+        rows = []
+        for i,v in enumerate(item["sizes"]):
+            label = str(number) + chr(ord("А")+i)
+            title = re.sub(r"^.*?(?=\d{2,3}\s*(?:см|cm|[-–—]))", "", v["title"], flags=re.I)
+            total = ""
+            if item.get("rose_count"):
+                qty = item["rose_count"]
+                amount = f"{qty*v['price']:,}".replace(",", " ")
+                total = f" · {qty} шт. — {amount} ₽ без упаковки"
+            rows.append(f"{label} · {title} — {v['price']} ₽{total}")
+        name = re.split(r"\s+\d{2,3}\s*(?:см|cm|[-–—])",item["title"],1,flags=re.I)[0]
+        return f"{number}. {name} · за 1 шт.\n" + "\n".join(rows)
     caption = f"{number}. {item['title']} — {item['price']} ₽"
     qty = item.get("rose_count")
     if qty:

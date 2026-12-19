@@ -133,3 +133,37 @@ class City(unittest.TestCase):
             self.assertFalse(b._rose_matches({"title":excluded},colors))
             self.assertFalse(b._rose_matches({"title":"Pink Unknown"},colors))
             self.assertTrue(b._rose_matches({"title":excluded},["розовые"]))
+
+    def test_lengths_one_photo(self):
+        cc=catalog.Catalog("mock")
+        roses=[dict(base.bouquet(i,150+50*i),title=f"Роза Explorer {size}см",stock=70 if i<2 else 0)
+               for i,size in enumerate(["40","60","80"])]
+        cc.sections=[(catalog.SOURCES[5][0],roses)]
+        cc.by_code={x["code"]:x for x in roses}
+        db.set_city(self.c,P)
+        db.set_setting("roses:"+self.c,"роза")
+        db.set_setting("album_all:"+self.c,"000000")
+        with patch.dict(b.catalog.by_city,{P:cc}),patch.object(base.images,"Image",None),patch.object(base.tg,"call",return_value={"message_id":888}) as api:
+            r=b.respond(self.c,"Какие есть длины?")
+            self.assertEqual(len(r.photos),1)
+            base.app._send_album(self.c,r.photos)
+            caption=api.call_args.kwargs["caption"]
+            self.assertIn("2А · 40см — 150 ₽",caption)
+            self.assertIn("2Б · 60см — 200 ₽",caption)
+            self.assertNotIn("80см",caption)
+            self.assertIn("букву",b.respond(self.c,"2").text)
+            self.assertFalse(db.get_setting("chosen:"+self.c))
+            self.assertIn("60см",b.respond(self.c,"2б").text)
+            self.assertEqual(db.get_setting("chosen:"+self.c),"000001")
+            self.assertIn("3 000 ₽",b.respond(self.c,"15").text)
+
+    def test_sizes_changed(self):
+        import json
+        cc=catalog.Catalog("mock")
+        cc.by_code={"000001":base.bouquet(1,350)}
+        db.set_setting("roses:"+self.c,"роза")
+        db.set_setting("rose_options:"+self.c,json.dumps({"11":[["000001",300]]}))
+        with patch.dict(b.catalog.by_city,{P:cc}):
+            self.assertIn("изменились",b._size_choice(self.c,P,"11А"))
+            b.start_new_order(self.c)
+            self.assertIsNone(b._size_choice(self.c,P,"11А"))

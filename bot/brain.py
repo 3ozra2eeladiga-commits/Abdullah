@@ -1637,7 +1637,7 @@ def _contacts(client):
 
 
 # Состояние ОДНОГО заказа: после отправленной заявки — сбрасываем, следующий заказ с нуля.
-ORDER_STATE_KEYS = ("fare_quote", "fare", "delivery_town", "rose_except", "rose_length", "rose_colors", "rose_limit", "summary_sent", "neworder", "activeq", "hoursfix", "winq", "winok", "exacttime", "chosen", "addons", "pack", "cardtext", "cardstep", "nocard", "wantcard", "wantcard_text", "shown",
+ORDER_STATE_KEYS = ("fare_quote", "fare", "delivery_town", "rose_options", "rose_except", "rose_length", "rose_colors", "rose_limit", "summary_sent", "neworder", "activeq", "hoursfix", "winq", "winok", "exacttime", "chosen", "addons", "pack", "cardtext", "cardstep", "nocard", "wantcard", "wantcard_text", "shown",
                     "pickup_shop", "shop_said", "resumeq", "roses", "roseqty", "rosebq", "fl", "discount_ask", "said_chosen", "surprise", "noaddr", "notime", "nightorder", "placeq", "addr_extra", "addr_base",
                     "upsize", "asap", "draft", "lastq", "anyday", "lateask", "florist_note", "replace_note", "photo_item",
                     "delivq", "delivq_need", "ownref", "availq", "wish", "album_all", "photo_batch", "photo_retry")
@@ -3820,10 +3820,54 @@ def _stem_matches(title, bounds):
     return bool(m and int(m[1]) <= bounds[1] and int(m[2] or m[1]) >= bounds[0])
 
 
+def _asks_lengths(text):
+    return bool(re.search(r"\b(?:длин[аыуеой]|длин|размеры|высот[аыуе])\b",text,re.I)
+                and re.search(r"каки|како|есть|быва|покаж|доступн|вариант|расскаж|подскаж|\?",text,re.I)
+                and not re.search(r"букет|коробк|открытк|игрушк|тюльпан|упаковк",text,re.I))
+
+
+def _size_album(pool, focus):
+    groups = {}
+    for it in pool:
+        name = _rose_sort(it)
+        if focus and name != _rose_sort(focus):
+            continue
+        if _STEM_CM.search(it["title"]) or re.search(r"\d+\s*[-–]\s*\d+",it["title"]):
+            groups.setdefault(name, []).append(it)
+    result = []
+    for group in groups.values():
+        group.sort(key=lambda i:(int(re.search(r"\d+",i["title"])[0]),i["price"]))
+        result.append(dict(group[0],sizes=group))
+    random.shuffle(result)
+    return sorted(result,key=lambda it:-len(it["sizes"]))[:10]
+
+
+def _size_choice(client, city, text):
+    options = db.get_setting(f"rose_options:{client}")
+    if not options or not city or db.get_setting(f"roses:{client}") != "роза" or db.get_setting(f"cardstep:{client}") or db.get_pending_order(client):
+        return None
+    m = re.fullmatch(r"\s*(?:фото|номер|№)?\s*(\d{1,2})\s*([а-яА-Я])?\s*[.!]?",text,re.I)
+    if not m:
+        return None
+    variants = json.loads(options).get(m[1])
+    if not variants or (not m[2] and db.get_setting(f"chosen:{client}")):
+        return None
+    if not m[2] and len(variants)==1:
+        return None
+    idx = ord(m[2].upper())-ord("А") if m[2] else -1
+    if not 0 <= idx < len(variants):
+        return "Выберите длину под фото. Напишите номер и букву вместе, например " + m[1] + "А."
+    code, price = variants[idx]
+    it = catalog.get(code,city)
+    if not it or it["price"] != price or (it.get("stock") is not None and it["stock"] < max(1,int(db.get_setting(f"roseqty:{client}") or 0))):
+        return "Данные каталога изменились. Напишите «Какие есть длины?», чтобы обновить цены и размеры."
+    return it
+
+
 def _rose_followup(text):
     if re.search(r"букет|тюльпан|пион|гвоздик|лили[яи]|достав|открытк|корзин|коробк|оператор|флорист|без фото|не (?:хочу фото|присыл|показы|отправ)", text, re.I):
         return False
-    return bool(re.search(r"люб\w* цвет", text, re.I) or _stem_request(text) is not None or _rose_colors(text) or re.fullmatch(
+    return bool(_asks_lengths(text) or re.search(r"люб\w* цвет", text, re.I) or _stem_request(text) is not None or _rose_colors(text) or re.fullmatch(
         r"\W*(?:а |ну )?(?:(?:покажите?|покажи|пришлите|давайте) )?"
         r"(?:это вс[её]|и вс[её]|ещ[её]|другие|есть ещ[её]|что ещ[её]|какие ещ[её]|"
         r"разницу|в ч[её]м разница|чем отличаются|сравнить|сравни)"
@@ -3831,15 +3875,19 @@ def _rose_followup(text):
 
 
 def _rose_menu(client, city, incoming, city_new, *, promised=False):
-    if db.get_setting(f"chosen:{client}") or db.get_pending_order(client) or db.get_setting(f"cardstep:{client}"):
-        return
     mode = db.get_setting(f"roses:{client}") == "роза"
+    chosen = db.get_setting(f"chosen:{client}")
+    focus = catalog.get(chosen,city) if chosen else None
+    sizes = (_asks_lengths(incoming) and (mode or _rose_request(incoming))) or bool(mode and _PHOTO_MISSING.search(incoming) and "букву рядом с нужной длиной" in _last_bot_text(client,""))
+    if (chosen and not (sizes and focus and _is_piece_rose(focus,city))) or db.get_pending_order(client) or db.get_setting(f"cardstep:{client}"):
+        return
     if mode and re.search(r"какие есть букеты|покаж\w* (?:мне )?букеты|хочу букет", incoming, re.I):
         db.del_setting(f"roses:{client}")
         db.del_setting(f"roseqty:{client}")
         db.del_setting(f"rose_colors:{client}")
         db.del_setting(f"rose_length:{client}")
         db.del_setting(f"rose_except:{client}")
+        db.del_setting(f"rose_options:{client}")
         db.del_setting(f"fl:{client}")
         return
     retry = mode and (_PHOTO_MISSING.search(incoming) or (_rose_photos_requested(incoming) and db.get_setting(f"photo_retry:{client}")) or (
@@ -3862,7 +3910,8 @@ def _rose_menu(client, city, incoming, city_new, *, promised=False):
             db.add_message(client, "user", incoming)
             db.add_message(client, "assistant", note)
             return Reply(text=note, city=city)
-    length = _stem_request(incoming)
+    sizes = sizes or _asks_lengths(request)
+    length = () if sizes else _stem_request(incoming)
     if length is None:
         length = _stem_request(request)
     if length is None and mode and (retry or more or new_limit):
@@ -3897,7 +3946,14 @@ def _rose_menu(client, city, incoming, city_new, *, promised=False):
             and (not budget or it["price"] * max(1, qty) <= budget)}
     if length:
         shown = [it for it in shown if _stem_matches(it["title"], length)]
-    if retry:
+    if sizes:
+        options = list(pool.values())
+        if retry:
+            retry_codes = (db.get_setting(f"photo_retry:{client}") or db.get_setting(f"photo_batch:{client}") or "").split(",")
+            requested = {_rose_sort(pool[c]) for c in retry_codes if c in pool}
+            options = [it for it in options if _rose_sort(it) in requested]
+        photos = _size_album(options, focus)
+    elif retry:
         codes = db.get_setting(f"photo_retry:{client}") or db.get_setting(f"photo_batch:{client}") or ""
         photos = [pool[c] for c in codes.split(",") if c in pool]
         if not photos:
@@ -3926,6 +3982,8 @@ def _rose_menu(client, city, incoming, city_new, *, promised=False):
         text += " Уточнить другие варианты у флориста?"
     else:
         text = f"Сейчас не нашла подходящих фото роз в каталоге. Уточнить варианты у флориста?"
+    if sizes and photos:
+        text = f"Розы · {_client_town(client, city)} 🌹 Под каждым фото — длины и цены за 1 шт. Напишите номер фото и букву рядом с нужной длиной."
     if excluded and photos:
         text += " Исключила оттенки — " + ", ".join(excluded) + "."
     if length:
@@ -4173,7 +4231,7 @@ def _respond(client, incoming, from_staff=False, quote=""):
             db.set_setting(f"delivery_town:{client}", catalog.nearby_town(incoming, city))
             if menu:
                 # Номера старого альбома не относятся к новому меню городов.
-                for k in ("album_all", "shown", "photo_batch", "photo_retry", "cards_shown", "roses", "rosebq", "rose_limit", "rose_colors", "rose_length", "rose_except"):
+                for k in ("album_all", "shown", "photo_batch", "photo_retry", "cards_shown", "roses", "rosebq", "rose_limit", "rose_colors", "rose_length", "rose_except", "rose_options"):
                     db.del_setting(f"{k}:{client}")
                 if re.fullmatch(r"\W*(?:[12]|один|одна|два|первый|второй)\W*", incoming, re.I):
                     content = detect = incoming = city
@@ -4303,7 +4361,12 @@ def _respond(client, incoming, from_staff=False, quote=""):
         return Reply(text=text, city=None)
     if last_q:
         db.del_setting(f"lastq:{client}")
-    if not from_staff and city and (not quote or _PHOTO_MISSING.search(incoming)
+    size_pick = _size_choice(client,city,incoming) if not from_staff and not menu and not quote else None
+    if isinstance(size_pick,str):
+        db.add_message(client,"user",incoming)
+        db.add_message(client,"assistant",size_pick)
+        return Reply(text=size_pick,city=city)
+    if not size_pick and not from_staff and city and (not quote or _PHOTO_MISSING.search(incoming)
             or (db.get_setting(f"roses:{client}") == "роза" and (_rose_photos_requested(incoming) or _rose_followup(incoming)))):
         roses = _rose_menu(client, city, incoming, city_new)
         if roses:
@@ -4323,7 +4386,7 @@ def _respond(client, incoming, from_staff=False, quote=""):
         if re.search(r"\bбукет\w*\s*№?\s*\d{2,4}\b", prior, re.I):
             detect += "\n" + prior
     # Букет, выбранный клиентом: по номеру (№600), ссылке с сайта или ответу (reply) на фото букета.
-    picked = ((_picked_by_number(detect, city, client) + _picked_from_site(detect, city)
+    picked = [size_pick] if size_pick else ((_picked_by_number(detect, city, client) + _picked_from_site(detect, city)
                + _picked_from_caption(detect, city)
                + (_picked_card_by_name(incoming, city) if _card_pick_turn(client, incoming, last_q) else [])
                + _card_yes(client, incoming, city, last_q)
