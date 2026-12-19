@@ -92,15 +92,17 @@ RULES = """Ты — флорист цветочного магазина и пе
 <<ГОРОДА>>
    Пока магазин-каталог не выбран — НЕ предлагай конкретные букеты, сначала определись с городом.
 2) ПОЛУЧЕНИЕ. Спроси: доставка или самовывоз. При самовывозе пришли адреса магазинов города и часы работы.
-3) ДАТА И ТОЧНОЕ ВРЕМЯ. Узнай дату и ТОЧНОЕ время. Если клиент ответил размыто («после обеда», «вечером»,
-   «днём») — вежливо уточни конкретный час или интервал: «А к какому часу удобно? Например, к 14:00 🕒».
+3) ДАТА И ВРЕМЯ. Для доставки нужен интервал минимум час, в том числе в праздники. НЕ обещай и не предлагай
+   точное время. Если назван один час, предложи часовой интервал вокруг него в рамках графика. В Пятигорске
+   последний интервал с 21:00 до 22:00, в Минеральных Водах с 19:00 до 20:00. Более широкий интервал клиента
+   сохраняй полностью. При самовывозе узнай время получения.
    «Как можно скорее / срочно / на ближайшее время» — это СЕГОДНЯ, в течение 1–2 часов; уточнять не нужно.
 4) ПОЖЕЛАНИЯ. НЕ спрашивай повод, бюджет, цвета и состав: как только известны город и день — сразу показывай букеты.
    Если клиент сам назвал повод, бюджет, цвета или цветы — учитывай при подборе, не переспрашивай.
 (Имена и телефоны могли прийти в анкете — тогда не переспрашивай. Открытку спрашивай ПОЗЖЕ, после выбора букета.)
 
 НЕ ПРЕДЛАГАЙ БУКЕТЫ РАНЬШЕ ВРЕМЕНИ
-- Пока не узнал ГОРОД, ДОСТАВКУ/самовывоз, ДАТУ и ТОЧНОЕ ВРЕМЯ и пожелания (повод, бюджет, гамма) —
+- Пока не узнал ГОРОД, ДОСТАВКУ/самовывоз, ДАТУ и ВРЕМЯ ИЛИ ИНТЕРВАЛ и пожелания (повод, бюджет, гамма) —
   НЕ присылай варианты и НЕ ставь метки [ФОТО]. Сначала собери эту логистику вопросами (у нас магазины в двух
   городах — поэтому важно). Открытку и контакты (имена, телефоны) спрашивай ПОЗЖЕ, при оформлении.
 
@@ -188,7 +190,7 @@ RULES = """Ты — флорист цветочного магазина и пе
 
 КАК ОТПРАВЛЯЕТСЯ ЗАКАЗ (очень важно!):
 - Метку [ЗАКАЗ]{...} ставь ТОЛЬКО когда собрана ВСЯ информация: товар, заказчик (ФИО + телефон),
-  получатель (ФИО + телефон), дата, ТОЧНОЕ время, доставка/самовывоз, адрес (при доставке), открытка.
+  получатель (ФИО + телефон), дата, интервал доставки или время самовывоза, доставка/самовывоз, адрес (при доставке), открытка.
   Пока чего-то НЕ хватает — метку [ЗАКАЗ] НЕ ставь, просто спрашивай недостающее по одному.
 - Когда всё собрано — покажи клиенту полный итог, спроси «Всё верно?» и ОБЯЗАТЕЛЬНО приложи [ЗАКАЗ] в конце
   этого же сообщения (клиент метку не видит). БЕЗ метки заказ не сохранится! Заказ флористу система отправит
@@ -325,7 +327,9 @@ def _picked_by_number(text, city, client=None):
     n_album = len([c for c in (db.get_setting(f"album_all:{client}") or "").split(",") if c]) if client else 0
     strong = [m.group(1) for m in NUM_STRONG_RE.finditer(t) if not int(m.group(1)) <= n_album]
     if not strong:
-        return []
+        # «букет 891» — артикул, «букет на 3000» — бюджет, «букет 3» — фото.
+        bare = re.findall(r"\bбукет(?:а|ы)?\s+(\d{2,4})\b(?!\s*(?:₽|руб|р\b|тыс|роз|шт|цвет|тюльпан|пион|гвоздик|хризантем|до\s*\d|[:–—-]\d))", t, re.I)
+        return [it for n in dict.fromkeys(bare) if int(n) > n_album and (it := catalog.find_by_number(n, city))]
     # Раз клиент явно перечисляет номера — добираем и остальные числа из того же сообщения («№600 и 740»).
     nums = strong + [m.group(1) for m in re.finditer(r"\b(\d{2,4})\b", t)]
     out, seen = [], set()
@@ -901,20 +905,71 @@ def _resolve_date(date_s):
         return None
 
 
-def _delivery_window(date_s, time_s):
-    """«к 13:00» → «с 13:00 до 14:00» (в праздники — окно 2 часа). Пусто, если времени нет."""
+# Интервал клиента сохраняем как одно значение во всей цепочке заказа.
+_CLOCK = r"([01]?\d|2[0-4])(?::([0-5]\d))?(?:\s*час(?:а|ов)?)?(?:\s*(утра|дня|вечера|ночи))?"
+_SPAN = re.compile(r"(?<![\w:./+\-])(?:(с|от)\s*)?" + _CLOCK + r"\s*(до|по|[-–—])\s*" + _CLOCK
+                   + r"(?!\w|[:./]\d|\s*[-–—]\d|\s*(?:₽|руб|тыс|роз|шт|дней|минут|букет|цветов|числа|январ|феврал|март|апрел|мая|июн|июл|август|сентябр|октябр|ноябр|декабр))", re.I)
+
+
+def _span_match(text):
+    """Минуты от начала суток. 24:00 допустимо для разбора, но проверяется по графику."""
+    def minutes(h, m, part):
+        h = int(h)
+        if part in ("вечера", "дня") and h < 12:
+            h += 12
+        if part == "ночи" and h == 12:
+            h = 0
+        return h * 60 + int(m or 0)
+
+    result = (None, None)
+    t = str(text or "").lower()
+    for match in _SPAN.finditer(t):
+        prefix, h, m, period, sep, h2, m2, period2 = match.groups()
+        before = t[:match.start()]
+        if re.search(r"\b(?:через|в течение|за|примерно за|осталось)\s*$", before):
+            continue
+        if not (prefix or m or m2 or period or period2 or
+                match.group().strip() == t.strip(" .!?") or
+                re.search(r"\b(?:доставк[ауи]|доставить|привезти|время|интервал|завтра|сегодня)\s*[:,]?\s*$", before)):
+            continue
+        result = match, (minutes(h, m, period), minutes(h2, m2, period2))
+    return result
+
+
+def _time_span(text):
+    return _span_match(text)[1]
+
+
+def _span_text(span):
+    a, b = span
+    return f"с {a//60:02d}:{a%60:02d} до {b//60:02d}:{b%60:02d}"
+
+
+def _span_error(span, city):
+    start, end = _shop_hours(city)
+    if 0 < span[1] - span[0] < config.WINDOW_HOURS * 60:
+        return "Минимальный интервал доставки — один час 🌸 Какой интервал вам удобен?"
+    if span[0] >= span[1] or span[0] < start*60 or span[1] > end*60:
+        return (f"Доставляем с {start:02d}:00 до {end:02d}:00 включительно 🌸 "
+                "Какой интервал в эти часы вам удобен?")
+    return ""
+
+
+def _delivery_window(date_s, time_s, city=None):
+    """Сохраняем интервал клиента. Для одного часа предлагаем окно в пределах графика."""
+    span = _time_span(time_s)
+    if span:
+        return _span_text(span)
     m = re.search(r"\b(\d{1,2})(?:[:.](\d{2}))?\b", str(time_s or ""))
     if not m or int(m.group(1)) > 23:
         return ""
     hh, mm = int(m.group(1)), int(m.group(2) or 0)
-    dt = _resolve_date(date_s)
-    holiday = bool(dt and dt.strftime("%d.%m") in config.HOLIDAYS)
-    hours = config.HOLIDAY_WINDOW_HOURS if holiday else config.WINDOW_HOURS
-    # ТЗ п.5: интервал вокруг названного времени — ±30 мин (в праздники шире): «к 15:00» → «с 14:30 до 15:30».
+    hours = config.WINDOW_HOURS
     center = hh * 60 + mm
     half = int(hours * 60 / 2)
-    a, b = (center - half) % 1440, (center + half) % 1440
-    return f"с {a // 60:02d}:{a % 60:02d} до {b // 60:02d}:{b % 60:02d}"
+    start, end = _shop_hours(city)
+    a = max(start*60, min(center - half, end*60 - 2*half))
+    return _span_text((a, a + 2*half))
 
 
 ANKETA_TAIL = "пришлю варианты 💐"
@@ -1117,6 +1172,9 @@ def _latest_date(user_msgs):
 def _latest_time(user_msgs):
     """Последнее время, которое назвал клиент: «в 09:00» → «ладно в 12:00» → «12:00». Пусто, если не называл."""
     for m in reversed(user_msgs):
+        span = _time_span(m)
+        if span:
+            return _span_text(span)
         if re.search(r"как\s+можно\s+(?:скор|быстр|раньш)", m or "", re.I) and not re.search(r"\bк\s*\d|\d[:.]\d\d", m or ""):
             return ""                              # «как можно скорее» — время ведёт «asap», а не «сейчас + 1–2 часа»
         rel = _relative_dt(m)
@@ -1227,29 +1285,17 @@ def _too_late_today_msg(text, city):
 
 def _closed_hours_msg(hour, city, day_text=""):
     """Если названное время вне часов работы магазина — вежливый ответ с часами работы, иначе ""."""
+    span = _time_span(day_text)
+    if span and city:
+        return _span_error(span, city)
     if hour is None or not city:
         return ""
     start, end = _shop_hours(city)
-    if start <= hour < end:
+    if start <= hour < end or (hour == end and not re.search(rf"\b{end}[:.](?!00)\d\d", str(day_text))):
         return ""
-    # Клиент назвал НЕ сегодня («завтра в 23:40») — «успеем сегодня» не предлагаем: только часы того дня.
-    day = re.search(r"послезавтра|завтра|\b\d{1,2}[./]\d{1,2}(?:[./]\d{2,4})?\b", str(day_text or ""), re.I)
-    if day and not re.search(r"сегодня", str(day_text or ""), re.I):
-        d = day.group(0).lower()
-        when = f"{d} к {end - 1:02d}:30" if hour >= end else f"{d} к {start + 1:02d}:00"
-        edge = "Самое позднее" if hour >= end else "Самое раннее"
-        return (f"Мы работаем с {start:02d}:00 до {end:02d}:00 🌸 В это время не доставляем. "
-                f"{edge} — {when}. Напишите, к какому времени удобно, например: «{when}»")
-    # Не отказываем, а сразу предлагаем, когда успеем: сегодня перед закрытием или утром.
-    slot = _last_slot_today(city) if hour >= end else None
-    if slot:
-        latest = datetime.datetime.now(_MSK).replace(hour=int(end), minute=0) - datetime.timedelta(minutes=30)
-        when = max(slot, latest)
-        return (f"Работаем до {end:02d}:00 🌸 Успеем сегодня к {when:%H:%M} — подойдёт? "
-                f"Или напишите другое время (завтра с {start:02d}:00).")
-    day = "завтра " if hour >= end else ""
-    return (f"Работаем с {start:02d}:00 до {end:02d}:00 🌸 Можем подготовить {day}к {start:02d}:00 или позже — "
-            f"к какому времени удобно?")
+    edge = _delivery_window("", f"{end if hour >= end else start}:00", city)
+    return (f"Доставляем с {start:02d}:00 до {end:02d}:00 🌸 "
+            f"{'Последний' if hour >= end else 'Первый'} интервал — {edge}. Какой интервал вам удобен?")
 
 
 # Клиенты (много иностранцев) пишут с ошибками: «ище вареанты», «пакажите букеды», «на завтро».
@@ -1567,7 +1613,7 @@ def _contacts(client):
 
 
 # Состояние ОДНОГО заказа: после отправленной заявки — сбрасываем, следующий заказ с нуля.
-ORDER_STATE_KEYS = ("neworder", "activeq", "winq", "winok", "exacttime", "chosen", "addons", "pack", "cardtext", "cardstep", "nocard", "wantcard", "wantcard_text", "shown",
+ORDER_STATE_KEYS = ("neworder", "activeq", "hoursfix", "winq", "winok", "exacttime", "chosen", "addons", "pack", "cardtext", "cardstep", "nocard", "wantcard", "wantcard_text", "shown",
                     "pickup_shop", "shop_said", "resumeq", "roses", "roseqty", "rosebq", "fl", "discount_ask", "said_chosen", "surprise", "noaddr", "notime", "nightorder", "placeq", "addr_extra", "addr_base",
                     "upsize", "asap", "draft", "lastq", "anyday", "lateask", "florist_note", "replace_note", "photo_item",
                     "delivq", "delivq_need", "ownref", "availq", "wish", "album_all")
@@ -1678,9 +1724,9 @@ FORM_ITEMS = {0: "Доставка или самовывоз",
               2: "Ваш телефон",
               3: "Имя и телефон получателя",
               4: "Город доставки",
-              5: "Время и адрес: улица, дом (интервал 1 час)",
+              5: "Время или интервал и адрес (улица, дом)",
               6: "Время, когда будете забирать букет",
-              7: "Время доставки (интервал 1 час)"}
+              7: "Время или интервал доставки", 8: "Адрес доставки (улица, дом)"}
 FORM_TAIL = "Ответьте по пунктам, с цифрами 🌸"
 
 
@@ -1787,7 +1833,7 @@ def _next_question(user_msgs, city, order=None):
         # Пункт 4 «Город доставки» НЕ спрашиваем: город клиент уже выбрал (Абдулла — не переспрашивать);
         # посёлок, если он другой, клиент напишет в адресе.
         if not has_addr:
-            need.append(5)
+            need.append(8 if has_time else 5)
         elif not has_time:
             need.append(7)                 # адрес уже есть — спрашиваем только время
         if len(need) >= 2:
@@ -2015,6 +2061,9 @@ def _time_already_passed(date_s, time_s):
                 or now.strftime("%d.%m.%Y") in d or now.strftime("%-d.%-m") in d)
     if not is_today:
         return False
+    span = _time_span(time_s)
+    if span:
+        return span[1] <= now.hour*60 + now.minute
     m = re.search(r"(\d{1,2})[:.\s-]?(\d{2})?", time_s or "")
     if not m:
         return False
@@ -2081,7 +2130,7 @@ SURPRISE_Q1 = "Хорошо 🌸 Имя и телефон получателя? 
 SURPRISE_Q2 = "Хорошо 🌸 Напишите имя получателя и где её найти: адрес, место (магазин, аптека, офис), как узнать."
 # По одному вопросу за раз (два вопроса в одном сообщении клиенты путают), с ответами цифрами.
 WAY_Q = "Доставка или самовывоз? 🚗\n1 — доставка\n2 — самовывоз"
-TIME_Q = "К какому времени? 🕒 Например: к 14:00"
+TIME_Q = "К какому времени? 🕒 Например, к 14:00 или с 14:00 до 17:00"
 NIGHT_DATE_Q = "Оформим на завтра 🌸 К какому времени? Например: завтра к 10:00"
 DATE_Q = "На какую дату и к какому времени? 📅 Например: завтра к 15:00"
 # До выбора букета спрашиваем только ДАТУ (без времени): от дня зависит, что будет в наличии.
@@ -2343,15 +2392,17 @@ def _order_missing(o, client_text):
             return NIGHT_DATE_Q
         return "На какую дату нужен букет? 📅"
     hour_o = _hour_from_text(o.get("время"))
-    if hour_o is not None and not o.get("_время_у_получателя") and not o.get("_время_уточнит_флорист") \
+    if hour_o is not None and not _time_span(o.get("время")) and not o.get("_время_у_получателя") and not o.get("_время_уточнит_флорист") \
             and not re.search(rf"\b(?:к|в|до|на|около|после|с)\s*(?:{hour_o}|{hour_o - 12})(?!\d)|"
                               rf"(?<!\d)(?:{hour_o}|{hour_o - 12})\s*(?::\d\d|\.\d\d|час|ч\b|утра|дня|вечера)|как можно|скорее|срочно|"
                               r"через\s+\w+\s+час|через\s+час|любое|утр|вечер|обед", cl):
         return NIGHT_DATE_Q if shops_closed_now(city_o) else DATE_Q   # время придумал ИИ — спрашиваем
     if o.get("получение") == "доставка" and (len((o.get("адрес") or "").strip()) < 6 or not _meaningful(o.get("адрес"))):
         return ADDRESS_Q
+    if _time_span(o.get("время")) and _time_span(o["время"]) != _time_span(cl):
+        return TIME_Q
     if _time_is_vague(o.get("время")) and not o.get("_время_у_получателя"):
-        return "Подскажите, пожалуйста, точное время — к которому часу нужен букет? (например, к 14:00) 🕒"
+        return "К какому времени нужен букет? Можно указать интервал, например с 10:00 до 14:00 🕒"
     # Самовывоз — из КАКОГО магазина (в городе их может быть несколько). Даём готовые ответы «1» / «2».
     if (o.get("получение") or "").lower().startswith("самовывоз") and not o.get("_магазин_выбран"):
         shops = _pickup_shops(catalog.match_city(str(o.get("город") or "")) or catalog.match_city(str(o.get("адрес") or "")))
@@ -2606,6 +2657,10 @@ def _apply_client_state(order, client, city):
     if latest and not db.get_setting(f"asap:{client}"):
         order["дата"] = latest
     latest_t = _latest_time(user_msgs)            # и время — последнее названное («в 9:00» → «ладно, в 12:00»)
+    if _time_span(latest_t):
+        order.pop("_точно", None)
+        order.pop("_время_уточнит_флорист", None)
+        order.pop("_время_у_получателя", None)
     if latest_t and not db.get_setting(f"asap:{client}"):
         order["время"] = latest_t
     h_ai = _hour_from_text(str(order.get("время") or ""))
@@ -2630,14 +2685,10 @@ def _apply_client_state(order, client, city):
         if not re.search(r"\d{1,2}[./]\d{1,2}|послезавтра", str(order.get("дата") or "")):
             order["дата"] = nt
         order["_ночной_заказ"] = True
-    ex_t = db.get_setting(f"exacttime:{client}") or ""
-    if ex_t:
-        order["время"] = ex_t
-        order["_точно"] = ex_t                   # не интервал, а точно к этому времени
-        c0 = str(order.get("комментарий") or "").strip()
-        note0 = f"‼️ ВАЖНО: ТОЧНО К {ex_t} — клиенту очень нужно ровно к этому времени, отправьте курьера заранее"
-        if note0 not in c0:
-            order["комментарий"] = (c0 + "; " if c0 else "") + note0
+    if order.get("получение") == "доставка":
+        order.pop("_точно", None)
+        if "ТОЧНО К" in str(order.get("комментарий") or ""):
+            order["комментарий"] = re.sub(r"(?:; )?‼️ ВАЖНО: ТОЧНО К [^;]*", "", order["комментарий"])
     extra = db.get_setting(f"addr_extra:{client}") or ""
     if extra and not (order.get("получение") or "").lower().startswith("самовывоз"):
         base = str(order.get("адрес") or "").strip() or db.get_setting(f"addr_base:{client}") or ""
@@ -2699,7 +2750,7 @@ def _apply_client_state(order, client, city):
         if rn not in c1:
             order["комментарий"] = (c1 + "; " if c1 else "") + rn
     note = db.get_setting(f"florist_note:{client}") or ""
-    if note:
+    if note and not _time_span(latest_t):
         order["_время_уточнит_флорист"] = True
         order["время"] = "как можно скорее (сегодня, до закрытия)"
         c0 = str(order.get("комментарий") or "").strip()
@@ -2987,7 +3038,7 @@ def _edit_field(text):
     t = (text or "").lower()
     if re.search(r"адрес|улиц|дом\b|квартир|подъезд", t):
         return "адрес"
-    if re.search(r"время|дат|перенес|завтра|сегодня|час", t):
+    if _time_span(t) or re.search(r"время|дат|перенес|завтра|сегодня|час", t):
         return "время"
     if re.search(r"получател", t):
         return "получатель"
@@ -3001,6 +3052,8 @@ def _edit_value(field, text):
     m = re.search(r"\bна\s+(.{4,})$", text or "", re.I)
     if field == "адрес" and m and _has_address([m.group(1)]) or (field == "адрес" and m and re.search(r"\d", m.group(1))):
         return m.group(1).strip()
+    if field == "время" and _time_span(text):
+        return text.strip()
     if field == "время" and m and re.search(r"\d|завтра|сегодня|послезавтра", m.group(1), re.I):
         return m.group(1).strip()
     return ""
@@ -3009,6 +3062,16 @@ def _edit_value(field, text):
 def _apply_order_edit(client, city, order_id, field, value):
     """Изменение в отправленном заказе: правим заказ, флористу — уведомление, клиенту — короткое «передала»."""
     row = db.get_order(order_id)
+    if row and field == "время" and row[1].get("получение") == "доставка" and _latest_time([value]):
+        if not _time_span(value):
+            day = _latest_date([value]) or row[1].get("дата")
+            value = " ".join(filter(None, (day, _delivery_window(day, _latest_time([value]), city))))
+        data = row[1]
+        data["время"] = _span_text(_time_span(value))
+        if _latest_date([value]):
+            data["дата"] = _latest_date([value])
+        data.pop("_точно", None)
+        db.update_order(order_id, data)
     if row and field in ("адрес", "получатель", "заказчик"):
         data = row[1]
         data[field] = value.strip()
@@ -3141,7 +3204,7 @@ def _rub(n):
 
 
 def _order_summary(o):
-    """Короткий итог заказа для клиента — как написал бы живой флорист. Телефоны и служебное — только флористу."""
+    """Итог для клиента. Один товар — одна строка, блоки разделены пустой строкой."""
     items = []
     for it in o.get("товары") or []:
         name = str(it.get("название") or "").strip()
@@ -3150,59 +3213,60 @@ def _order_summary(o):
             q = f" × {qty}" if int(qty) > 1 else ""
         except (TypeError, ValueError):
             q = ""
-        items.append(f"{name}{q}")
+        items.append(f"✦ {name}{q}")
     try:
         extra = int(o.get("доплата") or 0)
     except (TypeError, ValueError):
         extra = 0
     if extra:
-        items.append(f"{'собрать пышнее: +' if extra > 0 else 'собрать скромнее: −'}{_rub(abs(extra))}")
+        items.append(f"  {'собрать пышнее: +' if extra > 0 else 'собрать скромнее: −'}{_rub(abs(extra))}")
     price = str(o.get("доставка_цена") or "")
-    win = _delivery_window(o.get("дата"), o.get("время")) if o.get("получение") != "самовывоз" else ""
-    if o.get("_точно"):
-        win = f"точно к {o['_точно']}"
+    win = _delivery_window(o.get("дата"), o.get("время"), catalog.match_city(str(o.get("город") or ""))) if o.get("получение") != "самовывоз" else ""
     when = " ".join(x for x in (str(o.get("дата") or "").strip(),
                                 win or ((str(o["время"]) if re.match(r"\s*как можно", str(o["время"]))
                                          else f"к {o['время']}") if o.get("время") else "")) if x)
-    if (o.get("получение") or "").lower().startswith("самовывоз"):
-        how = f"Самовывоз {when}, {o.get('адрес') or ''}".strip(", ")
+    pickup_o = (o.get("получение") or "").lower().startswith("самовывоз")
+    address = str(o.get("адрес") or "").strip()
+    if pickup_o:
+        how = f"Самовывоз {when}\n{address}".strip()
     else:
-        cost = "бесплатно" if price == "0" else (_rub(price) if price.isdigit() else
-                                                 "стоимость доставки сообщит флорист при подтверждении")
-        how = f"Доставка {when}, {o.get('адрес') or ''} — {cost}".strip()
-        if o.get("_время_у_получателя") or str(o.get("адрес") or "") == "узнать у получателя":
-            what = "Время и адрес" if o.get("_время_у_получателя") else "Адрес"
-            day = str(o.get("дата") or "").strip() if o.get("_время_у_получателя") else when
-            how = f"Доставка {day}, {cost}\n📞 {what} узнать у получателя"
+        if o.get("_время_у_получателя"):
+            when = str(o.get("дата") or "").strip()
+            address = "Время и адрес уточним у получателя"
+        elif address == "узнать у получателя":
+            address = "Адрес уточним у получателя"
+        cost = ("Доставка бесплатная" if price == "0" else f"Стоимость доставки — {_rub(price)}" if price.isdigit()
+                else "Стоимость доставки сообщит флорист при подтверждении.")
+        how = "\n".join(filter(None, [f"Доставка {when}".strip(), address, cost]))
+
     def person(v):                                 # «Мария, 89911110018» — имя и телефон, чтобы клиент проверил
         parts = [x.strip() for x in str(v or "").split(",") if x.strip()]
         return ", ".join(parts[:2])
     who = person(o.get("получатель"))
     me = person(o.get("заказчик"))
     card = str(o.get("открытка") or "").strip()
-    extra = []
-    pickup_o = (o.get("получение") or "").lower().startswith("самовывоз")
+    lines = ["Отлично, всё записала 🌸", "\n".join(items), how]
+    contacts = []
     if me and _meaningful(me):
-        extra.append(f"{'заберёт' if pickup_o else 'заказчик'} — {me}")
+        contacts.append(f"{'Заберёт' if pickup_o else 'Заказчик'} — {me}")
     if who and _meaningful(who) and not pickup_o:
-        extra.append(f"получатель — {who}")
+        contacts.append(f"Получатель — {who}")
+    if contacts:
+        lines.append("\n".join(contacts))
     if card and card.lower() not in ("нет", "не нужна", "-", "—"):
-        extra.append("открытка без текста" if card.lower() == "без текста" else f"текст на открытке «{card}»")
-    lines = ["Отлично, всё записала 🌸", ", ".join(items), how]
-    for t in extra:                                # каждое — отдельной строкой, так легче проверить
-        lines.append(t[:1].upper() + t[1:])
+        lines.append("Открытка без текста" if card.lower() == "без текста" else f"Текст на открытке\n«{card}»")
     try:
         total = int(o.get("сумма_товаров") or 0) + (int(price) if price.isdigit() else 0)
         if any(re.search(r"фото клиента|подберёт флорист", str(it.get("название") or "")) for it in o.get("товары") or []):
             lines.append("Цену букета подтвердит флорист")   # букет по фото — цены из каталога нет
         else:
-            lines.append(f"Итого: {_rub(total)}" + ("" if price.isdigit() else " + доставка"))
+            lines.append(f"Итого: {_rub(total)}" + ("" if pickup_o or price.isdigit() else " + доставка"))
     except (TypeError, ValueError):
         pass
     if o.get("_время_уточнит_флорист"):
         lines.append("⏰ Успеем ли сегодня — флорист подтвердит вместе с заказом")
     lines.append("Всё верно?")
-    return "\n".join(lines)
+    return "\n\n".join(filter(None, lines))
 
 
 def _clean_nulls(o):
@@ -3529,6 +3593,10 @@ def respond(client, incoming, from_staff=False, quote=""):
             r"сегодня\s+(?:же\s+)?как\s+можно\s+скорее|сегодня\s+же|прямо\s+сегодня)\W*", incoming or "", re.I)) \
             and re.search(r"дат|когда|какой\s+день|на\s+когда|врем|к\s+которому\s+часу", db.get_setting(f"lastq:{client}") or _last_bot_text(client, ""), re.I):
         incoming = "сегодня, как можно скорее (в течение 1–2 часов)"
+    if not from_staff:
+        bounds, requested_span = _span_match(incoming)
+        if bounds:
+            incoming = incoming[:bounds.start()] + _span_text(requested_span) + incoming[bounds.end():]
     content = f"{STAFF_PREFIX} {incoming}" if from_staff else incoming
 
     # Ответ на фото со словами «есть ещё варианты / другие» — это НЕ выбор этого товара, а просьба показать другие.
@@ -3599,6 +3667,7 @@ def respond(client, incoming, from_staff=False, quote=""):
     # Ответ на анкету «Для оформления заказа нам понадобится: 1… 2… 3… 5…» по пунктам — раскладываем по местам
     # и дальше разбираем как обычную фразу (имена/телефоны/время/адрес — существующей логикой).
     if not from_staff and last_q.startswith(FORM_HEAD):
+        last_q = last_q.replace("Время и адрес: улица, дом (интервал 1 час)", FORM_ITEMS[5]).replace("Время доставки (интервал 1 час)", FORM_ITEMS[7])
         ans = _parse_form_answer(incoming)
         # номер в ответе → настоящий пункт анкеты (по тексту строк в нашем вопросе)
         shown_map = {int(m.group(1)): next((k for k, v in FORM_ITEMS.items() if v == m.group(2).strip()), 0)
@@ -3637,6 +3706,8 @@ def respond(client, incoming, from_staff=False, quote=""):
                 bits.append(f"Получатель: {ans[3]}")
             if ans.get(4):
                 bits.append(f"Город доставки: {ans[4]}")
+            if ans.get(8):
+                bits.append(f"Адрес доставки: {ans[8]}")
             if ans.get(5):
                 bits.append(f"Доставка, время и адрес: {ans[5]}")
             if ans.get(7):
@@ -3677,6 +3748,10 @@ def respond(client, incoming, from_staff=False, quote=""):
             and re.search(r"К какому времени", _last_bot_text(client, last_q)):
         incoming = "к " + re.search(r"Например: (?:завтра )?к (\d{1,2}:\d{2})", _last_bot_text(client, last_q)).group(1)
         content = incoming
+    if not from_staff and not quote and re.fullmatch(r"\W*(?:это\s+)?с\s+(?:вашего\s+)?сайта\W*", incoming or "", re.I):
+        prior = next((m["content"] for m in reversed(db.history(client, 6)) if m["role"] == "user"), "")
+        if re.search(r"\bбукет\w*\s*№?\s*\d{2,4}\b", prior, re.I):
+            detect += "\n" + prior
     # Букет, выбранный клиентом: по номеру (№600), ссылке с сайта или ответу (reply) на фото букета.
     picked = ((_picked_by_number(detect, city, client) + _picked_from_site(detect, city)
                + _picked_from_caption(detect, city)
@@ -3776,6 +3851,15 @@ def respond(client, incoming, from_staff=False, quote=""):
                           lambda m: _spoken_digits(m.group(1)) + " ", incoming or "", flags=re.I).strip()
         content = incoming          # в историю — уже с цифрами («Крайнего, 90»), чтобы адрес был виден
     db.add_message(client, "user", content)
+    if (not from_staff and city and len(picked) == 1 and not addons
+            and re.search(r"\bбукет\w*\s*№?\s*\d{2,4}\b", detect, re.I)
+            and re.fullmatch(r"\W*(?:а\s+)?(?:(?:есть(?:\s+ли)?|покажите)\s+)?(?:букет\s*№?\s*\d{2,4}|это)"
+                             r"(?:\s+с\s+(?:вашего\s+)?сайта)?\W*", incoming, re.I)):
+        item = picked[0]
+        text = (f"В каталоге есть {item['title']} — {_rub(item['price'])} 🌸 "
+                "Наличие цветов для сборки уточнит флорист.")
+        db.add_message(client, "assistant", text)
+        return Reply(text=text, photos=[item], city=city, avail_item=item)
     # Клиент выбрал открытку (ответом на фото / названием) — сразу просим текст для неё (или показываем уже
     # названный текст на подтверждение). Не зависим от того, собрал ли ИИ заказ.
     card_pick = next((a for a in addons if CARD_RE.search(a["title"])), None) if not from_staff else None
@@ -3811,80 +3895,76 @@ def respond(client, incoming, from_staff=False, quote=""):
     if not from_staff and re.search(r"\b\d{1,2}[:.]\d{2}\b|\bк\s*\d{1,2}\b", incoming or "") \
             and not SOON_RE.search(incoming or "") and not re.search(r"как можно|срочно|скорее|быстрее", incoming or "", re.I):
         db.del_setting(f"asap:{client}")
-    # ТЗ п.5: доставку гарантируем в часовой интервал. Клиент назвал время → предлагаем «с 14:30 до 15:30, подойдёт?».
-    if not from_staff:
-        hfix = db.get_setting(f"hoursfix:{client}") or ""
-        if hfix and last_q.startswith("Мы доставляем с"):
-            db.del_setting(f"hoursfix:{client}")
-            day, fix_s = hfix.split("|", 1)
-            t_h = (incoming or "").strip().lower()
-            if re.match(r"^\W*(?:1|один|первое|да|ок|подойд|хорошо|давай)\b", t_h):
-                fixed = f"{day} к {fix_s}".strip()
-                db.add_message(client, "user", f"Время доставки: {fixed}")   # чтобы в заказ ушло новое время
-                db.set_setting(f"winok:{client}", fix_s)
-                nxt = _next_question([m["content"] for m in db.history(client, 60) if m["role"] == "user"],
-                                     city, _known_order(client))
-                text = f"Отлично 🌸 Привезём к {fix_s}." + (f" {nxt}" if nxt and nxt != ALMOST_DONE_Q else "")
-                if nxt:
-                    db.set_setting(f"lastq:{client}", nxt)
-                db.add_message(client, "assistant", text)
-                return Reply(text=text, city=city)
-            if re.match(r"^\W*(?:2|два|второе|друго)", t_h) and not re.search(r"\d{1,2}[:.]\d{2}|\bк\s*\d", t_h):
-                o_h, c_h = _open_window(city)
-                text = f"Напишите удобное время доставки — с {_hm(math.ceil((o_h + 0.5) * 2) / 2)} до {_hm(c_h - 0.5)} 🕒"
+    # Вариант 1 подтверждает только интервал. Поддерживаем и старые кнопки открытого диалога.
+    span = None
+    if not from_staff and not _is_pickup(client):
+        span = _time_span(incoming)
+        prior = _last_bot_text(client, last_q)
+        users = [m["content"] for m in db.history(client, 1000) if m["role"] == "user"]
+        day = _latest_date(users) or db.get_setting(f"nightorder:{client}") or ""
+        pending = db.get_setting(f"winq:{client}") or ""
+        legacy = db.get_setting(f"hoursfix:{client}") or ""
+        if legacy and prior.startswith("Мы доставляем с"):
+            pending = legacy.split("|")[-1]
+        if pending and prior.startswith(("Мы доставляем с", "Доставим с", "Предлагаю доставку", "Минимальный интервал")):
+            proposed = _delivery_window(day, pending, city)
+            choice = (incoming or "").strip(" .!?,").lower()
+            if choice in ("1", "один", "первое", "да", "ок", "подойдёт", "подойдет", "хорошо", "давай", "устраивает"):
+                span = _time_span(proposed)
+                db.add_message(client, "user", f"Доставка {proposed}")
+                users.append(f"Доставка {proposed}")
+            elif choice in ("2", "два", "второе", "второй", "нет", "другое время", "другой интервал"):
+                for key in ("winq", "hoursfix"):
+                    db.del_setting(f"{key}:{client}")
+                text = "Напишите другой удобный интервал доставки от одного часа 🌸"
                 db.set_setting(f"lastq:{client}", text)
                 db.add_message(client, "assistant", text)
                 return Reply(text=text, city=city)
-        winq = db.get_setting(f"winq:{client}") or ""
-        if winq and last_q.startswith("Доставим с"):
-            t_w = (incoming or "").strip().lower()
-            t_w = re.sub(r"^\W*(?:два|второе|второй)\b", "2", re.sub(r"^\W*(?:один|первое|первый)\b", "1", t_w))
-            exact = re.match(r"^\W*2\b", t_w) or re.search(r"точно|ровно|строго|не\s+позже|обязательно\s+к|лучше\s+к|именно\s+к", t_w)
-            if exact or re.match(r"^\W*(?:1|да|ок|подойд|хорошо|норм|давай|согласн|устраива)", t_w):
-                db.del_setting(f"winq:{client}")
-                db.set_setting(f"winok:{client}", winq)
-                if exact:
-                    db.set_setting(f"exacttime:{client}", winq)
-                head = (f"Хорошо 🌸 Букет будет к {winq} — отправим курьера заранее, с запасом по времени. "
-                        f"Флористу передала: важно точно к {winq}."
-                        if exact else "Отлично 🌸")
-                nxt = _next_question([m["content"] for m in db.history(client, 60) if m["role"] == "user"] + [incoming],
-                                     city, _known_order(client))
-                text = f"{head} {nxt}" if nxt and nxt != ALMOST_DONE_Q else head
-                if nxt:
-                    db.set_setting(f"lastq:{client}", nxt)
-                db.add_message(client, "assistant", text)
-                return Reply(text=text, city=city)
-        hour_w = _hour_from_text(incoming)
-        m_w = re.search(r"\b(\d{1,2})[:.](\d{2})\b", incoming or "")
-        if hour_w is not None and not _is_pickup(client) and not db.get_setting(f"winok:{client}") \
-                and re.search(r"доставк", " ".join(m["content"] for m in db.history(client, 30) if m["role"] == "user")
-                              + " " + (incoming or ""), re.I) \
-                and re.search(r"врем|час|когда|дат", _last_bot_text(client, last_q), re.I):
-            tm = f"{hour_w:02d}:{m_w.group(2) if m_w else '00'}"
-            # Время вне часов работы (23:40, 6 утра) — интервал не предлагаем: объясняем часы и даём ближайшее время.
-            o_h, c_h = _open_window(city)
-            first, last = math.ceil((o_h + 0.5) * 2) / 2, c_h - 0.5
-            t_h = hour_w + (int(m_w.group(2)) if m_w else 0) / 60
-            if t_h < first or t_h > last:
-                fix = first if t_h < first else last
-                fix_s = f"{int(fix):02d}:{int(round((fix % 1) * 60)):02d}"
-                day = re.search(r"сегодня|послезавтра|завтра|\d{1,2}[./]\d{1,2}", incoming or "", re.I)
-                db.set_setting(f"hoursfix:{client}", f"{day.group(0) if day else ''}|{fix_s}")
-                sh, eh = _shop_hours(city)
-                dd = f"{day.group(0).lower()} " if day else ""
-                text = (f"Мы доставляем с {sh:02d}:00 до {eh:02d}:00 🌸 К {tm} не успеем.\n"
-                        f"1 — {dd}к {fix_s} ({'самое раннее' if fix == first else 'самое позднее'})\n2 — другое время")
+            elif not span and re.search(r"точно|ровно|строго|именно", choice) and not _latest_time([choice]):
+                text = f"Минимальный интервал доставки — один час 🌸 Подойдёт {proposed}?\n1 — да\n2 — другой интервал"
                 db.set_setting(f"lastq:{client}", text)
                 db.add_message(client, "assistant", text)
                 return Reply(text=text, city=city)
-            win = _delivery_window(db.get_setting(f"nightorder:{client}") or "", tm)
-            if win:
-                db.set_setting(f"winq:{client}", tm)
-                text = f"Доставим {win} 🕒 Подойдёт?\n1 — да\n2 — нужно точно к {tm}"
-                db.set_setting(f"lastq:{client}", text)
-                db.add_message(client, "assistant", text)
-                return Reply(text=text, city=city)
+        timed = re.search(r"врем|час|когда|дат|интервал|Доставим с|Мы доставляем с|Предлагаю доставку", prior, re.I)
+        delivery = re.search(r"достав|привез", " ".join(users), re.I)
+        offer = ""
+        if span and city:
+            error = _span_error(span, city)
+            if error and span[1] > span[0]:
+                a, z = _shop_hours(city)
+                center = min(z*60, max(a*60, (span[0]+span[1])//2))
+                offer = _delivery_window(day, _hm(center/60), city)
+            elif not error and _time_already_passed(day, _span_text(span)):
+                error = "Этот интервал сегодня уже прошёл 🌸 В какое другое время доставить?"
+            if error and not offer:
+                db.set_setting(f"lastq:{client}", error)
+                db.add_message(client, "assistant", error)
+                return Reply(text=error, city=city)
+            if not error:
+                for key in ("hoursfix", "winq", "exacttime", "asap", "notime"):
+                    db.del_setting(f"{key}:{client}")
+                db.set_setting(f"winok:{client}", _span_text(span))
+                if ((timed or _SPAN.fullmatch(incoming.strip(" .!?"))) and delivery
+                        and not db.get_setting(f"editorder:{client}") and not picked and not addons):
+                    nxt = _next_question(users, city, _known_order(client))
+                    if nxt and nxt != ALMOST_DONE_Q:
+                        text = f"Записала доставку {_span_text(span)} 🌸\n{nxt}"
+                        db.set_setting(f"lastq:{client}", nxt)
+                        db.add_message(client, "assistant", text)
+                        return Reply(text=text, city=city)
+        elif not span and delivery and city and (timed or re.search(r"достав|привез", incoming, re.I)):
+            tm = _latest_time([incoming])
+            if tm and not db.get_setting(f"editorder:{client}"):
+                offer = _delivery_window(day, tm, city)
+        if offer:
+            if _time_already_passed(day, offer):
+                text = "Этот интервал сегодня уже прошёл 🌸 Какой другой интервал вам удобен?"
+            else:
+                db.set_setting(f"winq:{client}", offer)
+                text = f"Предлагаю доставку {offer} 🌸 Подойдёт?\n1 — да\n2 — другой интервал"
+            db.set_setting(f"lastq:{client}", text)
+            db.add_message(client, "assistant", text)
+            return Reply(text=text, city=city)
     # «Завтра в любое время» — нужно хотя бы примерно «с какого времени», чтобы букет был готов.
     if not from_staff and ANYTIME_RE.search(incoming or "") and not re.search(r"\d{1,2}[:.]\d{2}|\b(?:с|после|к|в)\s*\d{1,2}\b",
                                                                          incoming or "") and last_q != ANYTIME_Q:
@@ -4603,7 +4683,7 @@ def respond(client, incoming, from_staff=False, quote=""):
         um = [m["content"] for m in db.history(client, 1000) if m["role"] == "user"]
         d_ = _latest_date(um) or str(k.get("дата") or "").strip()
         t_ = _latest_time(um) or str(k.get("время") or "").strip()
-        win = _delivery_window(d_, t_) if t_ else ""
+        win = _delivery_window(d_, t_, city) if t_ else ""
         got = []
         if d_ or t_:
             got.append("📅 " + " ".join(x for x in (d_, win or (f"к {t_}" if t_ else "")) if x))
@@ -5150,7 +5230,7 @@ def respond(client, incoming, from_staff=False, quote=""):
         # Текст открытки подтверждён — не болтаем, сразу итог (или вопрос о том, чего ещё не хватает).
         if card_pend and not ask_missing(_apply_client_state(card_pend, client, city)):
             db.set_pending_order(client, card_pend)
-            reply.text, reply.photos = "Записала 🌸\n\n" + _order_summary(card_pend), []
+            reply.text, reply.photos = _order_summary(card_pend), []
         elif not card_pend:
             advance("Записала 🌸 ")
         reply.question = ""
@@ -5590,7 +5670,7 @@ def respond(client, incoming, from_staff=False, quote=""):
     if not from_staff and (reply.text or "").startswith("Сегодня, к сожалению, уже не успеем"):
         db.set_setting(f"lateask:{client}", "1")      # уже сказали «не успеем» — на повтор не спорим, а флористу
     # Клиент назвал СЕГОДНЯШНЕЕ время, которое уже прошло («сегодня утром» вечером) — сразу честно уточняем.
-    elif not from_staff and _past_time_mention(incoming):
+    elif not from_staff and not span and _past_time_mention(incoming):
         reply.text = ("Это время сегодня, к сожалению, уже прошло 🙏 Подскажите, пожалуйста, на какое время "
                       "сегодня (попозже) или на другую дату — и я всё подберу.")
         reply.photos, reply.order, reply.order_raw, reply.question, reply.handoff = [], None, "", "", False

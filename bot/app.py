@@ -132,11 +132,8 @@ def _format_order(order_id, client, reply):
         lines.append(f"   🎀 Упаковка: {val(o['упаковка'])}")
     lines.append(f"   💰 Сумма товаров: {val(o.get('сумма_товаров'))} ₽")
     lines.append("")
-    win = brain._delivery_window(o.get("дата"), o.get("время")) if not pickup else ""
-    when = f"{val(o.get('дата'))}, {val(o.get('время'))}" + (f" (окно {win})" if win else "")
-    if o.get("_точно") or re.search(r"ТОЧНО К", str(o.get("комментарий") or "")):
-        t_ex = o.get("_точно") or val(o.get("время"))
-        when = f"{val(o.get('дата'))}, ‼️ ТОЧНО К {t_ex} — клиенту очень важно, курьера отправить заранее"
+    win = brain._delivery_window(o.get("дата"), o.get("время"), catalog.match_city(str(o.get("город") or ""))) if not pickup else ""
+    when = f"{val(o.get('дата'))}, {win or val(o.get('время'))}"
     lines.append(f"🕒 Когда: {when}")
     if pickup:
         lines.append(f"🏪 Самовывоз — {val(o.get('город'))}, {val(o.get('адрес'))}")
@@ -580,6 +577,10 @@ def deliver(client, text, from_staff=False, quote=""):
                                               f"Сообщение клиента: {text}\nОтветьте на это сообщение, чтобы написать клиенту.")
             return
 
+        if reply.order and reply.order.get("получение") == "доставка":
+            o = reply.order
+            if re.fullmatch(r"\d{1,2}[:.]\d{2}", str(o.get("время") or "")):
+                o["время"] = brain._delivery_window(o.get("дата"), o["время"], db.get_city(client) or reply.city)
         order_id = db.save_order(client, reply.order) if reply.order else None
         if order_id:
             brain.start_new_order(client)          # следующий заказ — с нуля (без «доставка/завтра» прошлого)
