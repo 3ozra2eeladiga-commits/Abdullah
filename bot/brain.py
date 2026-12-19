@@ -868,12 +868,10 @@ def _catalog_query(history):
     """Запрос для подбора: последние сообщения клиента + его бюджет, даже если он назвал его в самом начале
     («здравствуйте, нужны цветы в бюджет 2000») — бот помнит бюджет, как живой человек."""
     msgs = [m["content"] for m in history if m["role"] == "user"]
-    recent = msgs[-4:]
-    if not any(catalog_budget(m) for m in recent):
-        older = next((m for m in reversed(msgs[:-4]) if catalog_budget(m)), "")
-        if older:
-            recent = [older] + recent
-    q = " ".join(recent)
+    # Суммы разных запросов нельзя склеивать: каталог возьмёт первый лимит.
+    budget_msg = next((m for m in reversed(msgs) if catalog_budget(m)), "")
+    recent = [m for m in msgs[-4:] if not catalog_budget(m)]
+    q = " ".join([budget_msg] + recent).strip()
     # «не из сухоцветов» — само слово «сухоцвет» не должно подтягивать сухоцветы обратно
     return re.sub(r"(?:не\s+(?:из\s+)?|без\s+|кроме\s+|только\s+)?сухоцвет\w*", " ", q, flags=re.I) \
         if NOT_DRIED_RE.search(q) else q
@@ -1439,7 +1437,7 @@ def _fix_time_answer(client, text, last_q=""):
         if h > 23:
             return m.group(0)
         return f"{m.group(1)} {h + 12 if 1 <= h <= 7 else h:02d}:00"   # «в 3» — 15:00 (ночью закрыто)
-    t2 = re.sub(r"\b([кв]|на)\s*(\d{1,2})\b(?![:.]\d)(?!\s*(?:числ|чис|дн|янв|фев|мар|апр|ма[яй]|июн|июл|авг|сен|окт|ноя|дек|"
+    t2 = re.sub(r"\b([кв]|на)\s*(\d{1,2})\b(?![:.]\d|\s+\d{3}\b)(?!\s*(?:числ|чис|дн|янв|фев|мар|апр|ма[яй]|июн|июл|авг|сен|окт|ноя|дек|"
                 r"час\w*\s+дн|минут|шт|роз|челов|персон|букет|цвет|тыс|к\b|₽|руб))(?:\s*час\w*)?", _hh, t, flags=re.I)
     if t2 != t and re.search(r"\d{1,2}[./]\d{1,2}|сегодня|завтра|послезавтра|\d{1,2}\s+\w{3,}", t2, re.I) or \
             (t2 != t and TIME_Q_RE.search(last_bot)):
@@ -1616,7 +1614,7 @@ def _contacts(client):
 ORDER_STATE_KEYS = ("neworder", "activeq", "hoursfix", "winq", "winok", "exacttime", "chosen", "addons", "pack", "cardtext", "cardstep", "nocard", "wantcard", "wantcard_text", "shown",
                     "pickup_shop", "shop_said", "resumeq", "roses", "roseqty", "rosebq", "fl", "discount_ask", "said_chosen", "surprise", "noaddr", "notime", "nightorder", "placeq", "addr_extra", "addr_base",
                     "upsize", "asap", "draft", "lastq", "anyday", "lateask", "florist_note", "replace_note", "photo_item",
-                    "delivq", "delivq_need", "ownref", "availq", "wish", "album_all")
+                    "delivq", "delivq_need", "ownref", "availq", "wish", "album_all", "photo_batch", "photo_retry")
 
 
 def start_new_order(client):
@@ -3122,7 +3120,7 @@ def _finish_addon(client, city, order_id):
 
 
 def _clear_client_state(client):
-    for k in ("upsize", "addons", "nocard", "shown", "cards_shown", "chosen", "cardtext", "cardstep",
+    for k in ("upsize", "addons", "nocard", "photo_retry", "photo_batch", "shown", "cards_shown", "chosen", "cardtext", "cardstep",
               "wantcard", "wantcard_text", "photo_item", "pack", "asap", "lateask", "florist_note", "pickup_shop", "replace_note", "contacts"):
         db.del_setting(f"{k}:{client}")
 
@@ -3575,6 +3573,86 @@ def _spoken_money_time(text):
     return t
 
 
+_PHOTO_MISSING = re.compile(
+    r"(?:фото\w*|фотк\w*|картинк\w*|снимк\w*|альбом\w*).{0,32}(?:не\s*(?:приш|виж|вид|показ|откр|загруз|получ|дош|отправ|отобр|скин)|нет\b|повтор|заново|ещ[её] раз)"
+    r"|(?:не\s*(?:виж|приш|получ|дош|отправ|присла|вид)|где|нет|повтор|заново|ещ[её] раз).{0,25}(?:фото|фотк|картин|альбом)"
+    r"|^\W*(?:ничего не пришло|не пришли|не пришло|не вижу|повторите|повторить|повтори|пришлите ещё раз)\W*$", re.I)
+
+
+def _photo_selection(client, city, incoming):
+    """Отличаем повтор прежней подборки, новые варианты и смену бюджета."""
+    cc = catalog.get_city(city)
+    if not cc:
+        return None
+    def codes(key):
+        return list(filter(None, (db.get_setting(f"{key}:{client}") or "").split(",")))
+    previous = codes("photo_retry") or codes("photo_batch") or codes("shown")
+    if re.search(r"не (?:присылайте|отправляйте|надо|хочу|показывайте)|без фото|фото не (?:надо|нуж)", incoming, re.I):
+        return None
+    missing = bool(_PHOTO_MISSING.search(incoming))
+    current = catalog_mod._budget_range(incoming)
+    more = bool(re.fullmatch(r"\W*(?:а\s+)?(?:покажите?\s+|можно\s+|давайте\s+)?(?:ещ[её]|другие)(?:\s+(?:варианты|букеты|есть|фото))?\W*", incoming, re.I))
+    if not (missing or more or current):
+        return None
+    history = db.history(client, 60)
+    messages = [m["content"] for m in history if m["role"] == "user"]
+    budget = current or next((v for m in reversed(messages) if (v := catalog_mod._budget_range(m))), None)
+    if missing and previous and not current:
+        photos = [it for code in previous if (it := catalog.get(code, city)) and it.get("images")
+                  and (not budget or budget[0] <= it["price"] <= budget[1] or catalog.is_addon(it, city)
+                       or db.get_setting(f"chosen:{client}") == code)]
+        if photos:
+            return Reply(text="Повторяю фотографии 🌸", photos=photos, city=city)
+    if (db.get_setting(f"chosen:{client}") or db.get_pending_order(client)
+            or db.get_setting(f"cardstep:{client}") or db.get_setting(f"editorder:{client}")):
+        return None
+    if not current and not missing and not previous:
+        return None
+    if current and not (re.search(r"букет|вариант|подбер|предлож|есть|что|покаж|фото|бюджет|найд|можно|цветы|хочу", incoming, re.I)
+                        or re.fullmatch(r"\W*(?:а\s+)?(?:до|на|около|от)?\s*[\d., –—-]+(?:до\s*\d+)?\s*(?:₽|р|руб\w*|тыс\w*|к)?\W*", incoming, re.I)):
+        return None
+    if current and (not re.search(r"\d", incoming) or re.search(
+            r"достав|привез|сколько стоит|оплат|скидк|возврат|открытк|поштуч|игруш|шарик|вазу|"
+            r"заказ\s*№|номер\s*\d|как\s+\d|№|поменьше|побольше|этот|такой же|выбираю|беру|доплат|"
+            r"без\s+|кроме\s+|не хочу|не надо|не нужно|не присыл|не показы|не отправ|самовывоз|адрес|телефон|"
+            r"^\s*за\s*\d|(?:букет|фото|вариант)\s*\d{1,2}\b|собранн|готовые|невест|коробк|корзин", incoming, re.I)
+            or _flower_qty(incoming)[1] or _time_span(incoming) or PHONE_RE.search(incoming)):
+        return None
+    if not budget:
+        return None
+    low, high = budget
+    if not 0 < high <= 300000:
+        return None
+    query = _catalog_query(history + [{"role":"user","content":incoming}])
+    wanted = _flowers_requested(incoming)
+    if not wanted and (more or missing or not re.search(r"любые|любой|без разницы", incoming, re.I)):
+        wanted = next((f for m in reversed(messages[-4:]) if (f := _flowers_requested(m))), [])
+    ready = _ready_first(client, incoming)
+    seen = set(codes("seen")+codes("album_all")+previous)
+    pool = cc.relevant_items(query, limit=max(60, len(cc.by_code)*3), bouquets_only=True, ready_first=ready)
+    ready_codes = {it["code"] for name, items in cc.sections if name == catalog_mod.READY_SECTION for it in items}
+    no_dried = _no_dried(client)
+    pool = [x for x in pool if low <= x["price"] <= high and x.get("images")
+            and (x.get("stock") is None or x["stock"] > 0) and not CARD_RE.search(x["title"])
+            and (ready or x["code"] not in ready_codes)
+            and not (no_dried and DRIED_RE.search(x["title"]))
+            and (not wanted or any(pat.search(x["title"]) for _, pat in wanted))]
+    if more:
+        pool = [it for it in pool if it["code"] not in seen]
+    pool.sort(key=lambda it: (it["code"] in seen, ready and it["code"] not in ready_codes, -it["price"]))
+    photos = pool[:_wanted_count(incoming) or MIN_OPTIONS]
+    price = f"от {_rub(low)} до {_rub(high)}" if low else f"до {_rub(high)}"
+    if not photos:
+        db.del_setting(f"photo_retry:{client}")
+        text = (f"Других вариантов {price} пока не нашла." if more else
+                f"В каталоге пока не нашла подходящих букетов с фото {price}.")
+        return Reply(text=text + " Уточнить у флориста, что можно собрать?", city=city)
+    head = "Вот ещё букеты" if more else "Вот букеты"
+    text = (f"{head} {price} 🌸 Какой нравится? Напишите номер фото или ответьте на него."
+            if len(photos) > 1 else f"Этот букет стоит {_rub(photos[0]['price'])} 🌸 Подойдёт?")
+    return Reply(text=text, photos=photos, city=city)
+
+
 def respond(client, incoming, from_staff=False, quote=""):
     """Записывает входящее сообщение, спрашивает ИИ и возвращает разобранный ответ.
 
@@ -3742,6 +3820,17 @@ def respond(client, incoming, from_staff=False, quote=""):
             return Reply(text=text, city=city)
     if last_q:
         db.del_setting(f"lastq:{client}")
+    if not from_staff and (not quote or _PHOTO_MISSING.search(incoming)) and city:
+        selection = _photo_selection(client, city, incoming)
+        if selection:
+            if city_new and len(selection.photos) >= 2:
+                selection.text += f"\nВсе букеты на сайте: {catalog.get_city(city).base_url}"
+                db.set_setting(f"site_sent:{client}", "1")
+            db.add_message(client, "user", incoming)
+            if selection.photos:
+                db.set_setting(f"photo_retry:{client}", ",".join(it["code"] for it in selection.photos))
+            db.add_message(client, "assistant", selection.text)
+            return selection
     # «Да» на «Оформим на завтра — к какому времени? Например: завтра к 10:00» — берём время из нашего примера.
     if not from_staff and re.search(r"Например: (?:завтра )?к (\d{1,2}:\d{2})", _last_bot_text(client, last_q)) \
             and CONFIRM_YES_RE.search(incoming or "") and not re.search(r"\d", incoming or "") \
@@ -4759,7 +4848,7 @@ def respond(client, incoming, from_staff=False, quote=""):
     wants_photos = (not from_staff) and (bool(SHOW_REQUEST_RE.search(incoming or "")) or new_order)
     # Букет ещё не выбран, город известен, а клиент назвал бюджет или повод — сразу варианты (не «какой бюджет?» снова).
     if not from_staff and city and not picked and not addons and not db.get_setting(f"chosen:{client}") \
-            and (catalog_budget(incoming or "") or OCCASION_RE.search(incoming or "")) and "?" not in (incoming or ""):
+            and (catalog_budget(incoming or "") or (OCCASION_RE.search(incoming or "") and "?" not in (incoming or ""))):
         wants_photos = True
     # Бот спросил «скинуть сюда фото или ссылку на сайт?», клиент: «тут / сюда / фото» — показываем фото.
     if not from_staff and re.search(r"^\W*(?:тут|сюда|здесь|фото|давай\w*|скинь\w*|присыла\w*|да)\W*$", incoming or "", re.I) \
@@ -5915,7 +6004,7 @@ def respond(client, incoming, from_staff=False, quote=""):
     # Новые варианты — ТОЛЬКО если клиент сам попросил (ещё / другие / не нравится / новые пожелания). Иначе не
     # закидываем фото (Абдулла): клиент уже смотрит присланные и выбирает по номеру.
     if not from_staff and len(reply.photos) >= 2 and not keep_photos and not reply.order \
-            and db.get_setting(f"album_all:{client}") and not new_order and not after_anketa \
+            and db.get_setting(f"album_all:{client}") and not new_order and not after_anketa and not wants_photos \
             and not re.search(r"ещ[её]|друг|покаж|пришл|скин|кинь|кида|закид|вариант|больше|мало|не\s+нрав|ничего\s+не|"
                               r"не\s+то\b|дешевл|дорож|бюджет|до\s*\d|роз|пион|тюльпан|хризантем|гортенз|лили|эустом|"
                               r"ромаш|гербер|ярк|нежн|бел|красн|розов|син|ж[её]лт|сухоцвет|живы|корзин|коробк|шляпн",

@@ -1,0 +1,157 @@
+"""Проверки подбора и отправки без живых клиентов и сетевых вызовов."""
+import os
+import unittest
+from unittest.mock import patch
+from contextlib import ExitStack
+
+os.environ["DB_PATH"] = ":memory:"
+from bot import app, brain, db, images, catalog, telegram_bot as tg
+
+
+def bouquet(i, price):
+    return dict(code=f"{i:06x}", title=f"Роза и гортензия №{i}", price=price,
+                images=[f"photo{i}"], id=f"id-{i}", description="", stock=None)
+
+
+class Photos(unittest.TestCase):
+    def setUp(self):
+        stack = ExitStack()
+        self.addCleanup(stack.close)
+        self.city = "Пятигорск"
+        self.c = "tgb:" + self._testMethodName
+        self.cc = catalog.Catalog("mock")
+        self.items = [bouquet(i,1000+i*50) for i in range(1,41)]
+        self.cc.sections = [(catalog.SOURCES[1][0],self.items)]
+        self.cc.by_code = {x["code"]:x for x in self.items}
+        stack.enter_context(patch.dict(brain.catalog.by_city, {self.city:self.cc}))
+        stack.enter_context(patch.object(tg, "_biz_conn_id", return_value="biz"))
+        stack.enter_context(patch.object(images,"Image",None))
+        stack.enter_context(patch.object(app.threading,"Timer"))
+        stack.enter_context(patch.object(brain.llm,"complete",side_effect=AssertionError("unexpected AI")))
+        self.events = []
+        self.call = stack.enter_context(patch.object(tg,"call",side_effect=self.api))
+        db.set_city(self.c, self.city)
+        db.add_message(self.c,"user","Пятигорск, букет завтра до 5000 рублей")
+        db.add_message(self.c,"assistant","Какой букет нравится?")
+        self.old = ",".join(x["code"] for x in self.items[-10:])
+        for key in ("album_all", "shown", "seen"):
+            db.set_setting(f"{key}:{self.c}",self.old)
+
+    def api(self,method,**kw):
+        self.events.append((method,kw))
+        self.assertEqual(kw.get("business_connection_id"),"biz")
+        if method=="sendMediaGroup":
+            return [{"message_id":i+1} for i in range(len(kw["media"]))]
+        return {"message_id":100+len(self.events)}
+
+    def deliver(self,text):
+        self.events.clear()
+        app.deliver(self.c,text)
+        return self.events
+
+    def test_screenshot(self):
+        events = self.deliver("На 2000р что-то есть?")
+        self.assertEqual([e[0] for e in events],["sendMediaGroup","sendMessage"])
+        photos = events[0][1]["media"]
+        self.assertEqual(len(photos),10)
+        self.assertTrue(photos[0]["caption"].startswith("11. "))
+        self.assertIn("2 000",events[1][1]["text"])
+        first = [x["media"] for x in photos]
+        self.assertTrue(all(int(x[5:])<=20 for x in first))
+        retry = self.deliver("Фото не пришло")
+        self.assertEqual([x["media"] for x in retry[0][1]["media"]],first)
+        more = self.deliver("А ещё?")
+        self.assertFalse(set(first) & {x["media"] for x in more[0][1]["media"]})
+        self.assertTrue(all(int(x["media"][5:])<=20 for x in more[0][1]["media"]))
+        self.assertEqual(self.deliver("Ещё")[0][0],"sendMessage")
+
+    def test_budgets(self):
+        for phrase in ("Есть что-нибудь на 2 000 ₽?", "На две тысячи что-нибудь есть?", "Покажите до 2 тыс", "Букеты до 2000?", "На 2000р что-то есть?"):
+            with self.subTest(phrase=phrase):
+                reply = brain.respond(self.c, phrase)
+                self.assertTrue(reply.photos)
+                self.assertTrue(all(x["price"]<=2000 for x in reply.photos))
+        reply = brain.respond(self.c,"Что есть от 2100 до 2500?")
+        self.assertTrue(reply.photos)
+        self.assertTrue(all(2100<=x["price"]<=2500 for x in reply.photos))
+
+    def test_empty(self):
+        events = self.deliver("Есть букеты до 800 ₽?")
+        self.assertEqual([x[0] for x in events],["sendMessage"])
+        self.assertNotIn("нравится",events[0][1]["text"])
+        self.assertEqual(db.get_setting("album_all:"+self.c), self.old)
+
+    def test_media_failure(self):
+        def fail(method,**kw):
+            if method == "sendMediaGroup":
+                raise TimeoutError
+            if method == "sendPhoto":
+                return None
+            return self.api(method,**kw)
+        self.call.side_effect=fail
+        events=self.deliver("На 2000р что-то есть?")
+        self.assertIn("Не удалось", events[0][1]["text"])
+        for key in ("seen","shown","album_all"):
+            self.assertEqual(db.get_setting(key+":"+self.c),self.old)
+        self.call.side_effect=self.api
+        self.assertEqual(self.deliver("Повторить")[0][0],"sendMediaGroup")
+
+    def test_partial(self):
+        def fail(method,**kw):
+            if method=="sendMediaGroup" or kw.get("photo")=="photo20":
+                return None
+            return self.api(method,**kw)
+        self.call.side_effect=fail
+        events=self.deliver("На 2000р что-то есть?")
+        self.assertIn("Часть фото",events[-1][1]["text"])
+        self.assertTrue(events[0][1]["caption"].startswith("11. "))
+        self.assertEqual(len(db.get_setting("album_all:"+self.c).split(",")),19)
+        self.assertEqual(brain._picked_by_digit(self.c,"11",self.city)[0]["code"],self.items[18]["code"])
+        self.call.side_effect=self.api
+        self.assertEqual(self.deliver("Не вижу фото")[0][1]["photo"], "photo20")
+
+    def test_no_phantom(self):
+        with patch.object(brain,"respond",return_value=brain.Reply(text="Вот что подойдёт:\n\nКакой нравится?")):
+            events=self.deliver("Есть ещё?")
+        self.assertNotIn("Какой нравится",events[0][1]["text"])
+
+    def test_context(self):
+        for s in ("Беру за 2000", "Сколько стоит доставка на 2000?", "Букет №891", "С 20 до 22", "Как 3, но на 2000", "За 2300"):
+            self.assertIsNone(brain._photo_selection(self.c,self.city,s),s)
+        db.set_setting("chosen:"+self.c,self.items[1]["code"])
+        self.assertIsNone(brain._photo_selection(self.c,self.city,"На 2000р что-то есть?"))
+
+    def test_slow_download(self):
+        def read(url):
+            if url=="photo20":
+                raise TimeoutError
+            return b"jpeg"
+        import json
+        def upload(method,**kw):
+            if method == "sendMediaGroup":
+                self.assertEqual(len(kw["files"]),9)
+                kw["media"]=json.loads(kw["media"])
+            return self.api(method, **kw)
+        self.call.side_effect=upload
+        with patch.object(images,"Image",True),patch.object(images,"jpeg_bytes",side_effect=read),patch.object(images,"numbered_jpeg_bytes",return_value=b"numbered"):
+            events=self.deliver("На 2000р что-то есть?")
+        self.assertEqual([x[0] for x in events],["sendMediaGroup","sendPhoto","sendMessage"])
+        self.assertEqual(events[1][1]["photo"],"photo20")
+        self.assertTrue(events[1][1]["caption"].startswith("20. "))
+        self.assertEqual(brain._picked_by_digit(self.c,"20",self.city)[0]["code"], self.items[19]["code"])
+
+    def test_single_failure(self):
+        def fail(method,**kw):
+            return None if method=="sendPhoto" else self.api(method,**kw)
+        self.call.side_effect=fail
+        self.assertIn("Не удалось",self.deliver("Что есть до 1050 р?")[0][1]["text"])
+        self.assertEqual(db.get_setting("shown:"+self.c), self.old)
+        self.call.side_effect=self.api
+        self.assertEqual(self.deliver("Повторить")[0][1]["photo"],"photo1")
+
+    def test_staff_limit(self):
+        self.deliver("На 2000р что-то есть?")
+        self.events.clear()
+        app.on_more(self.c)
+        self.assertEqual(self.events[0][0], "sendMediaGroup")
+        self.assertTrue(all(int(x["media"][5:])<=20 for x in self.events[0][1]["media"]))

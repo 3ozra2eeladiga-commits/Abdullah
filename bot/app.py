@@ -74,8 +74,49 @@ def _send_album(client, items):
     prev = [c for c in (db.get_setting(f"album_all:{client}") or "").split(",") if c]
     if len(prev) >= 90:
         prev = []                                       # очень длинный разговор — начинаем нумерацию заново
-    telegram_bot.send_client_album(client, items, start=len(prev))
-    db.set_setting(f"album_all:{client}", ",".join(prev + [it["code"] for it in items[:10]]))
+    sent = telegram_bot.send_client_album(client, items, start=len(prev)) or []
+    if sent:
+        db.set_setting(f"album_all:{client}", ",".join(prev + sent))
+    return sent
+
+
+def _send_selection(client, photos, before):
+    """Проверяем результат отправки до вопроса о выборе. Не считаем неотправленные фото показанными."""
+    try:
+        if len(photos) > 1:
+            sent = _send_album(client, photos)
+        else:
+            msg = telegram_bot.send_client_photo(client, photos[0])
+            sent = [photos[0]["code"]] if isinstance(msg, dict) and msg.get("message_id") else []
+    except Exception as exc:
+        log.warning("Не удалось отправить подборку: %s", type(exc).__name__)
+        sent = []
+    missing = [it["code"] for it in photos if it["code"] not in sent]
+    if missing:
+        db.set_setting(f"photo_retry:{client}", ",".join(missing))
+    else:
+        db.del_setting(f"photo_retry:{client}")
+    if sent:
+        db.set_setting(f"photo_batch:{client}", ",".join(sent))
+    previous = list(filter(None, before["seen"].split(",")))
+    db.set_setting(f"seen:{client}", ",".join(list(dict.fromkeys(previous + sent))[-200:]))
+    if len(photos) > 1 or not sent or not db.get_setting(f"chosen:{client}"):
+        db.set_setting(f"shown:{client}", ",".join(sent) if sent else before["shown"])
+    return sent
+
+
+_PHOTO_PROMISE = re.compile(
+    r"вот (?:что подойд[её]т|что подобрала|варианты|несколько (?:букетов|вариантов)|букеты|подборка|фото)|"
+    r"(?:отправила|прикрепила|прислала|отправляю|высылаю|прикрепляю|присылаю)\s+(?:вам\s+)?(?:фото|снимки|варианты)", re.I)
+
+
+def _photo_problem(client, partial=False):
+    if partial:
+        text = "Часть фото не загрузилась. Напишите «повторить», и я пришлю остальные 🌸"
+    else:
+        text = "Не удалось отправить фотографии. Напишите «повторить», и я попробую ещё раз 🌸"
+    db.add_message(client, "assistant", text)
+    return text
 
 
 def _label(client):
@@ -522,7 +563,16 @@ def deliver(client, text, from_staff=False, quote=""):
                 return
             if isinstance(guard, str):
                 text = guard                         # «2 — новый заказ»: обрабатываем первую фразу клиента
+            before = {key: db.get_setting(f"{key}:{client}") or "" for key in ("shown", "seen")}
             reply = brain.respond(client, text, from_staff=from_staff, quote=quote)
+            if (not from_staff and not reply.order and not reply.photos and not reply.handoff
+                    and not reply.question and _PHOTO_PROMISE.search(reply.text or "")):
+                reply.text = "Не нашла подходящих фотографий. Уточнить варианты у флориста?"
+                db.add_message(client, "assistant", reply.text)
+            if not reply.photos and not reply.order and not from_staff and not db.get_setting(f"chosen:{client}"):
+                for key, old in before.items():
+                    if db.get_setting(f"{key}:{client}") and db.get_setting(f"{key}:{client}") != old:
+                        db.set_setting(f"{key}:{client}", old)
             # Бот не должен молчать и не должен слать голое «Всё верно?» без самого итога (тайный покупатель):
             # вместо этого — следующий недостающий вопрос оформления.
             if not from_staff and reply and not reply.order and not reply.photos and not reply.staff_note \
@@ -561,7 +611,7 @@ def deliver(client, text, from_staff=False, quote=""):
                         nq = "Поняла, что-то не так 🙏 Напишите, пожалуйста, что именно исправить — и я пришлю новый итог 🌸"
                     db.add_message(client, "assistant", nq)
                     reply.text = nq
-            if not from_staff and reply and reply.text and not reply.order and _bot_stuck(client, reply.text):
+            if not from_staff and reply and reply.text and not reply.order and not reply.photos and _bot_stuck(client, reply.text):
                 _to_human(client, f"(бот не понимает клиента — повторяет одно и то же) {text}", saved=True)
                 return
         except llm.BudgetExceeded as e:
@@ -625,6 +675,14 @@ def deliver(client, text, from_staff=False, quote=""):
             # ТЗ п.9: служебные пометки в квадратных скобках («[уточнить]») клиенту никогда не показываем.
             reply.text = re.sub(r"[ \t]*\[[^\]\n]{0,60}\][ \t]*", " ", reply.text).replace(" ,", ",").strip()
         album = len(reply.photos) >= 2 and not client.startswith("ig:") and not reply.order
+        media_sent = False
+        if reply.photos and not client.startswith("ig:") and not reply.order:
+            sent = _send_selection(client, reply.photos, before)
+            media_sent = True
+            if len(sent) < len(reply.photos):
+                notice = _photo_problem(client, bool(sent))
+                reply.text = (reply.text + "\n\n" + notice if reply.avail_item and reply.text else notice)
+                album = False
         if reply.text and album:
             # Несколько букетов — это ПРИМЕРЫ работ: наличие цветов флорист уточнит после выбора (Абдулла).
             reply.text = re.sub(r"Ответьте\s+«этот»\s+на\s+фото\.?", "Напишите номер фото (1, 2, 3…) или ответьте на фото.",
@@ -643,12 +701,11 @@ def deliver(client, text, from_staff=False, quote=""):
             reply.text = "\n\n".join(p for i, p in enumerate(paras) if p.strip() and p not in paras[:i])
             _send_text(client, brain.pretty(reply.text))  # короткими абзацами — легче читать
         if album:
-            _send_album(client, reply.photos)                  # одним альбомом, нумерация продолжается
             sent_at = time.time()
             t_n = threading.Timer(ALBUM_NUDGE_SEC, _album_nudge, args=(client, sent_at))
             t_n.daemon = True
             t_n.start()
-        else:
+        elif not media_sent:
             for item in reply.photos:
                 _send_photo(client, item)
 
@@ -710,19 +767,28 @@ def on_more(client):
     seen = set()
     for k in ("shown", "seen"):
         seen |= {c for c in (db.get_setting(f"{k}:{client}") or "").split(",") if c}
-    query = " ".join(m["content"] for m in db.history(client, 12) if m["role"] == "user") or "популярные букеты"
-    items = [it for it in cc.relevant_items(query, limit=60, bouquets_only=True) if it["code"] not in seen][:5] \
-        or [it for it in cc.relevant_items("популярные букеты", limit=60, bouquets_only=True) if it["code"] not in seen][:5]
+    query = brain._catalog_query(db.history(client, 60)) or "популярные букеты"
+    items = [it for it in cc.relevant_items(query, limit=90, bouquets_only=True) if it["code"] not in seen][:5]
+    if not items and not brain.catalog_budget(query):
+        items = [it for it in cc.relevant_items("популярные букеты", limit=60, bouquets_only=True)
+                 if it["code"] not in seen][:5]
     if not items:
         return "Новых вариантов не нашлось — клиенту уже показали всё подходящее."
     with _client_locks[client]:
         text = "Вот ещё варианты от флориста 🌸 Какой нравится? Ответьте «этот» на фото."
+        if not client.startswith("ig:"):
+            before = {k: db.get_setting(f"{k}:{client}") or "" for k in ("shown", "seen")}
+            sent = _send_selection(client, items, before)
+            if len(sent) != len(items):
+                _send_text(client, _photo_problem(client, bool(sent)))
+                return f"Telegram подтвердил {len(sent)} из {len(items)} фотографий."
+        else:
+            for it in items:
+                _send_photo(client, it)
+            db.set_setting(f"shown:{client}", ",".join(it["code"] for it in items))
+            db.set_setting(f"seen:{client}", ",".join((list(seen) + [it["code"] for it in items])[-200:]))
         _send_text(client, text)
-        for it in items:
-            _send_photo(client, it)
         db.add_message(client, "assistant", text)
-        db.set_setting(f"shown:{client}", ",".join(it["code"] for it in items))
-        db.set_setting(f"seen:{client}", ",".join((list(seen) + [it["code"] for it in items])[-200:]))
     return f"Отправила клиенту {len(items)} новых вариантов 💐"
 
 

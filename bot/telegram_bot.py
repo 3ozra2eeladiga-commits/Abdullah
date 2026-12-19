@@ -10,7 +10,7 @@
 - /test — режим проверки: сотрудник сам пишет боту как клиент (без Инстаграма). /test ещё раз — выключить.
 """
 import json
-from concurrent.futures import ThreadPoolExecutor, as_completed
+from concurrent.futures import ThreadPoolExecutor, as_completed, wait
 import logging
 import re
 import threading
@@ -110,51 +110,106 @@ def send_client_photo_bytes(client, data, caption):
 
 def send_client_photo(client, item):
     kind, cid = client.split(":", 1)
-    if kind != "tgb":
-        send_photo(cid, item)
-        return
-    conn = _biz_conn_id()
+    conn = _biz_conn_id() if kind == "tgb" else None
     extra = {"business_connection_id": conn} if conn else {}
     msg = send_photo(cid, item, **extra)
-    if msg:
+    if msg and kind == "tgb":
         db.remember_sent(f"biz:{cid}:{msg['message_id']}")
+    return msg
+
+
+_album_downloads = ThreadPoolExecutor(max_workers=8, thread_name_prefix="album-images")
 
 
 def send_client_album(client, items, start=0):
-    """Несколько букетов — ОДНИМ альбомом (плиткой), а не 5–6 отдельными сообщениями (Абдулла: листать неудобно).
-    Каждое фото в альбоме — отдельное сообщение Telegram: ответ клиента на любое из них = выбор этого букета.
-    Не вышло — шлём по одному, как раньше."""
+    """Возвращает только подтверждённые Telegram коды, в порядке номеров на фото."""
     kind, cid = client.split(":", 1)
     conn = _biz_conn_id() if kind == "tgb" else None
-    files, media = {}, []
-    for n, item in enumerate(items[:10]):
-        try:
-            data = images.numbered_jpeg(item["images"][0], start + n + 1) if images.Image is not None else None
-        except Exception as e:
-            log.warning("Фото %s для альбома не загрузилось: %s", item.get("code"), e)
-            continue
-        cap = f"{start + n + 1}. {item['title']} — {item['price']} ₽"[:1000]
-        if data:
-            files[f"p{n}"] = (f"p{n}.jpg", data, "image/jpeg")
-            media.append({"type": "photo", "media": f"attach://p{n}", "caption": cap, "_code": item["code"]})
-        else:
-            media.append({"type": "photo", "media": item["images"][0], "caption": cap, "_code": item["code"]})
-    codes = [m.pop("_code") for m in media]
-    msgs = None
-    if len(media) >= 2:
-        params = {"chat_id": cid, "media": json.dumps(media, ensure_ascii=False)}
-        if conn:
-            params["business_connection_id"] = conn
-        msgs = call("sendMediaGroup", files=files or None, **params) if files else \
-            call("sendMediaGroup", chat_id=cid, media=media, **({"business_connection_id": conn} if conn else {}))
-    if not msgs:
-        for item in items:
-            send_client_photo(client, item)
-        return
-    for m, code in zip(msgs, codes):
-        db.link_photo(cid, m["message_id"], code)          # ответ на это фото = этот букет
+    extra = {"business_connection_id": conn} if conn else {}
+    files, media, batch, sent = {}, [], [], []
+
+    def remember(message, code):
+        mid = message["message_id"]
+        db.link_photo(cid, mid, code)
         if kind == "tgb":
-            db.remember_sent(f"biz:{cid}:{m['message_id']}")
+            db.remember_sent(f"biz:{cid}:{mid}")
+        sent.append(code)
+
+    def prepare(item):
+        for url in item.get("images", [])[:2]:
+            try:
+                return images.jpeg_bytes(url) if images.Image is not None else url
+            except Exception as exc:
+                log.warning("Фото %s: %s", item["code"], type(exc).__name__)
+        return None
+
+    # Прогреваем кеш jpeg_bytes параллельно, нумеруем только доступные изображения.
+    items = items[:10]
+    jobs = [_album_downloads.submit(prepare, item) for item in items]
+    done, waiting = wait(jobs, timeout=9)
+    for job in waiting:
+        job.cancel()
+    available = [job.result() if job in done else None for job in jobs]
+    originals = []
+    delayed = []
+    for item, ready in zip(items, available):
+        if not ready:
+            delayed.append(item)
+            continue
+        n = len(batch)
+        number = start + n + 1
+        if images.Image is not None:
+            try:
+                data = images.numbered_jpeg_bytes(ready, number)
+            except Exception as exc:
+                log.warning("Номер фото %s: %s", item["code"], type(exc).__name__)
+                data = ready
+            files[f"p{n}"] = (f"p{n}.jpg", data, "image/jpeg")
+            source = f"attach://p{n}"
+        else:
+            source = ready
+        media.append({"type": "photo", "media": source,
+                      "caption": f"{number}. {item['title']} — {item['price']} ₽"[:1000]})
+        batch.append(item)
+        originals.append(ready)
+    msgs = None
+    if len(batch) >= 2:
+        try:
+            msgs = call("sendMediaGroup", chat_id=cid, files=files or None,
+                        media=json.dumps(media, ensure_ascii=False) if files else media, **extra)
+        except Exception as exc:
+            log.warning("Альбом Telegram: %s", type(exc).__name__)
+    if isinstance(msgs, list) and msgs:
+        for msg, item in zip(msgs, batch):
+            if not isinstance(msg, dict) or not msg.get("message_id"):
+                break
+            remember(msg, item["code"])
+        if len(sent) < len(batch):
+            return sent
+    # Если альбом отклонён, отправляем по одному. Не оставляем дыр в нумерации.
+    for i, item in enumerate(batch + delayed):
+        if i < len(sent):
+            continue
+        number = start + len(sent) + 1
+        caption = f"{number}. {item['title']} — {item['price']} ₽"[:1000]
+        try:
+            if i >= len(batch):
+                # Сайт не отдал файл боту вовремя. Telegram может скачать его напрямую.
+                msg = call("sendPhoto", chat_id=cid, photo=item["images"][0], caption=caption, **extra)
+            elif files:
+                data = files[f"p{i}"][1]
+                if len(sent) != i:
+                    data = images.numbered_jpeg_bytes(originals[i], number)
+                msg = call("sendPhoto", chat_id=cid, files={"photo": ("photo.jpg", data, "image/jpeg")},
+                           caption=caption, **extra)
+            else:
+                msg = call("sendPhoto", chat_id=cid, photo=media[i]["media"], caption=caption, **extra)
+        except Exception as exc:
+            log.warning("Фото Telegram %s: %s", item["code"], type(exc).__name__)
+            continue
+        if isinstance(msg, dict) and msg.get("message_id"):
+            remember(msg, item["code"])
+    return sent
 
 
 def _remember_copies(sent):

@@ -52,7 +52,10 @@ def _badge_color():
 def numbered_jpeg(url, n):
     """Фото букета с номером на табличке в стиле вывески магазина (для альбома в чате: клиент отвечает «2»):
     хаки-плашка, тонкая белая рамка внутри, крупная белая цифра."""
-    data = jpeg_bytes(url)
+    return numbered_jpeg_bytes(jpeg_bytes(url), n)
+
+
+def numbered_jpeg_bytes(data, n):
     if Image is None:
         return data
     from PIL import ImageDraw
