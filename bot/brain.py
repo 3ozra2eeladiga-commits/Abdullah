@@ -4185,7 +4185,7 @@ def _photo_selection(client, city, incoming, *, net=None):
         db.del_setting(f"photo_retry:{client}")
         text = (f"Других вариантов {price} пока не нашла." if more else
                 f"В каталоге пока не нашла подходящих букетов с фото {price}.")
-        return Reply(text=text + " Уточнить у флориста, что можно собрать?", city=city)
+        return Reply(text=text + f" Хотите букет по вашим пожеланиям? Напишите «Позовите флориста, нужна индивидуальная сборка {price}».", city=city)
     head = "Вот ещё букеты" if more else "Вот букеты"
     text = (f"{head} {price} 🌸 Цены в подборке — {_selection_prices(photos)}. Какой нравится? Напишите номер фото или ответьте на него."
             if len(photos) > 1 else f"Этот букет стоит {_rub(photos[0]['price'])} 🌸 Подойдёт?")
@@ -4407,6 +4407,15 @@ def respond(client, incoming, from_staff=False, quote=""):
         return _respond(client, incoming, from_staff, quote)
     old = db.get_city(client)
     if not quote and not db.get_setting(f"cardstep:{client}"):
+        if (not db.get_pending_order(client) and not db.get_setting(f"chosen:{client}")
+                and re.fullmatch(r"\W*(?:(?:здравствуйте|добрый день|добрый вечер|привет)\W+)?"
+                                 r"(?:мне )?(?:нужно|надо|хочу|можно|нужны) (?:оформить |сделать )?"
+                                 r"(?:два|2) (?:отдельных |разных )?заказа\W*", incoming, re.I)):
+            text = "Давайте оформим два заказа по очереди 🌸 Начнём с первого. " + (
+                "Какие цветы нужны?" if old else SHORT_CITY)
+            db.add_message(client, "user", incoming)
+            db.add_message(client, "assistant", text)
+            return Reply(text=text, city=old)
         if old:
             incoming = _clarify_checkout(client,old,incoming)
             if isinstance(incoming,Reply):

@@ -17,7 +17,7 @@ from flask import Flask, Response, abort, redirect, request, send_from_directory
 from waitress import serve
 
 from . import brain, config, db, images, instagram, llm, payments, telegram_bot
-from .catalog import catalog
+from .catalog import SOURCES, catalog
 from . import delivery_quote
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
@@ -161,6 +161,16 @@ def _photo_problem(client, partial=False):
         text = "Часть фото не загрузилась. Напишите «повторить», и я пришлю остальные 🌸"
     else:
         text = "Не удалось отправить фотографии. Напишите «повторить», и я попробую ещё раз 🌸"
+    # Ссылка помогает и при первом сбое, и при повторном. Только недоставленные позиции.
+    city = db.get_city(client)
+    base = config.cities().get(city)
+    cc = catalog.get_city(city)
+    if base and cc:
+        sections = {cc.section_of(code) for code in (db.get_setting(f"photo_retry:{client}") or "").split(",") if code}
+        paths = ("bouquets", "pop", "dofamin", "comp", "wedding", "roses", "gift", "rvg", "decor")
+        links = [f"{base}/{path}" for (name, _, _), path in zip(SOURCES, paths) if name in sections]
+        if links:
+            text += f"\nПосмотреть на сайте · {city}\n" + "\n".join(links)
     db.add_message(client, "assistant", text)
     return text
 
@@ -414,6 +424,29 @@ ACK_RE = re.compile(r"^[\W\s]*(?:ага|ок|окей|ok|хорошо|спаси
 ACTIVE_Q = "Это вопрос по вашему текущему заказу или хотите оформить новый?\n1 — по текущему заказу\n2 — новый заказ"
 
 
+def _cancel_request(text):
+    return (re.search(r"\b(?:отмените|отмени|(?:хочу|прошу|нужно) отменить)\b", text, re.I)
+            and not re.search(r"\b(?:не|если|можно)\b|[?]|открытк|упаковк|звонок", text, re.I))
+
+
+def _staff_order_question(client, text):
+    title = "Вопрос по заказу"
+    if re.search(r"как (?:мне |можно )?оплатить|способ\w* оплаты|куда платить", text, re.I):
+        title = "Вопрос о способе оплаты"
+    elif re.search(r"\bоплатил[аи]?\b", text, re.I) and not re.search(r"\bне\b|\?|если", text, re.I):
+        title = "Клиент сообщает об оплате · поступление нужно проверить"
+    oid = db.get_setting(f"active_order:{client}")
+    row = db.get_order(int(oid)) if oid and oid.isdigit() and not db.get_setting(f"neworder:{client}") else None
+    if row and row[0] == client:
+        title += f" №{db.order_no(int(oid))}"
+        if re.search(r"курьер|достав|привез|привёз", text, re.I) and row[1].get("получение") == "доставка":
+            span = brain._time_span(str(row[1].get("время") or ""))
+            title += "\nИнтервал доставки — " + (brain._span_text(span) if span else "уточнить у клиента")
+    if _cancel_request(text):
+        title += "\nЕсли заказ оплачен, обсудите с клиентом возврат."
+    return f"📦 {title}\n«{text}»"
+
+
 def _active_order_guard(client, text):
     """True — сообщение обработано здесь (бот ответил коротко/спросил/передал флористу), дальше не идём.
     Строка — клиент выбрал «новый заказ»: обработать эту его фразу как обычно."""
@@ -430,10 +463,17 @@ def _active_order_guard(client, text):
     if aq:
         if re.match(r"^\W*(?:1\b|по\s+текущ|текущ|этот|по\s+заказ)", t, re.I):
             db.del_setting(f"activeq:{client}")
-            telegram_bot.notify_staff_wait(client, f"💬 Вопрос по заказу №{db.order_no(int(oid))}: «{aq}»\n"
-                                                   "Ответьте клиенту в чате магазина.")
+            sent = telegram_bot.notify_staff_wait(client, _staff_order_question(client, aq) +
+                                                  "\nОтветьте клиенту в чате магазина.")
             db.pause(client, config.HUMAN_PAUSE_HOURS)
-            _send_text(client, "Передала флористу 🌸 Ответит вам здесь в ближайшее время.")
+            reply = "Передала флористу 🌸 Ответит вам здесь в ближайшее время."
+            if not sent:
+                reply = "Не удалось подтвердить передачу вопроса. Пожалуйста, свяжитесь с магазином напрямую."
+            elif _cancel_request(aq):
+                reply = "Передала просьбу об отмене флористу. Дождитесь подтверждения отмены 🌸"
+            elif not re.search(r"\b(?:не|если|можно)\b|[?]", aq, re.I) and re.search(r"\b(?:изменить|измените|поменять|поменяйте|перенести|перенесите|заменить|замените)\b", aq, re.I):
+                reply = "Передала флористу просьбу об изменении 🌸 Изменение пока не подтверждено. Дождитесь ответа флориста."
+            _send_text(client, reply)
             return True
         if re.match(r"^\W*(?:2\b|нов)", t, re.I):
             db.del_setting(f"activeq:{client}")
@@ -711,8 +751,8 @@ def deliver(client, text, from_staff=False, quote=""):
             if _complaint_open(client):
                 telegram_bot.notify_staff_wait(client, f"😡 К жалобе клиент добавил ({_label(client)}):\n«{text}»")
             elif STATUS_RE.search(text or ""):
-                telegram_bot.notify_staff_wait(client, f"📦 Клиент спрашивает о заказе/доставке ({_label(client)}):\n"
-                                                  f"«{text}»\nОтветьте клиенту в чате или ответом на это сообщение.")
+                telegram_bot.notify_staff_wait(client, f"{_staff_order_question(client, text)}\n{_label(client)}\n"
+                                                  "Ответьте клиенту в чате или ответом на это сообщение.")
             if client.startswith("tg:"):
                 # В режиме проверки «клиент» — сам сотрудник: подсказываем, почему бот молчит
                 telegram_bot.send(client.split(":", 1)[1],

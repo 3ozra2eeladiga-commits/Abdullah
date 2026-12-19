@@ -184,3 +184,103 @@ class Photos(unittest.TestCase):
             self.assertIn(self.items[-8]["title"],r.text)
             self.assertIn("2 650 ₽",r.text)
             self.assertEqual(db.get_setting("chosen:"+self.c),self.items[-8]["code"])
+
+class MariaReplies(unittest.TestCase):
+    setUp = Photos.setUp
+    api = Photos.api
+    deliver = Photos.deliver
+
+    def test_unknown_site_number(self):
+        r = brain.respond(self.c, "Есть букет 891 с вашего сайта?")
+        self.assertIn("ссылку", r.text)
+        self.assertEqual(self.city, db.get_city(self.c))
+        self.assertFalse(db.get_setting("chosen:"+self.c))
+
+    def test_custom_offer(self):
+        text = self.deliver("Что есть до 1000 р?")[-1][1]["text"]
+        self.assertIn("индивидуальн", text)
+        self.assertIn("Позовите флориста", text)
+        self.assertIn("1 000 ₽", text)
+
+    def test_one_caption(self):
+        method, info = self.deliver("Что есть до 1050 р?")[0]
+        self.assertEqual(method, "sendPhoto")
+        self.assertIn(self.items[0]["title"], info["caption"])
+        self.assertIn("1050 ₽", info["caption"])
+
+    def test_repeat_error(self):
+        self.call.side_effect=lambda method,**kw: None if method=="sendPhoto" else self.api(method,**kw)
+        self.deliver("Что есть до 1050 р?")
+        self.assertIn("https://naromashke.ru/pop", self.deliver("Повторить")[-1][1]["text"])
+
+    def test_staff_status(self):
+        oid=db.save_order(self.c, {"получение":"доставка","время":"с 20:00 до 22:00"})
+        db.set_setting("active_order:"+self.c,str(oid))
+        db.pause(self.c, 1)
+        with patch.object(tg,"notify_staff_wait") as notify:
+            for msg,expected in [("Где курьер?", "с 20:00 до 22:00"),("Как оплатить?", "способе оплаты"),
+                                 ("Я оплатил", "сообщает об оплате"),("Не оплатил","Вопрос по заказу")]:
+                notify.reset_mock()
+                self.deliver(msg)
+                card=notify.call_args.args[1]
+                self.assertIn(expected,card)
+                self.assertIn("№"+str(db.order_no(oid)),card)
+                self.assertIn(msg,card)
+                self.assertFalse(self.events)
+
+    def test_change_pending(self):
+        oid=db.save_order(self.c,{})
+        db.set_setting("active_order:"+self.c,str(oid))
+        with patch.object(tg,"notify_staff_wait",return_value=[("mock",1)]):
+            self.deliver("Измените адрес доставки")
+            self.assertIn("пока не подтверждено",self.deliver("1")[-1][1]["text"])
+
+    def test_two_orders(self):
+        for i,msg in enumerate(("Мне нужно оформить два заказа", "Хочу сделать 2 заказа")):
+            c=self.c+str(i)
+            if i:
+                db.set_city(c,self.city)
+            r=brain.respond(c,msg)
+            self.assertIn("по очереди",r.text)
+            self.assertEqual("город" in r.text,not i)
+            self.assertFalse(r.order)
+
+    def test_cancel_request_only(self):
+        oid=db.save_order(self.c,{})
+        db.set_setting("active_order:"+self.c,str(oid))
+        with patch.object(tg,"notify_staff_wait",return_value=[("mock",1)]) as staff:
+            self.deliver("Хочу отменить оплаченный заказ")
+            self.assertIn("Дождитесь подтверждения", self.deliver("1")[-1][1]["text"])
+            self.assertIn("возврат", staff.call_args.args[1])
+            self.assertFalse(db.get_setting("ostatus:"+str(oid)))
+
+    def test_unrelated_order(self):
+        oid=db.save_order("tg:other",{"получение":"доставка","время":"с 10:00 до 14:00"})
+        db.set_setting("active_order:"+self.c,str(oid))
+        card=app._staff_order_question(self.c,"Где курьер?")
+        self.assertNotIn("10:00",card)
+        self.assertNotIn("№",card)
+
+    def test_failed_notice(self):
+        oid=db.save_order(self.c,{})
+        db.set_setting("active_order:"+self.c,str(oid))
+        with patch.object(tg,"notify_staff_wait",return_value=[]):
+            self.deliver("Измените адрес доставки")
+            self.assertIn("Не удалось",self.deliver("1")[-1][1]["text"])
+
+    def test_budget_reaches_staff(self):
+        offer=self.deliver("Что есть до 1000 р?")[-1][1]["text"]
+        with patch.object(tg,"notify_staff_wait",return_value=[("mock",1)]) as staff:
+            self.deliver(offer.split("«")[-1].split("»")[0])
+            self.assertIn("1 000 ₽", staff.call_args.args[1])
+
+    def test_mw_roses_link(self):
+        city="Минеральные Воды"
+        db.set_city(self.c,city)
+        self.cc.sections=[(catalog.SOURCES[5][0],self.items)]
+        db.set_setting("photo_retry:"+self.c,self.items[0]["code"])
+        with patch.dict(brain.catalog.by_city,{city:self.cc}):
+            self.assertIn("https://mw.naromashke.ru/roses",app._photo_problem(self.c,True))
+
+    def test_cancellation_question(self):
+        self.assertNotIn("возврат",app._staff_order_question(self.c,"Можно отменить заказ?"))
