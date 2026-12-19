@@ -166,8 +166,30 @@ class Checkout(unittest.TestCase):
         self.assertFalse(db.get_setting("summary_sent:"+self.c))
         self.staff.assert_not_called()
 
+    def test_confirm_urgent(self):
+        db.add_message(self.c,"user","Доставка сегодня")
+        db.set_setting("winq:"+self.c,"с 18:30 до 19:30")
+        db.set_setting("lastq:"+self.c,"Предлагаю доставку с 18:30 до 19:30 🌸 Подойдёт?")
+        self.say("А быстрее можно?")
+        self.assertIn("как можно скорее",self.say("1"))
+        self.assertTrue(db.get_setting("asap:"+self.c))
+        self.assertFalse(db.get_setting("winq:"+self.c))
+        self.staff.assert_not_called()
+
+    def test_earlier_request(self):
+        db.add_message(self.c,"user","Доставка сегодня")
+        db.set_setting("winq:"+self.c,"с 18:30 до 19:30")
+        db.set_setting("lastq:"+self.c,"Предлагаю доставку с 18:30 до 19:30 🌸 Подойдёт?")
+        answer = self.say("А быстрее можно?")
+        self.assertIn("Постараемся доставить как можно раньше",answer)
+        self.assertNotIn("через час",answer)
+        self.assertNotIn("18:30",answer)
+        self.assertIn("другой удобный интервал",self.say("2"))
+        self.assertFalse(db.get_setting("winq:"+self.c))
+
     def test_urgent_hour_in_both_cities(self):
-        self.assertIn("через час после оплаты", b.URGENT_TIME)
+        self.assertNotIn("через час", b.URGENT_TIME)
+        self.assertEqual(b.URGENT_MIN_HOURS, 1)
         for city, close in ((CITY, 22), ("Минеральные Воды", 20)):
             now = b.datetime.datetime(2026, 12, 19, close - 2, 30, tzinfo=b._MSK)
             with patch.object(b.datetime, "datetime", wraps=b.datetime.datetime) as clock:
@@ -178,3 +200,4 @@ class Checkout(unittest.TestCase):
                 clock.now.return_value = now + b.datetime.timedelta(minutes=31)
                 self.assertIsNone(b._last_slot_today(city))
                 self.assertIsNotNone(b._last_slot_today(city, pickup=True))
+
