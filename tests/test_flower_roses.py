@@ -135,3 +135,21 @@ class Roses(unittest.TestCase):
         self.deliver("1")
         self.assertTrue(all("Роза Пятигорск" in p["caption"]
                             for p in self.deliver("А на 2000 рублей?")[0][1]["media"]))
+
+    def test_yutsa_catalog_and_destination(self):
+        self.deliver("Добрый вечер! Мне нужны розы побыстрее")
+        events=self.deliver("Юца")
+        self.assertEqual(db.get_city(self.c),"Пятигорск")
+        self.assertTrue(all("Пятигорск" not in k["text"] for m,k in events if m=="sendMessage"))
+        self.assertIn("Юца",events[0][1]["text"])
+        self.assertEqual(events[1][0],"sendMediaGroup")
+        self.assertIn("Юца",self.deliver("Ещё")[-1][1]["text"])
+        self.assertEqual(brain._deliv_dest(self.c,self.city,"Сколько стоит доставка на Юцу?",[]),"Юца")
+        brain.start_new_order(self.c)
+        self.assertEqual(brain._client_town(self.c,self.city),self.city)
+
+    def test_nearby_names(self):
+        for phrase in ("Юца","на Юцу","в Юце","из Юцы"):
+            self.assertEqual(brain.catalog.match_city(phrase),self.city)
+        self.assertEqual(brain.catalog.match_city("Змейка"),"Минеральные Воды")
+        self.assertEqual(brain.catalog.match_city("в Ессентуки"),self.city)

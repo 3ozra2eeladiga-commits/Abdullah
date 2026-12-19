@@ -1634,7 +1634,7 @@ def _contacts(client):
 
 
 # Состояние ОДНОГО заказа: после отправленной заявки — сбрасываем, следующий заказ с нуля.
-ORDER_STATE_KEYS = ("rose_limit", "summary_sent", "neworder", "activeq", "hoursfix", "winq", "winok", "exacttime", "chosen", "addons", "pack", "cardtext", "cardstep", "nocard", "wantcard", "wantcard_text", "shown",
+ORDER_STATE_KEYS = ("delivery_town", "rose_limit", "summary_sent", "neworder", "activeq", "hoursfix", "winq", "winok", "exacttime", "chosen", "addons", "pack", "cardtext", "cardstep", "nocard", "wantcard", "wantcard_text", "shown",
                     "pickup_shop", "shop_said", "resumeq", "roses", "roseqty", "rosebq", "fl", "discount_ask", "said_chosen", "surprise", "noaddr", "notime", "nightorder", "placeq", "addr_extra", "addr_base",
                     "upsize", "asap", "draft", "lastq", "anyday", "lateask", "florist_note", "replace_note", "photo_item",
                     "delivq", "delivq_need", "ownref", "availq", "wish", "album_all", "photo_batch", "photo_retry")
@@ -2323,10 +2323,19 @@ DELIV_DEST_Q = ("Подскажу 🌸 Точную стоимость дост�
                 "Куда доставить? Напишите улицу и дом (или посёлок) — сразу передам флористу.")
 
 
+def _client_town(client, city):
+    place = db.get_setting(f"delivery_town:{client}")
+    return place if place and catalog.match_city(place) == city else city
+
+
 def _deliv_dest(client, city, incoming, history):
     """Куда доставка — для вопроса флористу о цене: посёлок рядом или адрес (из этого сообщения / черновика)."""
     msgs = [m["content"] for m in history if m["role"] == "user"] + [incoming or ""]
     town = city or ""
+    if catalog.nearby_town(incoming, city):
+        return catalog.nearby_town(incoming, city)
+    if _client_town(client, city) != city:
+        return _client_town(client, city)
     for c in config.city_list():
         for n in c.get("nearby", []) or []:
             if any(re.search(r"\b" + re.escape(n[:max(4, len(n) - 2)].lower()), m.lower()) for m in msgs):
@@ -3388,7 +3397,7 @@ def _city_rules():
             lines.append(f"     • ближе к городу {c['name']} (каталог «{c['name']}»): {', '.join(c['nearby'])};")
         lines.append("     Поставь метку [ГОРОД ...] ближайшего магазина по этому правилу.")
     lines.append("   - Настоящий город доставки (куда везём) запомни и запиши потом в заказ, "
-                 "даже если каталог — другого города.")
+                 "даже если каталог — другого города. Не называй клиенту город магазина вместо его населённого пункта.")
     lines.append(f"   - Совсем далёкий город{f' (не {region})' if region else ''} — уточни у коллег через [ВОПРОС].")
     return "\n".join(lines)
 
@@ -3727,13 +3736,13 @@ def _rose_menu(client, city, incoming, city_new):
         db.set_setting(f"roses:{client}", "роза")
         db.set_setting(f"fl:{client}", "роза")
         db.set_setting(f"photo_retry:{client}", ",".join(it["code"] for it in photos))
-        text = f"Розы · {city} 🌹 Цена под каждым фото за 1 шт. "
+        text = f"Розы · {_client_town(client, city)} 🌹 Цена под каждым фото за 1 шт. "
         text += (f"Какой сорт выбрать для {qty} шт.? Напишите номер фото." if qty else
                  "Напишите номер фото и сколько роз собрать.")
     elif more and pool:
         text = "Показала все подходящие сорта роз 🌹 Уточнить другие варианты у флориста?"
     else:
-        text = f"Сейчас не нашла подходящих фото роз в каталоге ({city}). Уточнить варианты у флориста?"
+        text = f"Сейчас не нашла подходящих фото роз в каталоге. Уточнить варианты у флориста?"
     db.add_message(client, "assistant", text)
     return Reply(text=text, city=city, photos=photos)
 
@@ -3899,6 +3908,7 @@ def respond(client, incoming, from_staff=False, quote=""):
         if city:
             db.set_city(client, city)
             city_new = True
+            db.set_setting(f"delivery_town:{client}", catalog.nearby_town(incoming, city))
             if menu:
                 # Номера старого альбома не относятся к новому меню городов.
                 for k in ("album_all", "shown", "photo_batch", "photo_retry", "cards_shown", "roses", "rosebq", "rose_limit"):
@@ -5116,12 +5126,7 @@ def respond(client, incoming, from_staff=False, quote=""):
             if asks_show and not city_new:
                 text = (DATE_NEED_AGAIN if already else DATE_NEED)
             else:
-                place = (incoming or "").strip(" .,!?")
-                if city_new and city.lower()[:5] not in place.lower() and 2 < len(place) < 30 and not re.search(r"\d", place):
-                    # назвали посёлок рядом («Ессентуки», «Змейка») — говорим, откуда доставим
-                    text = f"Отлично 🌸 {place[:1].upper() + place[1:]} — доставим из магазина в городе {city}. {DATE_ONLY_Q}"
-                else:
-                    text = DATE_ONLY_Q if not city_new else f"Отлично, {city} 🌸 {DATE_ONLY_Q}"
+                text = DATE_ONLY_Q if not city_new else f"Отлично, {_client_town(client, city)} 🌸 {DATE_ONLY_Q}"
             db.add_message(client, "assistant", text)
             return Reply(text=text, city=city)
     # ── Цветы с количеством / поштучно (любые цветы, см. F_STEMS) ───────────────────────────────────────────────

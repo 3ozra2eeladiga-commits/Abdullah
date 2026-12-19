@@ -720,7 +720,7 @@ def deliver(client, text, from_staff=False, quote=""):
         if reply.photos and not client.startswith("ig:") and not reply.order:
             if city_turn and reply.city:
                 try:
-                    _send_text(client, f"{reply.city} 🌸 Подбираю варианты.")
+                    _send_text(client, f"{brain._client_town(client, reply.city)} 🌸 Подбираю варианты.")
                 except Exception as exc:
                     log.warning("Подтверждение города: %s", type(exc).__name__)
             sent = _send_selection(client, reply.photos, before)

@@ -412,6 +412,15 @@ class Catalogs:
     def city_names(self):
         return list(self.by_city)
 
+    def nearby_town(self, text, city):
+        """Название для клиента. Выбор склада остаётся в match_city."""
+        conf = next((c for c in config.city_list() if c.get("name") == city), {})
+        for name, stem in zip(conf.get("nearby", []), conf.get("nearby_match", [])):
+            pattern = r"юц[ауеы]" if name == "Юца" else re.escape(stem) + r"[а-яё]*"
+            if re.search(r"\b" + pattern + r"\b", text or "", re.I):
+                return name
+        return ""
+
     def match_city(self, text):
         """Определяет, КАКОЙ МАГАЗИН (каталог) подходит под город из текста.
 
@@ -428,7 +437,7 @@ class Catalogs:
                 return name
         # Соседние города/посёлки → ближайший магазин
         for name in self.by_city:
-            if any(n.lower() in t for n in conf.get(name, {}).get("nearby_match", [])):
+            if self.nearby_town(t, name):
                 return name
         return None
 
