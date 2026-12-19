@@ -40,8 +40,8 @@ class Roses(unittest.TestCase):
     def test_screenshot(self):
         self.start()
         events = self.deliver("1")
-        self.assertEqual([x[0] for x in events],["sendMessage","sendMediaGroup","sendMessage"])
-        self.assertIn(self.city,events[0][1]["text"])
+        self.assertEqual([x[0] for x in events],["sendMediaGroup","sendMessage"])
+        self.assertIn(self.city,events[-1][1]["text"])
         self.assertEqual(db.get_city(self.c),self.city)
         self.assertFalse(db.get_setting("chosen:"+self.c))
         self.assertTrue(db.get_setting("asap:"+self.c))
@@ -59,7 +59,7 @@ class Roses(unittest.TestCase):
     def test_second_city(self):
         self.start()
         events=self.deliver("2")
-        self.assertTrue(all("Минеральные Воды" in p["caption"] for p in events[1][1]["media"]))
+        self.assertTrue(all("Минеральные Воды" in p["caption"] for p in events[0][1]["media"]))
         self.assertFalse(db.get_setting("chosen:"+self.c))
 
     def test_failed_album_repeat_digit(self):
@@ -91,7 +91,7 @@ class Roses(unittest.TestCase):
 
     def test_unknown_city_question(self):
         self.assertIn("какой город",self.deliver("Какие есть розы?")[0][1]["text"])
-        self.assertEqual(self.deliver("1")[1][0],"sendMediaGroup")
+        self.assertEqual(self.deliver("1")[0][0],"sendMediaGroup")
 
     def test_no_roses(self):
         self.start()
@@ -141,8 +141,8 @@ class Roses(unittest.TestCase):
         events=self.deliver("Юца")
         self.assertEqual(db.get_city(self.c),"Пятигорск")
         self.assertTrue(all("Пятигорск" not in k["text"] for m,k in events if m=="sendMessage"))
-        self.assertIn("Юца",events[0][1]["text"])
-        self.assertEqual(events[1][0],"sendMediaGroup")
+        self.assertIn("Юца",events[-1][1]["text"])
+        self.assertEqual(events[0][0],"sendMediaGroup")
         self.assertIn("Юца",self.deliver("Ещё")[-1][1]["text"])
         self.assertEqual(brain._deliv_dest(self.c,self.city,"Сколько стоит доставка на Юцу?",[]),"Юца")
         brain.start_new_order(self.c)
@@ -153,3 +153,65 @@ class Roses(unittest.TestCase):
             self.assertEqual(brain.catalog.match_city(phrase),self.city)
         self.assertEqual(brain.catalog.match_city("Змейка"),"Минеральные Воды")
         self.assertEqual(brain.catalog.match_city("в Ессентуки"),self.city)
+
+    def test_exact_photo_followup(self):
+        self.deliver("Добрый вечер! Мне нужны розы побыстрее")
+        first = self.deliver("1")[0][1]["media"]
+        self.assertTrue(all("Роза Пятигорск" in p["caption"] for p in first))
+        for t in ("Фото пришлете?", "Фото пришлёте?", "А где розы?", "Скиньте фотографии", "Пришлите фото, пожалуйста"):
+            again=self.deliver(t)[0][1]["media"]
+            self.assertEqual([x["media"] for x in first],[x["media"] for x in again])
+
+    def test_auto_retry_only_missing(self):
+        self.start()
+        groups=[]
+        def partial(method,**kw):
+            if method=="sendMediaGroup":
+                groups.append(kw["media"])
+                if len(groups)==1:
+                    return [{"message_id":1},{"message_id":2}]
+            return self.api(method,**kw)
+        self.call.side_effect=partial
+        events=self.deliver("1")
+        self.assertEqual(len(groups),2)
+        self.assertEqual(groups[0][2:],groups[1])
+        self.assertEqual(len(db.get_setting("album_all:"+self.c).split(",")),10)
+        self.assertFalse(db.get_setting("photo_retry:"+self.c))
+        self.assertNotIn("повторить",events[-1][1]["text"])
+
+    def test_retry_without_prompt(self):
+        self.start()
+        attempt=[]
+        def fail(method,**kw):
+            if method=="sendMediaGroup":
+                attempt.append(kw["media"])
+                if len(attempt)==1:
+                    return None
+            if method=="sendPhoto":
+                return None
+            return self.api(method,**kw)
+        self.call.side_effect=fail
+        self.deliver("1")
+        self.assertEqual(attempt[0],attempt[1])
+        self.assertEqual(len(db.get_setting("album_all:"+self.c).split(",")),10)
+
+    def test_only_prepared_photos(self):
+        self.start()
+        pool=self.pools[0][:12]
+        with patch.object(base.images,"cached_rose",side_effect=lambda it: b"cached" if it in pool else None):
+            self.deliver("1")
+        self.assertTrue(set(db.get_setting("photo_batch:"+self.c).split(",")) <= {x["code"] for x in pool})
+
+    def test_cache_survives_restart(self):
+        import tempfile
+        from bot import config,images
+        with tempfile.TemporaryDirectory() as folder, patch.object(config,"DB_PATH",folder+"/test.db"), \
+                patch.object(images,"Image",True),patch.dict(images._rose_photos,{},clear=True), \
+                patch.object(images,"jpeg_bytes",return_value=b"\xff\xd8image\xff\xd9") as get:
+            it=self.pools[0][0]
+            images.warm_roses([it])
+            images._rose_photos.clear()
+            images.warm_roses([it])
+            self.assertTrue(images.cached_rose(it))
+            get.assert_called_once()
+            self.assertIsNone(images.cached_rose(dict(it,images=["changed"])))

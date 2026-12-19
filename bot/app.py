@@ -92,6 +92,14 @@ def _send_selection(client, photos, before):
     except Exception as exc:
         log.warning("Не удалось отправить подборку: %s", type(exc).__name__)
         sent = []
+    if (len(sent) < len(photos) and db.get_setting(f"roses:{client}") == "роза"
+            and all(brain._is_piece_rose(it, db.get_city(client)) for it in photos)):
+        # Повторяем только недоставленные позиции. Уже отправленные номера сохраняются.
+        retry = [it for it in photos if it["code"] not in sent]
+        try:
+            sent = sent + _send_album(client, retry)
+        except Exception as exc:
+            log.warning("Повтор фото роз: %s", type(exc).__name__)
     missing = [it["code"] for it in photos if it["code"] not in sent]
     if missing:
         db.set_setting(f"photo_retry:{client}", ",".join(missing))
@@ -722,7 +730,7 @@ def deliver(client, text, from_staff=False, quote=""):
         album = len(reply.photos) >= 2 and not client.startswith("ig:") and not reply.order
         media_sent = False
         if reply.photos and not client.startswith("ig:") and not reply.order:
-            if city_turn and reply.city:
+            if city_turn and reply.city and not brain._is_piece_rose(reply.photos[0], reply.city):
                 try:
                     _send_text(client, f"{brain._client_town(client, reply.city)} 🌸 Подбираю варианты.")
                 except Exception as exc:
@@ -835,14 +843,23 @@ def on_more(client):
     for k in ("shown", "seen"):
         seen |= {c for c in (db.get_setting(f"{k}:{client}") or "").split(",") if c}
     query = brain._catalog_query(db.history(client, 60)) or "популярные букеты"
-    items = [it for it in cc.relevant_items(query, limit=90, bouquets_only=True) if it["code"] not in seen][:5]
-    if not items and not brain.catalog_budget(query):
+    roses = db.get_setting(f"roses:{client}") == "роза" and not db.get_setting(f"chosen:{client}")
+    if roses:
+        qty = int(db.get_setting(f"roseqty:{client}") or 0)
+        limit = int(db.get_setting(f"rose_limit:{client}") or 0)
+        items = brain._mixed_prices(brain._ready_roses([it for it in _rose_items(city) if it["code"] not in seen
+                    and (it.get("stock") is None or it["stock"] >= qty)
+                    and (not limit or it["price"] * max(qty,1) <= limit)]), limit=5)
+    else:
+        items = [it for it in cc.relevant_items(query, limit=90, bouquets_only=True) if it["code"] not in seen][:5]
+    if not roses and not items and not brain.catalog_budget(query):
         items = [it for it in cc.relevant_items("популярные букеты", limit=60, bouquets_only=True)
                  if it["code"] not in seen][:5]
     if not items:
         return "Новых вариантов не нашлось — клиенту уже показали всё подходящее."
     with _client_locks[client]:
-        text = "Вот ещё варианты от флориста 🌸 Какой нравится? Ответьте «этот» на фото."
+        text = ("Вот ещё сорта роз 🌹 Цена за 1 шт. Напишите номер фото и количество." if roses else
+                "Вот ещё варианты от флориста 🌸 Какой нравится? Ответьте «этот» на фото.")
         if not client.startswith("ig:"):
             before = {k: db.get_setting(f"{k}:{client}") or "" for k in ("shown", "seen")}
             sent = _send_selection(client, items, before)
@@ -2195,6 +2212,9 @@ def health():
     by_city = ", ".join(f"{name}: {len(c.by_code)}" for name, c in catalog.by_city.items())
     by_city += " | " + ", ".join(f"{name}: {'проверка' if c.stale else 'обновлено'} ({c.failed_sections} ошибок)" for name,c in catalog.by_city.items())
     by_city += f" | Очередь Telegram: {len(db.settings_like('outbox:%'))}"
+    by_city += " | Фото роз: " + ", ".join(
+        f"{city} {sum(bool(images.cached_rose(it)) for it in items)}/{len(items)}"
+        for city in catalog.city_names for items in [_rose_items(city)])
     diag = "".join(f"\n{k}: {v}" for k, v in llm.DIAG.items())
     return f"Бот работает. Версия: {VERSION}\nТоваров в каталоге — {by_city}{diag}"
 
@@ -2278,6 +2298,29 @@ def shield_text():
     return "\n".join(lines)
 
 
+def _rose_items(city):
+    return [it for it in brain._piece_flowers(city,"роза",limit=None)
+            if brain.ROSE_WORD_RE.search(it["title"]) and it["price"]>0]
+
+
+def _warm_roses():
+    try:
+        # Чередуем города и ценовые категории, чтобы первый альбом был готов быстрее.
+        queues = []
+        for city in catalog.city_names:
+            items = _rose_items(city)
+            first = brain._mixed_prices(items)
+            queues.append(first+[it for it in items if it not in first])
+        images.warm_roses([q[i] for i in range(max(map(len,queues),default=0)) for q in queues if i<len(q)])
+    except Exception:
+        log.exception("Не удалось подготовить фото роз")
+
+
+def _initial_catalog():
+    catalog.refresh()
+    _warm_roses()
+
+
 def _catalog_watch_loop():
     """Каталог пустой (сайт магазина не ответил при запуске, например после перезагрузки сервера) —
     пробуем снова каждые 2 минуты, не дожидаясь первого клиента. Плюс плановое обновление раз в час."""
@@ -2289,6 +2332,7 @@ def _catalog_watch_loop():
                 catalog.refresh()
             else:
                 catalog.ensure_fresh()
+            _warm_roses()
         except Exception as e:
             log.warning("Каталог: повторная загрузка не удалась: %s", e)
 
@@ -2297,7 +2341,7 @@ def main():
     _disable_windows_quick_edit()
     # каталог грузим в фоне: раньше сервер ждал его 3–4 минуты после каждого обновления, и тур (панорамы, видео) это время не открывался
     threading.Thread(target=telegram_bot.retry_orders, daemon=True).start()
-    threading.Thread(target=catalog.refresh, daemon=True).start()
+    threading.Thread(target=_initial_catalog, daemon=True).start()
     threading.Thread(target=_daily_loop, daemon=True).start()
     threading.Thread(target=_catalog_watch_loop, daemon=True).start()
     threading.Thread(target=qa_resume_after_restart, daemon=True).start()

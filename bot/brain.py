@@ -17,7 +17,7 @@ import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from . import config, db, llm
+from . import config, db, llm, images
 from . import catalog as catalog_mod
 from .catalog import CARD_RE, catalog
 from .catalog import _budget as catalog_budget
@@ -3719,6 +3719,19 @@ def _rose_request(t):
         r"кроме\s+роз|открытк|жалоб|завял|отмен|заказ\s*№|флорист|оператор", t, re.I)
 
 
+def _rose_photos_requested(text):
+    """После выбора города «Фото пришлёте?» означает фото тех же сортов."""
+    if re.search(r"без фото|не (?:надо|нуж|хочу|присыл|отправ|показы)|букет|открытк|корзин|коробк|\d", text, re.I):
+        return False
+    return bool(re.search(r"\b(?:фото\w*|фотк\w*|снимк\w*|картинк\w*|альбом\w*)\b",text,re.I)
+                or re.fullmatch(r"\W*(?:а |ну )?(?:где (?:же )?розы|что есть|какие есть|покажите|покажи|пришлите|скиньте)\W*",text,re.I))
+
+
+def _ready_roses(items):
+    ready = [it for it in items if images.cached_rose(it)]
+    return ready if len(ready)>=3 else items
+
+
 def _rose_menu(client, city, incoming, city_new):
     if db.get_setting(f"chosen:{client}") or db.get_pending_order(client) or db.get_setting(f"cardstep:{client}"):
         return
@@ -3728,7 +3741,7 @@ def _rose_menu(client, city, incoming, city_new):
         db.del_setting(f"roseqty:{client}")
         db.del_setting(f"fl:{client}")
         return
-    retry = mode and (_PHOTO_MISSING.search(incoming) or (
+    retry = mode and (_PHOTO_MISSING.search(incoming) or _rose_photos_requested(incoming) or (
         re.fullmatch(r"\s*[12]\s*", incoming) and db.get_setting(f"photo_retry:{client}")
         and not db.get_setting(f"album_all:{client}")))
     more = mode and re.fullmatch(r"\W*(?:а |покажите? )?(?:ещ[её]|другие)(?: сорта| варианты| розы)?\W*", incoming, re.I)
@@ -3768,13 +3781,15 @@ def _rose_menu(client, city, incoming, city_new):
     if retry:
         codes = db.get_setting(f"photo_retry:{client}") or db.get_setting(f"photo_batch:{client}") or ""
         photos = [pool[c] for c in codes.split(",") if c in pool]
+        if not photos:
+            photos = _mixed_prices(_ready_roses(list(pool.values())))
     else:
         seen = set((db.get_setting(f"album_all:{client}") or "").split(",")) if more else set()
-        photos = _mixed_prices([it for code, it in pool.items() if code not in seen])
+        photos = _mixed_prices(_ready_roses([it for code, it in pool.items() if code not in seen]))
     _add_user_once(client, incoming)
     db.del_setting(f"lastq:{client}")
+    db.set_setting(f"roses:{client}", "роза")
     if photos:
-        db.set_setting(f"roses:{client}", "роза")
         db.set_setting(f"fl:{client}", "роза")
         db.set_setting(f"photo_retry:{client}", ",".join(it["code"] for it in photos))
         text = f"Розы · {_client_town(client, city)} 🌹 Цена под каждым фото за 1 шт. "
@@ -4068,7 +4083,8 @@ def respond(client, incoming, from_staff=False, quote=""):
         return Reply(text=text, city=None)
     if last_q:
         db.del_setting(f"lastq:{client}")
-    if not from_staff and (not quote or _PHOTO_MISSING.search(incoming)) and city:
+    if not from_staff and city and (not quote or _PHOTO_MISSING.search(incoming)
+            or (db.get_setting(f"roses:{client}") == "роза" and _rose_photos_requested(incoming))):
         roses = _rose_menu(client, city, incoming, city_new)
         if roses:
             return roses

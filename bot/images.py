@@ -87,3 +87,75 @@ def numbered_jpeg_bytes(data, n):
 def public_url(item):
     """Ссылка на jpg-версию фото на нашем сервере (её отдаёт app.py)."""
     return f"{config.PUBLIC_BASE_URL}/img/{item['code']}.jpg"
+
+
+# Только публичные товарные фото. Ключ — полный URL, так что смена фото на сайте
+# не оставляет прежний снимок у товара с тем же кодом.
+_rose_photos = {}
+
+
+def cached_rose(item):
+    urls = item.get("images") or []
+    return _rose_photos.get(urls[0]) if urls else None
+
+
+def warm_roses(items):
+    """Фоновая загрузка после синхронизации, без ожидания сообщения клиента."""
+    import hashlib
+    import tempfile
+    from pathlib import Path
+    from concurrent.futures import ThreadPoolExecutor
+
+    if Image is None:
+        return
+    sources = {it["images"][0]:it["images"][:2] for it in items if it.get("images")}
+    if not sources:
+        return
+    folder = None
+    if config.DB_PATH != ":memory:":
+        try:
+            folder = Path(config.DB_PATH).resolve().parent / ".rose-photos"
+            folder.mkdir(mode=0o700,exist_ok=True)
+        except OSError:
+            folder = None
+    def path(url):
+        return folder / (hashlib.sha256(url.encode()).hexdigest()+".jpg")
+
+    for url in list(_rose_photos):
+        if url not in sources:
+            _rose_photos.pop(url,None)
+    if folder:
+        keep = {path(url) for url in sources}
+        for url in sources:
+            if url not in _rose_photos:
+                try:
+                    data = path(url).read_bytes()
+                    if data.startswith(b"\xff\xd8") and data.endswith(b"\xff\xd9"):
+                        _rose_photos[url] = data
+                except OSError:
+                    pass
+        for file in folder.glob("*.jpg"):
+            if file not in keep and len(file.stem)==64:
+                try:
+                    file.unlink()
+                except OSError:
+                    pass
+
+    def prepare(key):
+        for url in sources[key]:
+            try:
+                data = jpeg_bytes(url)
+            except Exception:
+                continue
+            _rose_photos[key] = data
+            if folder:
+                try:
+                    with tempfile.NamedTemporaryFile(dir=folder,delete=False) as tmp:
+                        tmp.write(data)
+                    os.replace(tmp.name,path(key))
+                except OSError:
+                    pass
+            break
+
+    with ThreadPoolExecutor(max_workers=3,thread_name_prefix="rose-cache") as pool:
+        list(pool.map(prepare,[url for url in sources if url not in _rose_photos]))

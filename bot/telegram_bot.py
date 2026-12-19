@@ -137,6 +137,9 @@ def send_client_album(client, items, start=0):
         sent.append(code)
 
     def prepare(item):
+        cached = images.cached_rose(item) if images.Image is not None else None
+        if cached:
+            return cached
         for url in item.get("images", [])[:2]:
             try:
                 return images.jpeg_bytes(url) if images.Image is not None else url
@@ -146,11 +149,13 @@ def send_client_album(client, items, start=0):
 
     # Прогреваем кеш jpeg_bytes параллельно, нумеруем только доступные изображения.
     items = items[:10]
-    jobs = [_album_downloads.submit(prepare, item) for item in items]
+    available = [images.cached_rose(it) if images.Image is not None else None for it in items]
+    jobs = { _album_downloads.submit(prepare, it):i for i,it in enumerate(items) if not available[i] }
     done, waiting = wait(jobs, timeout=9)
     for job in waiting:
         job.cancel()
-    available = [job.result() if job in done else None for job in jobs]
+    for job in done:
+        available[jobs[job]] = job.result()
     originals = []
     delayed = []
     for item, ready in zip(items, available):
