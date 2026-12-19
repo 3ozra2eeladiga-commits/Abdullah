@@ -165,3 +165,16 @@ class Checkout(unittest.TestCase):
         self.assertIn("повторить итог", self.say("с 20 до 22"))
         self.assertFalse(db.get_setting("summary_sent:"+self.c))
         self.staff.assert_not_called()
+
+    def test_urgent_hour_in_both_cities(self):
+        self.assertIn("через час после оплаты", b.URGENT_TIME)
+        for city, close in ((CITY, 22), ("Минеральные Воды", 20)):
+            now = b.datetime.datetime(2026, 12, 19, close - 2, 30, tzinfo=b._MSK)
+            with patch.object(b.datetime, "datetime", wraps=b.datetime.datetime) as clock:
+                clock.now.return_value = now
+                self.assertEqual(b._last_slot_today(city), now + b.datetime.timedelta(hours=1))
+                clock.now.return_value = now + b.datetime.timedelta(minutes=30)
+                self.assertEqual(b._last_slot_today(city).hour, close)
+                clock.now.return_value = now + b.datetime.timedelta(minutes=31)
+                self.assertIsNone(b._last_slot_today(city))
+                self.assertIsNotNone(b._last_slot_today(city, pickup=True))
