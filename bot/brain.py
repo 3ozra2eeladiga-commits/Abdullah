@@ -1637,7 +1637,7 @@ def _contacts(client):
 
 
 # Состояние ОДНОГО заказа: после отправленной заявки — сбрасываем, следующий заказ с нуля.
-ORDER_STATE_KEYS = ("net_limit", "total_search", "fare_quote", "fare", "delivery_town", "rose_options", "rose_except", "rose_length", "rose_colors", "rose_limit", "summary_sent", "neworder", "activeq", "hoursfix", "winq", "winok", "exacttime", "chosen", "addons", "pack", "cardtext", "cardstep", "nocard", "wantcard", "wantcard_text", "shown",
+ORDER_STATE_KEYS = ("closed_buds", "net_limit", "total_search", "fare_quote", "fare", "delivery_town", "rose_options", "rose_except", "rose_length", "rose_colors", "rose_limit", "summary_sent", "neworder", "activeq", "hoursfix", "winq", "winok", "exacttime", "chosen", "addons", "pack", "cardtext", "cardstep", "nocard", "wantcard", "wantcard_text", "shown",
                     "pickup_shop", "shop_said", "resumeq", "roses", "roseqty", "rosebq", "fl", "discount_ask", "said_chosen", "surprise", "noaddr", "notime", "nightorder", "placeq", "addr_extra", "addr_base",
                     "upsize", "asap", "draft", "lastq", "anyday", "lateask", "florist_note", "replace_note", "photo_item",
                     "delivq", "delivq_need", "ownref", "availq", "wish", "album_all", "photo_batch", "photo_retry")
@@ -4184,6 +4184,11 @@ def respond(client, incoming, from_staff=False, quote=""):
     if from_staff:
         return _respond(client, incoming, from_staff, quote)
     old = db.get_city(client)
+    if not db.get_setting(f"cardstep:{client}") and not re.search(r"открытк|текст для",incoming,re.I):
+        if re.search(r"не (?:только |нужны |обязательно )?закрыт\w* бутон|можно (?:и )?(?:открыт|раскры)|лучше раскрыт|отмен\w* пожелание",incoming,re.I):
+            db.del_setting(f"closed_buds:{client}")
+        elif re.search(r"(?:только |нужны |хочу |прошу )?(?:закрыт|нераскрывш|нераскрыт)\w* бутон\w*|бутон\w* (?:только )?закрыт\w*",incoming,re.I):
+            db.set_setting(f"closed_buds:{client}","1")
     if not quote and not old and not db.get_setting(f"cardstep:{client}"):
         previous = _last_bot_text(client, "")
         question = ""

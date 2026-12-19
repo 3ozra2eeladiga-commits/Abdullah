@@ -167,3 +167,18 @@ class City(unittest.TestCase):
             self.assertIn("изменились",b._size_choice(self.c,P,"11А"))
             b.start_new_order(self.c)
             self.assertIsNone(b._size_choice(self.c,P,"11А"))
+
+    def test_buds(self):
+        with patch.object(b,"_respond",return_value=b.Reply(text="Принято")):
+            b.respond(self.c,"Только закрытые бутоны")
+            self.assertTrue(db.get_setting("closed_buds:"+self.c))
+            b.respond(self.c,"Можно и раскрытые")
+            self.assertFalse(db.get_setting("closed_buds:"+self.c))
+            b.respond(self.c,"Хочу закрытые бутоны")
+            b.start_new_order(self.c)
+            self.assertFalse(db.get_setting("closed_buds:"+self.c))
+            b.respond(self.c,"Текст открытки — только закрытые бутоны")
+            self.assertFalse(db.get_setting("closed_buds:"+self.c))
+        order={"_closed_buds":True,"товары":[],"город":P}
+        oid=db.save_order(self.c,order)
+        self.assertIn("только закрытые бутоны",base.app._format_order(oid,self.c,b.Reply(order=order)))

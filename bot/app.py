@@ -239,6 +239,8 @@ def _format_order(order_id, client, reply):
     if extra:
         lines.append(f"   ➕ {'Собрать ПЫШНЕЕ: добавить цветов на' if extra > 0 else 'Собрать СКРОМНЕЕ: на'} "
                      f"{abs(extra)} ₽{'' if extra > 0 else ' меньше'}")
+    if o.get("_closed_buds"):
+        lines.append("🌹 Пожелание клиента — только закрытые бутоны")
     if given(o.get("упаковка")):
         lines.append(f"   🎀 Упаковка: {val(o['упаковка'])}")
     lines.append(f"   💰 Сумма товаров: {val(o.get('сумма_товаров'))} ₽")
@@ -795,6 +797,8 @@ def deliver(client, text, from_staff=False, quote=""):
                 db.set_setting(f"lastq:{client}", prompt)
                 db.add_message(client, "assistant", prompt)
                 reply = brain.Reply(text=prompt, city=reply.city)
+        if reply.order:
+            reply.order["_closed_buds"] = bool(db.get_setting(f"closed_buds:{client}"))
         order_id = db.save_order(client, reply.order) if reply.order else None
         if order_id:
             brain._remember_sent_items(reply.order, client)
@@ -896,6 +900,7 @@ def deliver(client, text, from_staff=False, quote=""):
             photo = images.public_url(it) if config.PUBLIC_BASE_URL else (it.get("images") or [None])[0]
             _avail_request(client, photo,
                            f"🔎 Клиент выбрал: {it['title']} — {it['price']} ₽\n"
+                           + ("🌹 Пожелание клиента — только закрытые бутоны\n" if db.get_setting(f"closed_buds:{client}") else "")
                            + (f"‼️ {reply.avail_note}\n" if reply.avail_note else "")
                            + "Проверьте наличие (бот пока собирает данные)",
                            {"item": it["code"], "title": it["title"], "card": False, "q": "есть в наличии?", "n": 0})
