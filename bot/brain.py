@@ -2157,7 +2157,8 @@ NO_TO_PHONE_RE = re.compile(r"нет\s+(?:номера|телефона)\s+по�
                             r"не\s+знаю\s+(?:е[её]|его)?\s*(?:номер|телефон)|(?:номер|телефон)\w*\s+(?:е[её]|его|получател\w*)\s+"
                             r"(?:не\s+знаю|нет|не\s+дам|не\s+скажу|не\s+хочу)|только\s+адрес|"
                             r"не\s+(?:хочу|буду|могу)\s+\w+\s+(?:е[её]\s+|его\s+)?(?:номер|телефон)\w*\s+(?:получател|е[её]\b|его\b)", re.I)
-NO_ADDR_RE = re.compile(r"нет\s+(?:е[её]\s+|его\s+)?адреса|не\s+знаю\s+(?:е[её]\s+|его\s+)?адрес|адрес\w*\s+(?:не\s+знаю|нет)|"
+NO_ADDR_RE = re.compile(r"^(?:адрес )?(?:уточнить|уточните|узнать|узнайте) (?:адрес )?у получателя[.! ]*$|"
+                        r"нет\s+(?:е[её]\s+|его\s+)?адреса|не\s+знаю\s+(?:е[её]\s+|его\s+)?адрес|адрес\w*\s+(?:не\s+знаю|нет)|"
                         r"без\s+адреса|только\s+(?:номер|телефон)", re.I)
 # «Нет адреса и времени, только телефон» / «можете узнать время и адрес у получателя?»
 NO_ADDR_TIME_RE = re.compile(r"нет\s+(?:ни\s+)?адреса\s*,?\s*(?:и|ни)\s+врем|нет\s+(?:ни\s+)?времени\s*,?\s*(?:и|ни)\s+адрес|"
@@ -2262,8 +2263,15 @@ def _phone_was_given(order_value, client_text):
     return digits[-7:] in client_digits
 
 
-PACK_Q = ("Упаковка: простая — {free} (бесплатно) или поинтереснее — пышная, красивая, от {price} ₽? "
-          "Ответьте «простая» или «поинтереснее» 🎀")
+PACK_Q = "Упаковка:"
+
+
+def _pack_options(total):
+    price = _lush_price(total)
+    return (f"{PACK_Q} вместе с цветами 🎀\n"
+            f"Простая ({_pack_free()}) — {_rub(total)}\n"
+            f"Пышная (+{_rub(price)}) — {_rub(total + price)}\n"
+            "Какая подойдёт — простая или пышная?")
 
 
 def _pack_cfg():
@@ -2492,7 +2500,7 @@ def _stock_answer(items):
 
 QUESTION_LIKE_RE = re.compile(r"\?\s*$|^\W*(?:как|когда|сколько|можно|а\s+если|где|почему|зачем|есть\s+ли|что\s+(?:если|будет|можно))\b", re.I)
 NO_TEXT_RE = re.compile(r"^\W*(?:(?:нет|не\s+надо|не\s+нужно)\W*)?(?:без\s+текст\w*|без\s+надпис\w*|текст\s+не\s+нуж\w*|ничего\s+не\s+пиш\w*|не\s+надо\s+пис\w*|ничего|ни\s*какой(?:\s+пока)?|не\s+какой(?:\s+пока)?|никак\w*\s+не\s+надо)\W*$", re.I)
-NO_CARD_AT_ALL_RE = re.compile(r"без\s+открытк|открытк\w*\s+не\s+нуж|не\s+нужн\w*\s+открытк", re.I)
+NO_CARD_AT_ALL_RE = re.compile(r"^(?:убрать|уберите|отменить|отмените) открытку[.! ]*$|без\s+открытк|открытк\w*\s+не\s+нуж|не\s+нужн\w*\s+открытк", re.I)
 CARD_PICK_Q = "Выберите открытку — ответьте «эту» на фото. Текст «{text}» напишем на ней 🌸"
 
 
@@ -2628,7 +2636,7 @@ def _order_missing(o, client_text):
     # Поштучные цветы — спрашиваем упаковку (бесплатная или пышная за доплату). Траур — не спрашиваем.
     pieces = _pieces_total(o)
     if pieces and not o.get("_упаковка_выбрана") and not re.search(r"похорон|траур|помин|кладбищ", client_text or "", re.I):
-        return PACK_Q.format(free=_pack_free(), price=min(int(p) for _l, p in (_pack_cfg().get("lush") or [[None, 0]])))
+        return _pack_options(pieces)
     return None
 
 # ИИ иногда «доигрывает» диалог за клиента. Обрезаем ответ на первой выдуманной реплике клиента.
@@ -2925,6 +2933,7 @@ def _apply_client_state(order, client, city):
         c_w = str(order.get("комментарий") or "").strip()
         if wish not in c_w:
             order["комментарий"] = (c_w + "; " if c_w else "") + f"‼️ Пожелание к букету: {wish}"
+    order["_call_before"] = bool(db.get_setting(f"call_before:{client}"))
     pack = db.get_setting(f"pack:{client}") or ""
     order["товары"] = [it for it in order["товары"] if not (isinstance(it, dict) and not it.get("код")
                                                             and re.search(r"упаковк", str(it.get("название") or ""), re.I))]
@@ -3440,6 +3449,8 @@ def _order_summary(o):
     me = person(o.get("заказчик"))
     card = str(o.get("открытка") or "").strip()
     lines = ["Отлично, всё записала 🌸", "\n".join(items), how]
+    if not pickup_o and o.get("_call_before"):
+        lines.append("Пожелания курьеру\nПозвонить перед выездом")
     contacts = []
     if me and _meaningful(me):
         contacts.append(f"{'Заберёт' if pickup_o else 'Заказчик'} — {me}")
@@ -4303,6 +4314,9 @@ def respond(client, incoming, from_staff=False, quote=""):
     if from_staff:
         return _respond(client, incoming, from_staff, quote)
     old = db.get_city(client)
+    if (not quote and not db.get_setting(f"cardstep:{client}") and
+            re.fullmatch(r"(?:мне |нужен )?только букет(?:,? пожалуйста)?[.! ]*", incoming.strip(), re.I)):
+        incoming = "Только букет, без открытки"
     detail = _delivery_detail(client,old,incoming)
     if detail:
         return detail
@@ -5346,9 +5360,23 @@ def _respond(client, incoming, from_staff=False, quote=""):
         if not db.get_setting(f"cardstep:{client}"):
             pend0 = db.get_pending_order(client)
             if pend0:                            # итог уже был — показываем его заново, без открытки
+                before_count = len(pend0.get("товары") or [])
                 pend0["товары"] = [it for it in pend0.get("товары") or []
                                    if not CARD_RE.search(str(it.get("название") or ""))]
-                db.set_pending_order(client, _apply_client_state(pend0, client, city))
+                had_card = len(pend0["товары"]) < before_count
+                pend0 = _apply_client_state(pend0, client, city)
+                db.set_pending_order(client, pend0)
+                if had_card and re.fullmatch(r"(?:только букет, )?(?:без открытки|открытка не нужна|не нужна открытка|(?:убрать|уберите|отменить|отмените) открытку)[.! ]*", incoming.strip(), re.I):
+                    users = "\n".join(m["content"] for m in db.history(client, 1000) if m["role"] == "user")
+                    missing = _order_missing(pend0, users)
+                    if missing:
+                        text = f"Убрала открытку 🌸 Товары — {_rub(pend0['сумма_товаров'])}.\n\n{missing}"
+                        db.set_setting(f"lastq:{client}", missing)
+                    else:
+                        text = "Убрала открытку.\n\n" + _order_summary(pend0)
+                        db.del_setting(f"lastq:{client}")
+                    db.add_message(client, "assistant", text)
+                    return Reply(text=text, city=city)
     # Всё, что клиент сообщил (в любом порядке), копим в черновике заказа — чтобы потом НИЧЕГО не переспрашивать.
     if not from_staff and city and any(m["role"] == "assistant" for m in db.history(client, 6)):
         _update_draft(client, city, incoming,
@@ -5466,7 +5494,7 @@ def _respond(client, incoming, from_staff=False, quote=""):
             incoming = "Магазин для самовывоза выбран, продолжаем оформление."
             card_done = True
     # Ответ на вопрос об упаковке («обычная» / «пышная») — запоминаем и сразу дальше: итог или недостающее.
-    if not from_staff and not card_done and last_q.startswith(PACK_Q.split("{")[0]):
+    if not from_staff and not card_done and last_q.startswith(PACK_Q):
         lush = re.search(r"пышн|красив|нарядн|\bда\b|дорог|интересн|поинтерес|покрасив|получше", incoming or "", re.I)
         free = re.search(r"обычн|бесплат|пл[её]нк|лент|прозрач|\bнет\b|не\s*нуж|\bбез\b|прост", incoming or "", re.I)
         if lush or free:
@@ -6942,7 +6970,7 @@ def _respond(client, incoming, from_staff=False, quote=""):
                 db.set_setting(f"lastq:{client}", "Сколько штук нужно? 🌸")
             else:
                 db.set_setting(f"qty:{client}", qty)
-                pq = PACK_Q.format(free=_pack_free(), price=_lush_price(total))
+                pq = _pack_options(total)
                 reply.text = f"{ch_it['title']}: {qty} шт. × {ch_it['price']} ₽ = {_rub(total)} 🌸\n\n{pq}"
                 db.set_setting(f"lastq:{client}", pq)
             reply.photos = []

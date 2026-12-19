@@ -201,3 +201,61 @@ class Checkout(unittest.TestCase):
                 self.assertIsNone(b._last_slot_today(city))
                 self.assertIsNotNone(b._last_slot_today(city, pickup=True))
 
+    def test_recipient_address(self):
+        db.add_message(self.c,"assistant",b.ADDRESS_Q)
+        db.set_setting("lastq:"+self.c,b.ADDRESS_Q)
+        r=b.respond(self.c,"Уточнить у получателя")
+        self.assertIn("Адрес узнаем у получателя",r.text)
+        self.assertTrue(db.get_setting("noaddr:"+self.c))
+        self.assertFalse(db.get_setting("notime:"+self.c))
+
+    def test_shop_aliases(self):
+        shops=b._pickup_shops(CITY)
+        self.assertIn("Украинская",b._shop_in("на Квартале",shops)[0])
+        self.assertIn("Орджоникидзе",b._shop_in("на Ромашке",shops)[0])
+
+    def test_bouquet_only(self):
+        db.del_setting("nocard:"+self.c)
+        db.add_message(self.c,"assistant","Открытку добавим?")
+        r=b.respond(self.c,"Только букет, пожалуйста")
+        self.assertTrue(db.get_setting("nocard:"+self.c))
+        self.assertNotIn("Открытку добавим",r.text)
+
+    def test_remove_card_summary(self):
+        db.add_message(self.c,"user","завтра с 14 до 15")
+        self.order["время"]="с 14:00 до 15:00"
+        db.del_setting("nocard:"+self.c)
+        self.order["товары"].append({"название":"Открытка","сумма":100,"кол-во":1})
+        self.order.update(открытка="Поздравляю",сумма_товаров=2100)
+        db.set_setting("cardtext:"+self.c,"Поздравляю")
+        db.set_pending_order(self.c,self.order)
+        db.add_message(self.c,"assistant",b._order_summary(self.order))
+        r=b.respond(self.c,"Уберите открытку")
+        self.assertIn("2 000 ₽",r.text)
+        self.assertTrue(r.text.endswith(b._order_summary(db.get_pending_order(self.c))))
+        o=db.get_pending_order(self.c)
+        self.assertEqual(o["сумма_товаров"],2000)
+        self.assertNotIn("Поздравляю",app._format_order(1,self.c,b.Reply(order=o)))
+        self.assertNotIn("Поздравляю",r.text)
+
+    def test_pack_totals(self):
+        self.order["время"]="с 14:00 до 15:00"
+        self.order["_открытка_подтверждена"]=True
+        with patch.object(b,"_pieces_total",return_value=2000):
+            q=b._order_missing(self.order," ".join(self.msgs)+" с 14 до 15")
+            self.assertIn("2 000 ₽",q)
+            self.assertIn("2 240 ₽",q)
+
+    def test_courier_block(self):
+        db.set_setting("call_before:"+self.c,"1")
+        o=b._apply_client_state(self.order,self.c,CITY)
+        self.assertIn("\n\nПожелания курьеру\nПозвонить перед выездом\n\n",b._order_summary(o))
+        self.assertNotIn("курьеру",b._order_summary(dict(o,получение="самовывоз")))
+
+    def test_card_removed_before_time(self):
+        self.order["товары"].append({"название":"Открытка","сумма":100})
+        db.set_pending_order(self.c,self.order)
+        r=b.respond(self.c,"Без открытки")
+        self.assertIn("2 000 ₽",r.text)
+        self.assertIn("интервал",r.text)
+        self.assertNotIn("Всё верно?",r.text)
