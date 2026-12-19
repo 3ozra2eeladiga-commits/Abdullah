@@ -149,3 +149,32 @@ class Delivery(unittest.TestCase):
                     self.assertEqual(r.avail_item,item)
                 else:
                     self.assertFalse(db.get_setting("chosen:"+c))
+
+    def test_evening_shared(self):
+        for t in ("с 8 до 10 вечера","с восьми до десяти вечера","с 8 до десяти вечера"):
+            self.assertEqual(b._time_span(b._spoken_money_time(t)),(1200,1320))
+        self.assertEqual(b._time_span("с 8 утра до 10 вечера"),(480,1320))
+        self.assertEqual(b._time_span("с 8 до 10"),(480,600))
+        self.assertIn("20:00–22:00",b.respond(self.client,"с 8 до 10 вечера").text)
+
+    def test_partial_window(self):
+        c=self.client
+        answer=b.respond(c,"с 18 до 23").text
+        self.assertIn("с 18:00 до 22:00",answer)
+        self.assertIn("Подойдёт?",answer)
+        self.assertFalse(db.get_setting("winok:"+c))
+        b.respond(c,"да")
+        self.assertEqual(db.get_setting("winok:"+c),"с 18:00 до 22:00")
+        self.assertIn("с 08:00 до 11:00",b.respond(c,"с 7 до 11").text)
+        b.respond(c,"нет")
+        self.assertFalse(db.get_setting("winok:"+c))
+
+    def test_address_requote(self):
+        c = self.client
+        db.set_setting("chosen:"+c, "abc")
+        self.assertNotIn("пересчит", b.respond(c,"ул. Лесная 10").text)
+        self.assertIn("пересчит", b.respond(c,"ул. Лесная 12").text)
+        self.assertNotIn("пересчит", b.respond(c,"ул. Лесная 12").text)
+        oid = db.save_order(c,{"получение":"доставка","адрес":"ул. Лесная 12"})
+        self.assertIn("пересчит", b._apply_order_edit(c,PYT,oid,"адрес","ул. Лесная 14").text)
+        self.assertNotIn("пересчит", b._apply_order_edit(c,PYT,oid,"адрес","ул. Лесная 14").text)

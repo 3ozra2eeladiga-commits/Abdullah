@@ -940,6 +940,9 @@ def _span_match(text):
                 match.group().strip() == t.strip(" .!?") or
                 re.search(r"\b(?:доставк[ауи]|доставить|привезти|время|интервал|завтра|сегодня)\s*[:,]?\s*$", before)):
             continue
+        # «с 8 до 10 вечера» — общий период. Явное «утра» сохраняем.
+        if not period and period2 == "вечера" and 1 <= int(h) < int(h2) < 12:
+            period = period2
         result = match, (minutes(h, m, period), minutes(h2, m2, period2))
     return result
 
@@ -3232,6 +3235,12 @@ def _edit_value(field, text):
     return ""
 
 
+def _address_warning(old, new):
+    if old and str(old).strip().casefold() != new.strip().casefold():
+        return "\nПо новому адресу нужно пересчитать стоимость доставки. Сумму уточнит флорист."
+    return ""
+
+
 def _apply_order_edit(client, city, order_id, field, value):
     """Изменение в отправленном заказе: правим заказ, флористу — уведомление, клиенту — короткое «передала»."""
     row = db.get_order(order_id)
@@ -3253,13 +3262,16 @@ def _apply_order_edit(client, city, order_id, field, value):
         for key in ("_точно", "_срочно", "_время_у_получателя", "_время_уточнит_флорист"):
             data.pop(key, None)
         db.update_order(order_id, data)
+    warning = ""
+    if row and field == "адрес" and row[1].get("получение") == "доставка":
+        warning = _address_warning(row[1].get("адрес"), value)
     if row and field in ("адрес", "получатель", "заказчик"):
         data = row[1]
         data[field] = value.strip()
         db.update_order(order_id, data)
     names = {"адрес": "Новый адрес", "время": "Новые дата/время", "получатель": "Новый получатель",
              "заказчик": "Новые данные заказчика", "комментарий": "Клиент просит изменить"}
-    text = f"Готово 🌸 Передала флористу изменение в заказе №{db.order_no(order_id)}: «{value.strip()}»."
+    text = f"Готово 🌸 Передала флористу изменение в заказе №{db.order_no(order_id)}: «{value.strip()}»." + warning
     db.add_message(client, "assistant", text)
     note = (f"✏️ ИЗМЕНЕНИЕ В ЗАКАЗЕ №{db.order_no(order_id)}\n{names.get(field, 'Изменение')}: {value.strip()}\n"
             "Ответьте на это сообщение — текст уйдёт клиенту.")
@@ -3732,6 +3744,13 @@ def _spoken_money_time(text):
                lambda m: f"{_MONEY_N[m.group(1).lower()]}000 ₽", t, flags=re.I)
     t = re.sub(r"₽(\s+руб\w*)", r"\1", t).replace("₽ рубл", "рубл")
     t = re.sub(r"(?<![а-яё])(на|за|до|в|около)\s+тысяч[уи]\b", r"\1 1000 ₽", t, flags=re.I)
+
+    # Сохраняем общий период до преобразования слов в часы.
+    hours = "|".join(sorted(_HOUR_N,key=len,reverse=True))
+    def evening(m):
+        a,b = (int(s) if s.isdigit() else _HOUR_N[s.lower()] for s in (m[2],m[4]))
+        return f"{m[1]}{a+12}:00{m[3]}{b+12}:00" if 1<=a<b<12 else m[0]
+    t = re.sub(rf"\b((?:с|от)\s+)({hours}|\d{{1,2}})(\s+до\s+)({hours}|\d{{1,2}})\s+(?:часов\s+)?вечера\b",evening,t,flags=re.I)
 
     def hour(m):
         h = _HOUR_N[m.group(2).lower()]
@@ -4270,13 +4289,14 @@ def _delivery_detail(client, city, text):
             and re.fullmatch(r"(?:адрес[: —]+)?(?:ул(?:ица)?\.?\s+|пер\.\s+|проспект\s+)?[а-яё-]+(?: [а-яё-]+){0,2},?\s+(?:д\.?\s*)?\d{1,4}[а-я]?(?:/\d+)?(?:,?\s+(?:кв|квартира|этаж|подъезд|корпус)\.?\s*\d+)*[. ]*",text,re.I)
             and (re.search(r"адрес|улиц|дом",_last_bot_text(client,""),re.I) or re.match(r"(ул\.|улица |адрес)",text,re.I))):
         d = _draft(client)
+        warning = _address_warning(d.get("адрес"), text)
         d.update({"адрес":text,"получение":"доставка"})
         db.set_setting(f"draft:{client}",json.dumps(d,ensure_ascii=False))
         db.set_setting(f"addr_base:{client}",text)
         db.clear_pending_order(client)
         msgs = [m["content"] for m in db.history(client,60) if m["role"]=="user"]+[text]
         nxt = _next_question(msgs,city,_known_order(client))
-        return reply(f"Адрес доставки — {text} 🌸\n"+(nxt or ALMOST_DONE_Q))
+        return reply(f"Адрес доставки — {text} 🌸{warning}\n"+(nxt or ALMOST_DONE_Q))
 
 
 def respond(client, incoming, from_staff=False, quote=""):
@@ -4405,6 +4425,7 @@ def _respond(client, incoming, from_staff=False, quote=""):
 
     quote — текст сообщения, на которое клиент ответил (reply): подпись фото букета и т.п. Используется
     ТОЛЬКО для распознавания (какой букет), но НЕ подмешивается в сам текст для ИИ, чтобы его не путать."""
+    original_incoming = incoming or ""
     if not from_staff and re.fullmatch(r"\W*(?:повторить|повтори(?:те)?|покажите) итог\W*", incoming or "", re.I):
         pend = db.get_pending_order(client)
         if pend:
@@ -4846,8 +4867,12 @@ def _respond(client, incoming, from_staff=False, quote=""):
         offer = ""
         if span and city:
             error = _span_error(span, city)
-            if error and span[1] > span[0]:
-                a, z = _shop_hours(city)
+            a, z = _shop_hours(city)
+            start, end = max(span[0], a*60), min(span[1], z*60)
+            if error and end - start >= config.WINDOW_HOURS * 60:
+                offer = _span_text((start,end))
+                db.del_setting(f"winok:{client}")
+            elif error and span[1] > span[0]:
                 center = min(z*60, max(a*60, (span[0]+span[1])//2))
                 offer = _delivery_window(day, _hm(center/60), city)
             elif not error and _time_already_passed(day, _span_text(span)):
@@ -4872,7 +4897,10 @@ def _respond(client, incoming, from_staff=False, quote=""):
                         and not db.get_setting(f"editorder:{client}") and not picked and not addons):
                     nxt = _next_question(users, city, _known_order(client))
                     if nxt and nxt != ALMOST_DONE_Q:
-                        text = f"Записала доставку {_span_text(span)} 🌸\n{nxt}"
+                        label = _span_text(span)
+                        if "вечера" in original_incoming.lower():
+                            label = label.removeprefix("с ").replace(" до ","–")
+                        text = f"Записала доставку {label} 🌸\n{nxt}"
                         db.set_setting(f"lastq:{client}", nxt)
                         db.add_message(client, "assistant", text)
                         return Reply(text=text, city=city)
