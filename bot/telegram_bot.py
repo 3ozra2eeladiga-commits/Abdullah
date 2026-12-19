@@ -122,6 +122,15 @@ def send_client_photo(client, item):
 _album_downloads = ThreadPoolExecutor(max_workers=8, thread_name_prefix="album-images")
 
 
+def _album_caption(item, number):
+    caption = f"{number}. {item['title']} — {item['price']} ₽"
+    qty = item.get("rose_count")
+    if qty:
+        total = f"{int(item['price']) * qty:,}".replace(",", " ")
+        caption += f" за 1 шт.\n{qty} шт. — {total} ₽ без упаковки"
+    return caption[:1000]
+
+
 def send_client_album(client, items, start=0):
     """Возвращает только подтверждённые Telegram коды, в порядке номеров на фото."""
     kind, cid = client.split(":", 1)
@@ -175,7 +184,7 @@ def send_client_album(client, items, start=0):
         else:
             source = ready
         media.append({"type": "photo", "media": source,
-                      "caption": f"{number}. {item['title']} — {item['price']} ₽"[:1000]})
+                      "caption": _album_caption(item, number)})
         batch.append(item)
         originals.append(ready)
     msgs = None
@@ -197,7 +206,7 @@ def send_client_album(client, items, start=0):
         if i < len(sent):
             continue
         number = start + len(sent) + 1
-        caption = f"{number}. {item['title']} — {item['price']} ₽"[:1000]
+        caption = _album_caption(item, number)
         try:
             if i >= len(batch):
                 # Сайт не отдал файл боту вовремя. Telegram может скачать его напрямую.

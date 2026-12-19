@@ -429,6 +429,8 @@ class Catalogs:
         Настоящий город доставки сохраняется отдельно (в заказе).
         """
         t = " " + (text or "").lower()
+        if "Пятигорск" in self.by_city and re.search(r"\bптг\b", t):
+            return "Пятигорск"
         conf = {c.get("name"): c for c in config.city_list()}
         # Прямое совпадение с городом-магазином (или его другим написанием)
         for name in self.by_city:

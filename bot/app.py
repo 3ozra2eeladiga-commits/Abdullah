@@ -602,7 +602,7 @@ def deliver(client, text, from_staff=False, quote=""):
                 return
             if isinstance(guard, str):
                 text = guard                         # «2 — новый заказ»: обрабатываем первую фразу клиента
-            city_turn = not from_staff and re.search(r"какой\s+город", brain._last_bot_text(client, ""), re.I)
+            city_turn = not from_staff and brain.CITY_QUESTION.search(brain._last_bot_text(client, ""))
             before = {key: db.get_setting(f"{key}:{client}") or "" for key in ("shown", "seen")}
             if city_turn:
                 before["shown"] = ""

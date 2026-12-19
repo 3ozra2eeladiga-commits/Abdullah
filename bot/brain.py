@@ -691,7 +691,7 @@ def _num_words_to_digits(t):
 def _picked_by_digit(client, incoming, city):
     """«2» сразу после альбома с номерами на фото — это букет №2 из показанных (а не номер в каталоге).
     «Можно как 3, но на 3000» — тоже букет №3 (номер в тексте), даже если бот спрашивал что-то другое."""
-    if re.search(r"какой\s+город", _last_bot_text(client, ""), re.I):
+    if CITY_QUESTION.search(_last_bot_text(client, "")):
         return []
     incoming = _num_words_to_digits(incoming)
     m = re.fullmatch(r"\W*(?:фото|вариант|букет|номер|№)?\s*([1-9]\d?)\W*", incoming or "", re.I)
@@ -1082,6 +1082,8 @@ def _anketa(incoming, city):
     head = f"Здравствуйте! 🌸 {who}{shop}."
     # Первая строка — приветствие, дальше — ОДИН понятный вопрос с примером ответа.
     if not city:
+        if re.fullmatch(r"\W*(?:привет(?:ик)?|здравствуй(?:те)?|добрый (?:вечер|день)|доброе утро|доброго дня|салам|шалом|hello|hi)\W*", t, re.I):
+            return f"{GREET_REPLY(t) or 'Здравствуйте! 🌸'} {SHORT_CITY}"
         opts = "\n".join(f"{i} — {n}" for i, n in enumerate(catalog.city_names, 1))
         if has_date:
             return (f"{head}\nВ какой город нужны цветы? Ответьте цифрой:\n{opts}\n"
@@ -3857,6 +3859,8 @@ def _rose_menu(client, city, incoming, city_new, *, promised=False):
     if photos:
         db.set_setting(f"fl:{client}", "роза")
         db.set_setting(f"photo_retry:{client}", ",".join(it["code"] for it in photos))
+        if qty:
+            photos = [dict(it, rose_count=qty) for it in photos]
         label = (" и ".join(colors).capitalize() + " розы") if colors else "Розы"
         text = f"{label} · {_client_town(client, city)} 🌹 Цена под каждым фото за 1 шт. "
         text += (f"Какой сорт выбрать для {qty} шт.? Напишите номер фото." if qty else
@@ -3947,7 +3951,79 @@ def _photo_selection(client, city, incoming):
     return Reply(text=text, photos=photos, city=city)
 
 
+CITY_QUESTION = re.compile(r"како(?:й|м)\s+город(?:е)?\b", re.I)
+MV_CONFIRM = "Вы имеете в виду Минеральные Воды? 🌸 Ответьте «да» или напишите город."
+SHORT_CITY = "В каком городе нужны цветы?"
+
+
+def _city_price_notice(client, old, new):
+    """Сравниваем только один и тот же товар, без поиска по похожим названиям."""
+    if not old or not new or old == new:
+        return ""
+    codes = [db.get_setting(f"chosen:{client}") or ""]
+    codes += (db.get_setting(f"addons:{client}") or "").split(",")
+    codes += [it.get("код") for it in (db.get_pending_order(client) or {}).get("товары", [])
+              if isinstance(it, dict)]
+    lines = []
+    for code in dict.fromkeys(str(c).strip().lower() for c in codes if c):
+        a, b = catalog.get(code, old), catalog.get(code, new)
+        if not a or not b or not a.get("price") or not b.get("price") or a["price"] == b["price"]:
+            continue
+        if a.get("id") and b.get("id") and a["id"] != b["id"]:
+            continue
+        lines.append(f"«{b['title']}» за 1 шт.\n{old} — {_rub(a['price'])}, {new} — {_rub(b['price'])}.")
+    return "После смены города цена отличается 🌸\n" + "\n".join(lines) if lines else ""
+
+
 def respond(client, incoming, from_staff=False, quote=""):
+    if from_staff:
+        return _respond(client, incoming, from_staff, quote)
+    old = db.get_city(client)
+    if not quote and not old and not db.get_setting(f"cardstep:{client}"):
+        previous = _last_bot_text(client, "")
+        question = ""
+        if re.fullmatch(r"\W*мв\W*", incoming or "", re.I):
+            question = MV_CONFIRM
+        elif previous == MV_CONFIRM:
+            if re.fullmatch(r"\W*(?:да|верно|точно|правильно|ага|давайте)\W*", incoming, re.I):
+                incoming = "Минеральные Воды"
+            elif re.fullmatch(r"\W*(?:нет|неа)\W*", incoming, re.I):
+                question = SHORT_CITY
+        if question:
+            db.add_message(client, "user", incoming)
+            db.add_message(client, "assistant", question)
+            return Reply(text=question)
+    # Явная смена города с тем же товаром. Адрес или вопрос о другом городе
+    # не считается командой переключить магазин.
+    if old and not quote and not db.get_setting(f"cardstep:{client}") and re.fullmatch(
+            r"\s*(?:(?:поменяйте|измените|смените|меняем)\s+город\s*(?:на|:)\s*|(?:теперь |лучше )?в\s+|город\s*[:—-]?\s*)?"
+            r"(?:пятигорск|птг|минеральные воды|минводы)\s*[.!]*", incoming or "", re.I):
+        target = catalog.match_city(incoming)
+        notice = _city_price_notice(client, old, target)
+        if notice and not db.get_setting(f"active_order:{client}"):
+            known = _known_order(client)
+            draft = {k:known[k] for k in DRAFT_KEYS if k in known and k not in ("адрес","получение")}
+            draft["город"] = target
+            db.set_setting(f"draft:{client}", json.dumps(draft,ensure_ascii=False))
+            db.clear_pending_order(client)
+            for k in ("summary_sent","fare_quote","fare","delivery_town","pickup_shop","shop_said",
+                      "addr_base","addr_extra","winq","winok","exacttime","hoursfix","upsize","availq"):
+                db.del_setting(f"{k}:{client}")
+            db.set_city(client, target)
+            text = notice + "\n\n" + WAY_Q
+            db.set_setting(f"lastq:{client}", WAY_Q)
+            db.add_message(client,"user",incoming)
+            db.add_message(client,"assistant",text)
+            return Reply(text=text,city=target)
+    reply = _respond(client, incoming, from_staff, quote)
+    notice = _city_price_notice(client, old, db.get_city(client)) if old and reply.city and reply.city != old else ""
+    if notice:
+        reply.text = notice + "\n\n" + (reply.text or "")
+        db.add_message(client,"assistant",reply.text)
+    return reply
+
+
+def _respond(client, incoming, from_staff=False, quote=""):
     """Записывает входящее сообщение, спрашивает ИИ и возвращает разобранный ответ.
 
     quote — текст сообщения, на которое клиент ответил (reply): подпись фото букета и т.п. Используется
@@ -3967,7 +4043,7 @@ def respond(client, incoming, from_staff=False, quote=""):
             return Reply(text=text, city=city)
     if not from_staff and len(incoming or "") > config.MAX_INCOMING_CHARS:
         incoming = incoming[:config.MAX_INCOMING_CHARS]     # спам огромными текстами — в ИИ уходит не больше N символов
-    menu = not from_staff and re.search(r"какой\s+город", _last_bot_text(client, ""), re.I)
+    menu = not from_staff and CITY_QUESTION.search(_last_bot_text(client, ""))
     if menu and re.fullmatch(r"\W*[123]\W*", incoming):
         db.del_setting(f"lastq:{client}")
     elif not from_staff:
@@ -4019,7 +4095,7 @@ def respond(client, incoming, from_staff=False, quote=""):
             return Reply(text=text, city=None)
         # Город, где нас нет («Сочи», «Москва») — сразу честно говорим и предлагаем наши города цифрами.
         t_c = (incoming or "").strip(" .!?")
-        if not city and re.search(r"какой\s+город", _last_bot_text(client, "")) and not re.search(r"\d", t_c) \
+        if not city and CITY_QUESTION.search(_last_bot_text(client, "")) and not re.search(r"\d", t_c) \
                 and re.fullmatch(r"(?:(?:в|во|из|город)\s+)?[А-ЯЁ][а-яё-]+(?:[\s-][А-ЯЁ]?[а-яё-]+)?", t_c) \
                 and not re.search(r"^(?:привет|здравств|добр|да|нет|спасибо|хорош|ок|букет|роз|цвет|салам|ассалам|"
                                   r"хочу|можно|подскаж|помогите|сколько|какие|есть)", t_c, re.I):
@@ -4042,6 +4118,20 @@ def respond(client, incoming, from_staff=False, quote=""):
                 if re.fullmatch(r"\W*(?:[12]|один|одна|два|первый|второй)\W*", incoming, re.I):
                     content = detect = incoming = city
                     quote = ""
+
+    if not from_staff and not quote and city and re.search(
+            r"самовывоз|забрать (?:сам|самой|самому)|где (?:можно )?забрать", incoming, re.I) and not re.search(
+            r"не (?:хочу )?самовывоз|открытк|лучше достав|\d", incoming, re.I):
+        origin = catalog.match_city(incoming) or city
+        named_town = catalog.nearby_town(incoming, origin)
+        town = named_town or (db.get_setting(f"delivery_town:{client}") if origin == city else "")
+        if town and _city_shops(origin) and (named_town or "?" in incoming or re.search(r"где|есть ли|можно ли", incoming, re.I)):
+            addresses = "\n".join(f"• {addr} · {hours}" for addr,hours in _city_shops(origin))
+            text = (f"{town} — здесь точки самовывоза нет. Ближайший город для самовывоза — {origin} 🌸\n"
+                    f"{addresses}\nВам удобнее самовывоз или доставка?")
+            db.add_message(client,"user",incoming)
+            db.add_message(client,"assistant",text)
+            return Reply(text=text,city=city)
 
     if not from_staff:
         inquiry = _delivery_inquiry(client, city, incoming)
