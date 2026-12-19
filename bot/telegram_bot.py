@@ -86,14 +86,15 @@ def send_client(client, text):
     """Сообщение клиенту. tgb — через бизнес-аккаунт магазина, tg — обычная отправка (тест)."""
     kind, cid = client.split(":", 1)
     if kind != "tgb":
-        send(cid, text)
-        return
+        return all(send(cid, text[i:i + 4000]) for i in range(0, max(1, len(text)), 4000))
     conn = _biz_conn_id()
     extra = {"business_connection_id": conn} if conn else {}
     for i in range(0, max(len(text), 1), 4000):
         msg = call("sendMessage", chat_id=cid, text=text[i:i + 4000] or " ", **extra)
-        if msg:
-            db.remember_sent(f"biz:{cid}:{msg['message_id']}")  # чтобы не принять свой ответ за ответ сотрудника
+        if not msg:
+            return False
+        db.remember_sent(f"biz:{cid}:{msg['message_id']}")  # чтобы не принять свой ответ за ответ сотрудника
+    return True
 
 
 def send_client_photo_bytes(client, data, caption):

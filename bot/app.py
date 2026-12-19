@@ -51,9 +51,9 @@ def _send_text(client, text):
     text = text.replace("А пока продолжим оформление 🌸\nДля заказа нужно:", "А пока для заказа нужно:")
     kind, cid = client.split(":", 1)
     if kind == "ig":
-        instagram.send_text(cid, text)
+        return instagram.send_text(cid, text)
     else:  # tgb — бизнес-аккаунт магазина, tg — тестовый режим
-        telegram_bot.send_client(client, text)
+        return telegram_bot.send_client(client, text)
 
 
 def _send_photo(client, item):
@@ -131,12 +131,36 @@ def _label(client):
 def _order_ready(o):
     """Последняя проверка перед отправкой флористу: все ключевые поля на месте.
     Независимая страховка — даже если где-то в логике ошибка, неполный заказ флористу не уйдёт."""
-    if not isinstance(o, dict) or not o.get("товары"):
+    if not isinstance(o, dict) or o.get("получение") not in ("доставка", "самовывоз"):
         return False
-    need = ["заказчик", "дата", "время"]
-    if o.get("получение") == "доставка":
-        need += ["адрес", "получатель"]          # при самовывозе получателя нет
-    return all(str(o.get(k) or "").strip() not in ("", "—") for k in need)
+    if not o.get("товары") or not all(isinstance(it, dict) and brain._meaningful(it.get("название"))
+                                      for it in o["товары"]):
+        return False
+    need = ["город", "заказчик", "дата", "время"]
+    if o["получение"] == "доставка":
+        need += ["адрес", "получатель"]
+        if not (o.get("_срочно") or o.get("_время_у_получателя") or o.get("_время_уточнит_флорист")):
+            span = brain._time_span(o.get("время"))
+            if not span or brain._span_error(span, o.get("город")):
+                return False
+    return all(brain._meaningful(o.get(k)) for k in need)
+
+
+def _confirm_summary(client, text, shown):
+    """Принимаем только последнее показанное резюме и только прямой ответ на него."""
+    if not shown or not re.fullmatch(
+            r"(?:да|ага|угу|верно|правильно|подтверждаю|оформляйте|согласен|согласна|ок(?:ей)?|вс[её] (?:верно|так|правильно)|👍)"
+            r"(?:[,! .]+(?:вс[её] )?(?:верно|правильно|подтверждаю|оформляйте|спасибо|так))?[.! 👍]*", text.strip(), re.I):
+        return None
+    o = db.get_pending_order(client)
+    if not o or brain._order_summary(o) != shown:
+        return None
+    db.add_message(client, "user", text)
+    city = db.get_city(client) or o.get("город")
+    msg = brain.DELIV_SENT_TEXT if o.get("_цена_доставки_вопрос") else brain.CHECK_SENT_TEXT
+    if brain.shops_closed_now(city):
+        msg = "Спасибо! Заказ записан 🌸 Флорист проверит наличие и подтвердит заказ после открытия магазина."
+    return brain.Reply(text=msg, city=city, order=o)
 
 
 def _format_order(order_id, client, reply):
@@ -512,6 +536,9 @@ def deliver(client, text, from_staff=False, quote=""):
         _send_text(client, secret)
         return
     with _client_locks[client]:
+        shown = db.get_setting(f"summary_sent:{client}")
+        if shown:
+            db.del_setting(f"summary_sent:{client}")
         if not from_staff and _review_reply(client, text):     # оценка после доставки (1–5) и «почему плохо»
             return
         # Ответ на «1 — покажу другие варианты / 2 — флорист подберёт замену» (после «🤖 Вернуть бота»).
@@ -564,7 +591,8 @@ def deliver(client, text, from_staff=False, quote=""):
             if isinstance(guard, str):
                 text = guard                         # «2 — новый заказ»: обрабатываем первую фразу клиента
             before = {key: db.get_setting(f"{key}:{client}") or "" for key in ("shown", "seen")}
-            reply = brain.respond(client, text, from_staff=from_staff, quote=quote)
+            accepted = _confirm_summary(client, text, shown) if not from_staff and (not quote or quote == shown) else None
+            reply = accepted or brain.respond(client, text, from_staff=from_staff, quote=quote)
             if (not from_staff and not reply.order and not reply.photos and not reply.handoff
                     and not reply.question and _PHOTO_PROMISE.search(reply.text or "")):
                 reply.text = "Не нашла подходящих фотографий. Уточнить варианты у флориста?"
@@ -627,16 +655,29 @@ def deliver(client, text, from_staff=False, quote=""):
                                               f"Сообщение клиента: {text}\nОтветьте на это сообщение, чтобы написать клиенту.")
             return
 
-        if reply.order and reply.order.get("получение") == "доставка":
-            o = reply.order
-            if re.fullmatch(r"\d{1,2}[:.]\d{2}", str(o.get("время") or "")):
-                o["время"] = brain._delivery_window(o.get("дата"), o["время"], db.get_city(client) or reply.city)
+        if reply.order:
+            # Не сбрасывать заказ и не обещать отправку до проверки всех обязательных полей.
+            users = "\n".join(m["content"] for m in db.history(client, 1000) if m["role"] == "user")
+            missing = brain._order_missing(reply.order, users)
+            ready = _order_ready(reply.order)
+            if missing or not ready or not accepted:
+                if missing:
+                    prompt = missing
+                elif not ready:
+                    prompt = "Уточните, пожалуйста, состав заказа и данные для получения 🌸"
+                else:
+                    db.set_pending_order(client, reply.order)
+                    prompt = brain._order_summary(reply.order)
+                db.set_setting(f"lastq:{client}", prompt)
+                db.add_message(client, "assistant", prompt)
+                reply = brain.Reply(text=prompt, city=reply.city)
         order_id = db.save_order(client, reply.order) if reply.order else None
         if order_id:
+            brain._remember_sent_items(reply.order, client)
+            db.clear_pending_order(client)
+            brain._clear_client_state(client)
             brain.start_new_order(client)          # следующий заказ — с нуля (без «доставка/завтра» прошлого)
             db.set_setting(f"active_order:{client}", order_id)   # ТЗ п.11: активен, пока не нажмут «Заказ доставлен»
-        # Клиенту сказали «передала флористу» — значит, флорист ОБЯЗАН получить заявку. Если каких-то полей не
-        # хватает, она всё равно уходит, но с пометкой — флорист уточнит у клиента. Заказ не должен теряться.
         if reply.order:
             # Фото заказанных товаров — чтобы флорист сразу видел, что собирать.
             order_city = db.get_city(client) or reply.city
@@ -647,9 +688,6 @@ def deliver(client, text, from_staff=False, quote=""):
                 if obj and obj.get("images"):
                     items.append(obj)
             card = _format_order(order_id, client, reply)
-            if not _order_ready(reply.order):
-                log.warning("Неполный заказ отправлен флористу с пометкой (%s): %s", client, reply.order)
-                card = "⚠️ В ЗАКАЗЕ НЕ ХВАТАЕТ ДАННЫХ — уточните у клиента (см. прочерки «—»)\n\n" + card
             db.set_setting(f"ostatus:{order_id}", "check")
             db.set_setting(f"oawait:{order_id}", client)      # пока флорист реально не напишет клиенту
             db.set_setting(f"ocheck:{client}", order_id)
@@ -691,6 +729,9 @@ def deliver(client, text, from_staff=False, quote=""):
                 reply.text = reply.text.rstrip() + "\n\n" + AVAIL_NOTE
                 db.set_setting(f"availnote:{client}", "1")
         if reply.text:
+            pending = db.get_pending_order(client) if not from_staff and not reply.order else None
+            summary = brain._order_summary(pending) if pending else ""
+            original = reply.text
             for q in (brain.ALMOST_DONE_Q,):                # один и тот же вопрос дважды в ответе — оставляем один
                 while reply.text.count(q) > 1:
                     i = reply.text.rfind(q)
@@ -699,7 +740,19 @@ def deliver(client, text, from_staff=False, quote=""):
             reply.text = re.sub(r"([^.!?\n]{12,}?[.!?]?\s*(?:🌸)?)\s*\1", r"\1", reply.text)
             paras = [p for p in reply.text.split("\n\n")]
             reply.text = "\n\n".join(p for i, p in enumerate(paras) if p.strip() and p not in paras[:i])
-            _send_text(client, brain.pretty(reply.text))  # короткими абзацами — легче читать
+            if summary and original.endswith(summary):
+                try:
+                    sent_summary = _send_text(client, original)
+                except Exception as exc:
+                    log.warning("Не удалось отправить итог: %s", type(exc).__name__)
+                    sent_summary = False
+                if sent_summary:
+                    db.set_setting(f"summary_sent:{client}", summary)
+                    db.set_setting(f"lastq:{client}", "Всё верно?")
+                else:
+                    _send_text(client, "Не удалось отправить итог. Напишите «повторить итог» 🌸")
+            else:
+                _send_text(client, brain.pretty(reply.text))
         if album:
             sent_at = time.time()
             t_n = threading.Timer(ALBUM_NUDGE_SEC, _album_nudge, args=(client, sent_at))

@@ -36,7 +36,9 @@ def _send(recipient_id, message):
 def send_text(recipient_id, text):
     # Ограничение Инстаграма — 1000 символов на сообщение
     for i in range(0, len(text), 1000):
-        _send(recipient_id, {"text": text[i:i + 1000]})
+        if not _send(recipient_id, {"text": text[i:i + 1000]}):
+            return False
+    return True
 
 
 def send_photo(recipient_id, item):
