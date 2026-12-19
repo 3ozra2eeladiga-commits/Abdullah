@@ -116,6 +116,42 @@ class Checkout(unittest.TestCase):
         self.say("Да, но с 10 до 14")
         self.staff.assert_not_called()
 
+    def test_evening_dispatch(self):
+        client = self.c + "_roses"
+        db.set_city(client, CITY)
+        db.set_setting("chosen:" + client, "abc123")
+        db.add_message(client, "user", "25 роз")
+        db.add_message(client, "assistant", b.WAY_Q)
+        db.set_setting("lastq:" + client, b.WAY_Q)
+        now = b.datetime.datetime(2026, 12, 19, 21, 6, tzinfo=b._MSK)
+        with patch.object(b.datetime, "datetime", wraps=b.datetime.datetime) as clock:
+            clock.now.return_value = now
+            with patch.object(b.llm, "complete", return_value=b.DATE_Q):
+                b.respond(client, "1")
+            result = b.respond(client, "Сегодня в ближайшее время")
+            self.assertEqual(result.text, "Постараемся доставить сегодня как можно быстрее 🌸\n\n"
+                             "Подскажите, пожалуйста, адрес доставки. И оставайтесь на связи — "
+                             "скоро закрываемся, хочется успеть отправить ваш букет сегодня ❤️")
+            self.assertTrue(db.get_setting("asap:" + client))
+            self.assertFalse(result.order)
+            self.assertFalse(b._last_slot_today(CITY))
+            db.add_message(client, "user", "ул. Ленина, 10")
+            order = b._apply_client_state(self.order, client, CITY)
+            self.assertIsNone(b._order_missing(order, "\n".join(self.msgs + ["Сегодня срочно"])))
+            self.assertEqual(order["дата"], "сегодня")
+            self.assertNotIn("завтра", b.respond(client, "Сегодня срочно").text.lower())
+        self.staff.assert_not_called()
+
+    def test_dispatch_cutoff(self):
+        for city, close in ((CITY, 22), ("Минеральные Воды", 20)):
+            now = b.datetime.datetime(2026, 12, 19, close-1, 30, tzinfo=b._MSK)
+            with patch.object(b.datetime, "datetime", wraps=b.datetime.datetime) as clock:
+                clock.now.return_value = now
+                self.assertFalse(b._too_late_today_msg("Сегодня срочно", city))
+                for minute in (1, 30):
+                    clock.now.return_value = now + b.datetime.timedelta(minutes=minute)
+                    self.assertIn("Завтра", b._too_late_today_msg("Сегодня срочно", city))
+
     def test_pickup(self):
         self.order.update(получение="самовывоз", адрес="Орджоникидзе, 2", _магазин_выбран=True)
         self.assertIsNone(b._order_missing(self.order, "\n".join(self.msgs + ["Самовывоз к 15:00"])))

@@ -1038,7 +1038,7 @@ def _closed_now_note(client, city, asked=False):
     hours = {c: _open_window(c) for c in ([city] if city else cities)}
     h = now.hour + now.minute / 60
     if any(st <= h < en for st, en in hours.values()):
-        if asked and all(h + (0.5 if _is_pickup(client) else URGENT_MIN_HOURS) > en for st, en in hours.values()) \
+        if asked and not _evening_dispatch(city) and all(h + (0.5 if _is_pickup(client) else URGENT_MIN_HOURS) > en for st, en in hours.values()) \
                 and db.get_setting(f"closed_note:{client}") != now.strftime("%Y-%m-%d"):
             db.set_setting(f"closed_note:{client}", now.strftime("%Y-%m-%d"))
             en = max(en for _st, en in hours.values())
@@ -1293,6 +1293,15 @@ def _last_slot_today(city, pickup=False):
     return earliest if earliest < close or (not pickup and earliest == close) else None
 
 
+def _evening_dispatch(city):
+    """До закрытия остаётся 30–60 минут на сборку и передачу курьеру."""
+    if not city:
+        return False
+    now = datetime.datetime.now(_MSK)
+    remaining = (_shop_hours(city)[1] - now.hour) * 60 - now.minute
+    return 30 <= remaining <= 60
+
+
 def _too_late_today_msg(text, city, pickup=False):
     """«Сегодня / срочно», а до закрытия мало времени. Клиента НЕ отпускаем: если ещё успеваем — предлагаем
     ближайшее время сегодня; если совсем никак — сразу предлагаем завтра с открытия."""
@@ -1303,7 +1312,7 @@ def _too_late_today_msg(text, city, pickup=False):
         return ""
     start, end = _shop_hours(city or "")
     slot = _last_slot_today(city, pickup)
-    if slot or (_time_span(t) and not SOON_RE.search(t)):
+    if slot or (not pickup and _evening_dispatch(city)) or (_time_span(t) and not SOON_RE.search(t)):
         return ""                              # успеваем сегодня — обычное оформление
     return (f"На сегодня времени для срочного заказа уже мало 🌸 Завтра работаем с {start:02d}:00. "
             + (PICKUP_TIME_Q if pickup else "Напишите удобный день и интервал доставки от часа."))
@@ -2574,7 +2583,7 @@ def _order_missing(o, client_text):
         if len(shops) > 1 and not _shop_in(str(o.get("адрес") or ""), shops):
             return PICKUP_Q_HEAD + "\n" + "\n".join(f"{i} — {_shop_label(a, h)}" for i, (a, h) in enumerate(shops, 1)) \
                 + "\nОтветьте цифрой 🌸"
-    if o.get("_срочно") and not pickup and not delegated and not _last_slot_today(city_o):
+    if o.get("_срочно") and not pickup and not delegated and not _evening_dispatch(city_o) and not _last_slot_today(city_o):
         return _too_late_today_msg("сегодня", city_o) or TIME_Q
     if _time_already_passed(o.get("дата"), o.get("время")) and not o.get("_время_уточнит_флорист") \
             and not o.get("_время_у_получателя"):
@@ -5602,6 +5611,18 @@ def _respond(client, incoming, from_staff=False, quote=""):
             later = _latest_date([m["content"] for m in db.history(client, 60) if m["role"] == "user"])
             if later in ("", "сегодня") or re.search(r"сегодня|сейчас|срочно", incoming or "", re.I):
                 db.set_setting(f"asap:{client}", "1")    # «побыстрее соберите» к заказу на завтра — это не «сегодня»
+                if (_evening_dispatch(city) and db.get_setting(f"chosen:{client}")
+                        and not card_step and not _is_pickup(client)
+                        and not _latest_time([incoming]) and later in ("", "сегодня")):
+                    msgs = [m["content"] for m in db.history(client, 1000) if m["role"] == "user"]
+                    if (re.search(r"достав|привез", " ".join(msgs), re.I)
+                            and not _has_address(msgs) and not db.get_setting(f"noaddr:{client}")):
+                        text = ("Постараемся доставить сегодня как можно быстрее 🌸\n\n"
+                                "Подскажите, пожалуйста, адрес доставки. И оставайтесь на связи — "
+                                "скоро закрываемся, хочется успеть отправить ваш букет сегодня ❤️")
+                        db.set_setting(f"lastq:{client}", text)
+                        db.add_message(client, "assistant", text)
+                        return Reply(text=text, city=city)
         elif re.search(r"завтра|послезавтра|\b\d{1,2}[./]\d{1,2}\b|\b\d{1,2}[:.]\d{2}\b", incoming or ""):
             db.del_setting(f"asap:{client}")
             if re.search(r"завтра|послезавтра|\b\d{1,2}[./]\d{1,2}\b", incoming or ""):
