@@ -1182,6 +1182,7 @@ def _latest_date(user_msgs):
             "пятниц": "пятница", "суббот": "суббота", "воскресень": "воскресенье"}
     for m in reversed(user_msgs):
         m = re.sub(r"\bне\s+(?:на\s+)?(?:послезавтра|завтра|сегодня)\b", " ", _no_card_text(m), flags=re.I)   # «не завтра, а в субботу»
+        m = _DOT_CLOCK.sub(r"\1\2:\3",m)
         found = [x.group(0) for x in _DATE_WORD_RE.finditer(m or "")
                  # «в 09.00», «к 14.30» — это время, а не дата
                  if not (re.match(r"\d{1,2}[.]\d{2}$", x.group(0))
@@ -1640,7 +1641,7 @@ def _contacts(client):
 
 
 # Состояние ОДНОГО заказа: после отправленной заявки — сбрасываем, следующий заказ с нуля.
-ORDER_STATE_KEYS = ("summary_previous", "summary_display", "self_recipient", "recipient_check", "call_before", "site_preview", "closed_buds", "net_limit", "total_search", "fare_quote", "fare", "delivery_town", "rose_options", "rose_except", "rose_length", "rose_colors", "rose_limit", "summary_sent", "neworder", "activeq", "hoursfix", "winq", "winok", "exacttime", "chosen", "addons", "pack", "cardtext", "cardstep", "nocard", "wantcard", "wantcard_text", "shown",
+ORDER_STATE_KEYS = ("dot_time","recipient_hours","summary_previous", "summary_display", "self_recipient", "recipient_check", "call_before", "site_preview", "closed_buds", "net_limit", "total_search", "fare_quote", "fare", "delivery_town", "rose_options", "rose_except", "rose_length", "rose_colors", "rose_limit", "summary_sent", "neworder", "activeq", "hoursfix", "winq", "winok", "exacttime", "chosen", "addons", "pack", "cardtext", "cardstep", "nocard", "wantcard", "wantcard_text", "shown",
                     "pickup_shop", "shop_said", "resumeq", "roses", "roseqty", "rosebq", "fl", "discount_ask", "said_chosen", "surprise", "noaddr", "notime", "nightorder", "placeq", "addr_extra", "addr_base",
                     "upsize", "asap", "draft", "lastq", "anyday", "lateask", "florist_note", "replace_note", "photo_item",
                     "delivq", "delivq_need", "ownref", "availq", "wish", "album_all", "photo_batch", "photo_retry")
@@ -2840,6 +2841,7 @@ def _apply_client_state(order, client, city):
     order.pop("_точно", None)
     if order.get("_время_у_получателя") and order.get("получение") == "доставка":
         order["время"] = "узнать у получателя"
+        order["_recipient_hours"] = db.get_setting(f"recipient_hours:{client}")
     elif order.get("_срочно"):
         order["дата"] = "сегодня"
         order["время"] = "как можно скорее" if order.get("получение") == "самовывоз" else URGENT_TIME
@@ -3438,6 +3440,8 @@ def _order_summary(o):
                        else address + "\nВремя уточним у получателя")
         elif address == "узнать у получателя":
             address = "Адрес уточним у получателя"
+        if o.get("_время_у_получателя") and o.get("_recipient_hours"):
+            address += "\nПозвонить получателю — "+o["_recipient_hours"]
         cost = ("Доставка бесплатная" if price == "0" else f"Стоимость доставки — {_rub(price)}" if price.isdigit()
                 else "Стоимость доставки сообщит флорист при подтверждении.")
         how = "\n".join(filter(None, [f"Доставка {when}".strip(), address, cost]))
@@ -4313,11 +4317,100 @@ def _delivery_detail(client, city, text):
 EDIT_MENU = "Что поправить? Напишите название пункта 🌸\nСостав · Адрес · Время · Контакты"
 
 
+_DOT_CLOCK = re.compile(r"\b((?:послезавтра|завтра|сегодня)\s+(?:в|к)\s+)([01]?\d|2[0-3])\.([0-5]\d)\b", re.I)
+_CANCEL_DRAFT = "Отменить весь черновик или только выбрать другой букет? Напишите «отменить всё» или «другой букет»."
+_CALL_Q = "В какие часы можно позвонить получателю? Например, с 10 до 12 или «в любое время»."
+
+
+def _supply_details(client):
+    wishes = []
+    for msg in db.history(client, 100):
+        t = msg["content"].strip()
+        if (msg["role"] == "user" and not PHONE_RE.search(t) and
+                not re.search(r"открытк|текст:|ул\.|улица|квартир|подъезд|домофон|заказчик|получатель",t,re.I)
+                and re.search(r"роз[ауые]|пион|лили|хризантем|гортенз|тюльпан|букет|цвет[ыо]|бутон|оттен|белы|красн|нежн|пышн|упаков|до \d|бюджет|тысяч|\d{4}|₽|руб|шт\b|без зелен|лента",t,re.I)):
+            wishes.append(t[:240])
+    for key in ("wish","rose_limit","rose_colors","rose_length","rose_except"):
+        v = db.get_setting(f"{key}:{client}")
+        if v and v != "0":
+            wishes.append({"wish":"Пожелание","rose_limit":"Бюджет","rose_colors":"Цвет","rose_length":"Длина","rose_except":"Исключить"}[key]+" — "+str(v)[:120])
+    return "Пожелания и бюджет по переписке\n" + "\n".join(dict.fromkeys(wishes))[-1300:] + "\n" if wishes else ""
+
+
+def _clarify_checkout(client,city,t):
+    last = db.get_setting(f"lastq:{client}")
+    def ask(text, question=None):
+        db.add_message(client,"assistant",text)
+        db.set_setting(f"lastq:{client}",question or text)
+        return Reply(text=text,city=city)
+    answer=t.strip(" .!").casefold()
+    start_q = "С чего начнём? 🌸\nПодобрать по цене или подобрать по поводу?"
+    if last == start_q:
+        if answer in ("подобрать по цене","по цене","цена","бюджет"):
+            return ask("На какую сумму подобрать цветы? Можно указать диапазон 🌸")
+        if answer in ("подобрать по поводу","по поводу","повод"):
+            return ask("Какой повод? Например, день рождения, свидание или просто так 🌸")
+    if (re.fullmatch(r"не знаю,? (?:с чего начать|что выбрать|какой букет выбрать)",answer)
+            and not db.get_pending_order(client) and not db.get_setting(f"chosen:{client}")):
+        db.add_message(client,"user",t)
+        return ask(start_q)
+    if db.get_pending_order(client) and not db.get_setting(f"ocheck:{client}"):
+        if last == _CANCEL_DRAFT:
+            if answer in ("отменить всё","отменить все","весь черновик","всё","все"):
+                db.clear_pending_order(client)
+                start_new_order(client)
+                return ask(f"Черновик отменён 🌸 Город — {city}. Подобрать другой букет? Напишите цветы или бюджет.")
+            if answer in ("другой букет","выбрать другой букет","поменять букет"):
+                return "Поменяйте букет"
+            if answer in ("да","нет"):
+                return ask(_CANCEL_DRAFT)
+        if re.fullmatch(r"(?:отмени(?:те|ть)?(?: заказ| черновик)?|передумал[аи]?|не буду заказывать|отказываюсь)",answer):
+            return ask(_CANCEL_DRAFT)
+    dot = db.get_setting(f"dot_time:{client}")
+    if dot and last and last.startswith("Уточните, это дата"):
+        db.del_setting(f"dot_time:{client}")
+        if answer in ("время","время доставки","час"):
+            return "в "+dot.replace(".",":")
+        if answer in ("дата","день","число"):
+            return "на "+dot
+    if re.fullmatch(r"(?:0?[1-9]|1\d|2[0-3])\.(?:0[1-9]|1[0-2])",answer):
+        db.set_setting(f"dot_time:{client}",answer)
+        return ask(f"Уточните, это дата {answer} или время {answer.replace('.',':')}? Напишите «дата» или «время».")
+    if re.fullmatch(r"(?:в |на )?следующую пятницу",answer):
+        today = datetime.datetime.now(_MSK).date()
+        day = today + datetime.timedelta(days=(4-today.weekday())%7 or 7)
+        date = day.strftime("%d.%m")
+        db.add_message(client,"user",f"На {date}")
+        q = "Во сколько заберёте заказ?" if _is_pickup(client) else TIME_Q
+        return ask(f"Ближайшая пятница — {date}. Если имели в виду другую, напишите дату.\n{q}",q)
+    if last == _CALL_Q and db.get_setting(f"notime:{client}"):
+        span = _time_span(t)
+        if (span and span[1]>span[0] and not re.search(r"достав|привез",answer)) or answer in ("в любое время","когда угодно","без ограничений"):
+            note = _span_text(span) if span else "в любое время"
+            db.set_setting(f"recipient_hours:{client}",note)
+            users=[m["content"] for m in db.history(client,60) if m["role"]=="user"]
+            q=_next_question(users,city,_known_order(client)) or ALMOST_DONE_Q
+            return ask(f"Позвонить получателю — {note}. Время доставки согласуем с получателем 🌸\n{q}",q)
+        if re.fullmatch(r"да|нет|когда|позже|утром|вечером",answer):
+            return ask(_CALL_Q)
+    if not _is_pickup(client) and re.fullmatch(r"(?:время (?:доставки )?(?:уточните|узнайте|согласуйте|уточнить) (?:у получателя|с получателем)|(?:узнайте|уточните) время у получателя|время согласует получатель)",answer):
+        db.set_setting(f"notime:{client}","1")
+        for key in ("asap","winq","winok","recipient_hours"):
+            db.del_setting(f"{key}:{client}")
+        db.add_message(client,"user",t)
+        return ask(_CALL_Q)
+    return _DOT_CLOCK.sub(r"\1\2:\3",t)
+
+
 def respond(client, incoming, from_staff=False, quote=""):
     if from_staff:
         return _respond(client, incoming, from_staff, quote)
     old = db.get_city(client)
     if not quote and not db.get_setting(f"cardstep:{client}"):
+        if old:
+            incoming = _clarify_checkout(client,old,incoming)
+            if isinstance(incoming,Reply):
+                return incoming
         if db.get_setting(f"lastq:{client}") == EDIT_MENU and db.get_pending_order(client):
             pickup = _is_pickup(client)
             prompt = {"состав":"Что изменить в составе заказа?",
@@ -4581,12 +4674,12 @@ def _respond(client, incoming, from_staff=False, quote=""):
         today_d = datetime.datetime.now(_MSK).date()
         if far_d and (far_d - today_d).days > 7 and db.get_setting(f"far:{client}") != far_d.isoformat():
             db.set_setting(f"far:{client}", far_d.isoformat())
-            text = "Уточню у поставщиков возможность поставки к этой дате и сообщу вам 🌸"
+            text = "Флорист проверит, возможна ли поставка на эту дату, и напишет вам. Заказ пока не подтверждён 🌸"
             if not db.history(client, 1):
                 text = f"Здравствуйте! 🌸 {text}"
             db.add_message(client, "user", incoming)
             return _stop_chat(client, city, text,
-                              f"📅 Заказ заранее — на {far_d.strftime('%d.%m')} (больше недели). Город: {city or 'не назван'}. "
+                              _supply_details(client) + f"📅 Заказ заранее — на {far_d.strftime('%d.%m')} (больше недели). Город: {city or 'не назван'}. "
                               f"Клиент пишет: «{incoming}». Уточните у поставщиков и ответьте клиенту сами.")
 
     # Вопрос о недостающем (открытка и т.п.), который в прошлый раз задал КОД вместо ответа ИИ.
@@ -5031,6 +5124,8 @@ def _respond(client, incoming, from_staff=False, quote=""):
                                  city, _known_order(client))
             if nxt == ALMOST_DONE_Q or not nxt:
                 nxt = "Имя и телефон получателя? 📞"
+            if both:
+                nxt = _CALL_Q
             text = f"Хорошо 🌸 {'Время и адрес' if both else 'Адрес'} узнаем у получателя. {nxt}"
             db.set_setting(f"lastq:{client}", nxt)
             db.add_message(client, "assistant", text)
@@ -5342,7 +5437,11 @@ def _respond(client, incoming, from_staff=False, quote=""):
             return Reply(text=text, city=city)
     # «Отмените» на итоге, когда заказ ещё НЕ отправлен — просто не оформляем (флористу нечего отменять).
     if not from_staff and re.search(r"\bотмен\w*|не\s+буду\s+заказ|передумал\w*\s+заказ", incoming or "", re.I) \
-            and db.get_pending_order(client) and not db.get_setting(f"ocheck:{client}"):
+            and db.get_pending_order(client) and not db.get_setting(f"ocheck:{client}") and not re.search(r"открытк|доставк|упаковк|самовывоз|не отмен",incoming,re.I):
+        if city:
+            db.set_setting(f"lastq:{client}",_CANCEL_DRAFT)
+            db.add_message(client,"assistant",_CANCEL_DRAFT)
+            return Reply(text=_CANCEL_DRAFT,city=city)
         db.clear_pending_order(client)
         for k in ("chosen", "availq", "upsize", "lastq"):
             db.del_setting(f"{k}:{client}")
@@ -5350,7 +5449,7 @@ def _respond(client, incoming, from_staff=False, quote=""):
                 + (" под ваш бюджет" if re.search(r"бюджет|дорог|дешев", incoming or "", re.I) else "") + ".")
         db.add_message(client, "assistant", text)
         return Reply(text=text, city=city)
-    if not from_staff and re.search(r"\bотмен\w*", incoming or "", re.I) and db.has_order(client):
+    if not from_staff and re.search(r"\bотмен\w*", incoming or "", re.I) and db.has_order(client) and not db.get_pending_order(client):
         oid = db.last_order_id(client)
         row = db.get_order(oid)
         if db.get_setting(f"ostatus:{oid}") == "cancel":
@@ -5365,7 +5464,7 @@ def _respond(client, incoming, from_staff=False, quote=""):
         db.add_message(client, "assistant", text)
         return Reply(text=text, city=city)
     # Клиент после оформления просит изменить заказ («передумал») — это решает флорист, бот только передаёт.
-    if not from_staff and CANCEL_RE.search(incoming or "") and db.has_order(client):
+    if not from_staff and CANCEL_RE.search(incoming or "") and db.has_order(client) and not db.get_pending_order(client):
         text = "Поняла, передала флористу — скоро свяжется 🌸"
         db.add_message(client, "assistant", text)
         return Reply(text=text, question=f"Клиент просит отменить/изменить заказ: «{incoming}»", city=city)

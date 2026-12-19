@@ -325,3 +325,76 @@ class Checkout(unittest.TestCase):
         ticket=app._format_order(1,self.c,b.Reply(order=o))
         self.assertNotIn("Как можно раньше",ticket)
         self.assertIn("с 12:00 до 14:00",ticket)
+
+    def test_dot_time_tomorrow(self):
+        r=b.respond(self.c,"завтра в 15.10")
+        self.assertIn("14:40",r.text)
+        self.assertIn("15:40",r.text)
+        self.assertFalse(r.question)
+        self.assertEqual(b._latest_date(["завтра в 15.10"]),"завтра")
+
+    def test_dot_ambiguous(self):
+        r=b.respond(self.c,"15.10")
+        self.assertIn("15:10",r.text)
+        self.assertIn("дат",r.text.lower())
+        self.assertFalse(r.question)
+        self.assertIn("14:40",b.respond(self.c,"время").text)
+
+    def test_friday(self):
+        r=b.respond(self.c,"в следующую пятницу")
+        self.assertIn("пятниц",r.text.lower())
+        self.assertRegex(r.text,r"\d\d\.\d\d")
+        self.assertIn("интервал",r.text.lower())
+
+    def test_far_request(self):
+        db.add_message(self.c,"user","Нежные пионы до 4500 рублей")
+        date=(b.datetime.datetime.now(b._MSK)+b.datetime.timedelta(days=18)).strftime("%d.%m")
+        r=b.respond(self.c,"На "+date)
+        self.assertIn("Флорист",r.text)
+        self.assertIn("4500",r.question)
+        self.assertIn("пионы",r.question)
+        self.assertNotIn("89000000001",r.question)
+
+    def test_customer_call(self):
+        r=b.respond(self.c,"Время уточните у получателя")
+        self.assertIn("позвонить",r.text)
+        b.respond(self.c,"с 9 до 11")
+        self.assertFalse(db.get_setting("winok:"+self.c))
+        o=b._apply_client_state(self.order,self.c,CITY)
+        self.assertTrue(o["_время_у_получателя"])
+        self.assertIn("09:00",app._format_order(1,self.c,b.Reply(order=o)))
+
+    def test_cancel_draft_choice(self):
+        db.set_pending_order(self.c,self.order)
+        r=b.respond(self.c,"Отмените заказ")
+        self.assertIn("черновик",r.text)
+        self.assertTrue(db.get_pending_order(self.c))
+        r=b.respond(self.c,"Отменить всё")
+        self.assertIn(CITY,r.text)
+        self.assertFalse(db.get_pending_order(self.c))
+        self.assertEqual(db.get_city(self.c),CITY)
+        self.assertFalse(db.get_setting("chosen:"+self.c))
+
+    def test_staff_reason(self):
+        with patch.object(app.telegram_bot,"notify_staff_wait") as notify:
+            app._to_human(self.c,"Позовите флориста")
+            msg=notify.call_args.args[1]
+            self.assertIn("Причина",msg)
+            self.assertIn("Последнее сообщение",msg)
+
+    def test_where_to_start(self):
+        c="tg:where_to_start"
+        db.set_city(c,CITY)
+        self.assertIn("Подобрать по цене",b.respond(c,"Не знаю, с чего начать").text)
+        self.assertIn("повод",b.respond(c,"Подобрать по поводу").text)
+
+    def test_call_does_not_block_address(self):
+        b.respond(self.c,"Время уточните у получателя")
+        self.assertIn("Адрес доставки",b.respond(self.c,"ул. Лесная 18").text)
+
+    def test_cancel_card_not_draft(self):
+        self.order["товары"].append({"название":"Открытка","сумма":100})
+        db.set_pending_order(self.c,self.order)
+        result=b.respond(self.c,"Отмените открытку")
+        self.assertIn("2 000 ₽",result.text)
+        self.assertTrue(db.get_pending_order(self.c))

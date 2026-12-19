@@ -240,6 +240,8 @@ def _format_order(order_id, client, reply):
     win = brain._delivery_window(o.get("дата"), o.get("время"), catalog.match_city(str(o.get("город") or ""))) if not pickup else ""
     when = f"{val(o.get('дата'))}, {'как можно скорее' if urgent else (win or val(o.get('время')))}"
     lines.append(f"🕒 Когда: {when}")
+    if not pickup and o.get("_время_у_получателя") and o.get("_recipient_hours"):
+        lines.append("☎️ Позвонить получателю — "+o["_recipient_hours"])
     lines.extend([_label(client), "━━━━━━━━━━━━━━", "🛍 ТОВАР:"])
     for it in o.get("товары", []):
         qty = it.get("кол-во", 1)
@@ -380,8 +382,14 @@ def _to_human(client, text, saved=False):
         db.add_message(client, "user", text)
     city = db.get_city(client)
     closed = brain.shops_closed_now(city)
-    telegram_bot.notify_staff_wait(client, f"🙋 Клиент просит живого сотрудника ({_label(client)}{', ' + city if city else ''}):\n"
-                                      f"«{text}»\nНапишите клиенту в чате или ответом на это сообщение. "
+    history = [m["content"] for m in db.history(client,20) if m["role"]=="user"]
+    latest = history[-1] if history else text
+    question = next((t for t in reversed(history) if "?" in t), "")
+    reason = text if saved else "Клиент просит связаться с сотрудником"
+    details = f"Причина — {reason}\n\nПоследнее сообщение клиента\n«{latest}»"
+    if question and question != latest:
+        details += f"\n\nПоследний вопрос клиента\n«{question}»"
+    telegram_bot.notify_staff_wait(client, f"🙋 {_label(client)}{', ' + city if city else ''}\n{details[:2800]}\n\nНапишите клиенту в чате или ответом на это сообщение. "
                                       f"Бот молчит с ним {config.HUMAN_PAUSE_HOURS:g} ч; /resume ответом — включить бота.")
     call = bool(CALLBACK_RE.search(text or ""))
     reply = ("Хорошо, передала флористу 🌸 Она " + ("позвонит вам" if call else "напишет вам здесь") + " "
