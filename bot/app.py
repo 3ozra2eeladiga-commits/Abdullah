@@ -577,6 +577,69 @@ def _flush_pending(client):
         deliver(client, "\n".join(t for t in b["texts"] if t), quote=b["quote"])
 
 
+def _compare_photos(client, text):
+    if not client.startswith(("tg:", "tgb:")) or db.get_setting(f"cardstep:{client}"):
+        return False
+    if not re.search(r"сравн|отлич|разниц|дешевле|дороже|какой лучше|выбираю между",text,re.I) and not re.fullmatch(
+            r"\W*(?:фото\s*)?№?\s*\d{1,2}\s+или\s+№?\s*\d{1,2}\s*\?",text,re.I):
+        return False
+    if re.search(r"достав|интервал|время|\d[:.]\d|\d\s*(?:см|руб|шт|₽)",text,re.I):
+        return False
+    nums = [int(x) for x in re.findall(r"(?<!\d)\d{1,2}(?!\d)", text)]
+    album = db.get_setting(f"album_all:{client}")
+    if not album or len(nums)!=2 or len(set(nums))!=2:
+        return False
+    codes = album.split(",")
+    city = db.get_city(client)
+    items = [catalog.get(codes[n-1],city) if 1<=n<=len(codes) else None for n in nums]
+    if not all(it and it.get("price") and it.get("images") for it in items):
+        _send_text(client,"Не нашла оба фото. Уточните номера из подборки 🌸")
+        return True
+    sent = [telegram_bot.send_client_album(client,[it],start=n-1) for n,it in zip(nums,items)]
+    diff = items[0]["price"] - items[1]["price"]
+    lines = [f"№{n} · {it['title']} — {brain._rub(it['price'])}" for n,it in zip(nums,items)]
+    lines.append(f"№{nums[1 if diff>0 else 0]} дешевле на {brain._rub(abs(diff))}." if diff else "Цена одинаковая.")
+    if not all(sent):
+        lines.append("Не все фотографии загрузились.")
+    lines.append("Какой вариант нравится? Напишите номер фото 🌸")
+    answer = "\n".join(lines)
+    db.add_message(client,"user",text)
+    db.add_message(client,"assistant",answer)
+    _send_text(client,answer)
+    return True
+
+
+def _zoom_photo(client, text, quote):
+    if (not client.startswith(("tg:", "tgb:")) or not re.search(
+            r"\b(?:покрупнее|крупнее|поближе|увеличьте|увеличь|крупным планом)\b",text,re.I)
+            or re.search(r"собер|сдела|пышнее|размер букета|количеств|не надо",text,re.I)
+            or (db.get_setting(f"cardstep:{client}") or "").startswith(("ask","confirm:"))):
+        return False
+    album = (db.get_setting(f"album_all:{client}") or "").split(",")
+    if not album[0]:
+        return False
+    city = db.get_city(client)
+    number = re.search(r"(?<!\d)(\d{1,2})(?!\d)",text)
+    idx = int(number[1])-1 if number else -1
+    if not number:
+        refs = brain._picked_from_caption(quote,city) if quote else []
+        code = refs[0]["code"] if refs else (None if quote else db.get_setting(f"chosen:{client}"))
+        if code in album:
+            idx = len(album)-1-album[::-1].index(code)
+        elif not quote and len(album)==1:
+            idx = 0
+    if not 0 <= idx < len(album):
+        _send_text(client,"Какое фото показать крупнее? Напишите, например, «фото 1 покрупнее» или ответьте на снимок 🌸")
+        return True
+    item = catalog.get(album[idx],city)
+    if not item or not item.get("images"):
+        _send_text(client,"Это фото сейчас недоступно. Уточнить у флориста?")
+        return True
+    if not telegram_bot.send_client_album(client,[item],start=idx):
+        _send_text(client,f"Не удалось отправить фото №{idx+1}. Попробуйте ещё раз 🌸")
+    return True
+
+
 def deliver(client, text, from_staff=False, quote=""):
     """Главная функция: сообщение (от клиента или от сотрудника) -> ответ клиенту.
     quote — текст сообщения, на которое клиент ответил (reply), для распознавания букета."""
@@ -639,6 +702,8 @@ def deliver(client, text, from_staff=False, quote=""):
                 return
             if isinstance(guard, str):
                 text = guard                         # «2 — новый заказ»: обрабатываем первую фразу клиента
+            if not from_staff and (_compare_photos(client,text) or _zoom_photo(client,text,quote)):
+                return
             city_turn = not from_staff and brain.CITY_QUESTION.search(brain._last_bot_text(client, ""))
             before = {key: db.get_setting(f"{key}:{client}") or "" for key in ("shown", "seen")}
             if city_turn:
@@ -895,8 +960,10 @@ def on_more(client):
                     and (it.get("stock") is None or it["stock"] >= qty)
                     and (not limit or it["price"] * max(qty,1) <= limit)]), limit=5)
     else:
-        items = [it for it in cc.relevant_items(query, limit=90, bouquets_only=True) if it["code"] not in seen][:5]
-    if not roses and not items and not brain.catalog_budget(query):
+        net = int(db.get_setting(f"net_limit:{client}") or 0)
+        items = [it for it in cc.relevant_items(query, limit=90, bouquets_only=True)
+                 if it["code"] not in seen and (not net or it["price"]<=net)][:5]
+    if not roses and not items and not net and not brain.catalog_budget(query):
         items = [it for it in cc.relevant_items("популярные букеты", limit=60, bouquets_only=True)
                  if it["code"] not in seen][:5]
     if not items:

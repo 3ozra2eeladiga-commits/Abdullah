@@ -4220,7 +4220,20 @@ def respond(client, incoming, from_staff=False, quote=""):
             db.add_message(client,"user",incoming)
             db.add_message(client,"assistant",text)
             return Reply(text=text,city=target)
+    number = re.fullmatch(r"\W*(?:(?:беру|выбираю)\s*)?(?:фото|вариант|букет|номер|№)?\s*([1-9]\d?)\W*",incoming,re.I)
+    previous_code = db.get_setting(f"chosen:{client}") if number else None
     reply = _respond(client, incoming, from_staff, quote)
+    if number and old and not reply.order and not reply.handoff:
+        code = db.get_setting(f"chosen:{client}")
+        item = catalog.get(code,old) if code and code!=previous_code else None
+        if item and item.get("price") and not _is_piece_flower(item,old):
+            title = " ".join(item["title"].split())
+            if len(title)>62:
+                title = title[:61].rsplit(" ",1)[0].rstrip(",") + "…"
+            line = f"Вы выбрали «{title}» — {_rub(item['price'])} 🌸"
+            if title not in reply.text or _rub(item["price"]) not in reply.text:
+                reply.text = line + "\n\n" + re.sub(r"^Отличный выбор 🌸\s*","",reply.text)
+                db.add_message(client,"assistant",reply.text)
     notice = _city_price_notice(client, old, db.get_city(client)) if old and reply.city and reply.city != old else ""
     if notice:
         reply.text = notice + "\n\n" + (reply.text or "")

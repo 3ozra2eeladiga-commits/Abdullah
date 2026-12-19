@@ -155,3 +155,32 @@ class Photos(unittest.TestCase):
         app.on_more(self.c)
         self.assertEqual(self.events[0][0], "sendMediaGroup")
         self.assertTrue(all(int(x["media"][5:])<=20 for x in self.events[0][1]["media"]))
+
+    def test_zoom_by_number(self):
+        for msg in ("Фото 3 покрупнее","Покрупнее №3"):
+            events=self.deliver(msg)
+            self.assertEqual([m for m,k in events],["sendPhoto"])
+            self.assertEqual(events[0][1]["photo"],self.items[-8]["images"][0])
+            self.assertTrue(events[0][1]["caption"].startswith("3. "))
+            self.assertEqual(db.get_setting("album_all:"+self.c),self.old)
+            self.assertFalse(db.get_setting("chosen:"+self.c))
+
+    def test_zoom_reply(self):
+        db.set_setting("chosen:"+self.c,self.items[-1]["code"])
+        app.deliver(self.c,"Покрупнее",quote=self.items[-10]["title"])
+        self.assertTrue(self.events[0][1]["caption"].startswith("1. "))
+        self.assertEqual(db.get_setting("chosen:"+self.c),self.items[-1]["code"])
+        self.assertTrue(self.deliver("Покрупнее")[0][1]["caption"].startswith("10. "))
+        self.assertIn("Какое фото",self.deliver("Фото 99 покрупнее")[0][1]["text"])
+
+    def test_comparison(self):
+        events=self.deliver("Чем отличаются фото 1 и 3?")
+        self.assertEqual([x[0] for x in events],["sendPhoto","sendPhoto","sendMessage"])
+        self.assertIn("№1 дешевле на 100 ₽",events[-1][1]["text"])
+        self.assertEqual(db.get_setting("album_all:"+self.c),self.old)
+        self.assertFalse(db.get_setting("chosen:"+self.c))
+        with patch.object(brain.llm,"complete",return_value="Отличный выбор 🌸"):
+            r=brain.respond(self.c,"3")
+            self.assertIn(self.items[-8]["title"],r.text)
+            self.assertIn("2 650 ₽",r.text)
+            self.assertEqual(db.get_setting("chosen:"+self.c),self.items[-8]["code"])
