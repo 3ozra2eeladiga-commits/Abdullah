@@ -126,6 +126,36 @@ _PHOTO_PROMISE = re.compile(
     r"(?:отправила|прикрепила|прислала|отправляю|высылаю|прикрепляю|присылаю)\s+(?:вам\s+)?(?:фото|снимки|варианты)", re.I)
 
 
+def _resume_total_search(client, city, dest, amount):
+    key = f"total_search:{client}"
+    state = json.loads(db.get_setting(key) or "{}")
+    if not state or state.get("waiting") != dest or db.get_city(client)!=city:
+        return
+    db.del_setting(key)
+    if db.get_setting(f"chosen:{client}") or db.get_pending_order(client) or db.is_paused(client):
+        return
+    left = state["total"] - amount
+    reply = None
+    if left > 0:
+        request = state["request"]
+        if brain._rose_request(request) or (db.get_setting(f"roses:{client}")=="роза" and "букет" not in request.lower()):
+            reply = brain._rose_menu(client,city,request,False,net=left)
+        else:
+            reply = brain._photo_selection(client,city,f"Покажите букеты до {left} ₽",net=left)
+        db.set_setting(f"net_limit:{client}",str(left))
+    if not reply:
+        text = "Доставка занимает весь бюджет. Хотите изменить сумму или выбрать самовывоз?" if left<=0 else "На цветы остаётся " + brain._rub(left) + ". Уточнить варианты у флориста?"
+    else:
+        text = f"На цветы остаётся {brain._rub(left)}. " + reply.text
+        if reply.photos:
+            before = {k:db.get_setting(f"{k}:{client}") or "" for k in ("shown","seen")}
+            sent = _send_selection(client,reply.photos,before)
+            if len(sent)<len(reply.photos):
+                text = _photo_problem(client,bool(sent))
+    _send_text(client,text)
+    db.add_message(client,"assistant",text)
+
+
 def _photo_problem(client, partial=False):
     if partial:
         text = "Часть фото не загрузилась. Напишите «повторить», и я пришлю остальные 🌸"
@@ -2361,7 +2391,7 @@ def main():
     threading.Thread(target=qa_resume_after_restart, daemon=True).start()
     telegram_bot.start(deliver_debounced, on_check, on_photo=on_client_photo, on_photo_button=on_photo_button, on_more=on_more,
                        on_pay=on_pay, on_report=on_report, on_show=on_show, counts=staff_counts, on_delivered=on_delivered,
-                       on_fare=lambda cq: delivery_quote.handle(cq, _client_locks, _send_text),
+                       on_fare=lambda cq: delivery_quote.handle(cq, _client_locks, _send_text, _resume_total_search),
                        on_question=on_question, on_resume=on_resume, on_qa=on_qa, on_shield=shield_text,
                        agent_link=agent_link)
     log.info("Сервер запущен на порту %s", config.PORT)

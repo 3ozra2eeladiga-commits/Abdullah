@@ -90,7 +90,7 @@ def _finish(client,q,note):
     tg._edit_msgs(answered,note)
 
 
-def handle(cq, locks, send):
+def handle(cq, locks, send, resume=None):
     """Доступ проверен в _handle_callback. Кнопка привязана к чату, сообщению и текущему вопросу."""
     msg = cq.get("message") or {}
     chat, mid = msg.get("chat",{}).get("id"), msg.get("message_id")
@@ -170,6 +170,8 @@ def handle(cq, locks, send):
             db.add_message(client,"assistant",text)
             who = tg._staff_name(cq["from"])
             _finish(client,q,f"✅ {who} · {q['shops'][shop]}\nКлиенту отправлено — {brain._rub(amount)}")
+            if resume:
+                resume(client,q["city"],q["dest"],int(amount))
             return
         else:
             return ack("Введите сумму в рублях. 0 — бесплатно.")

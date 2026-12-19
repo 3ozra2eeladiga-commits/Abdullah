@@ -1637,7 +1637,7 @@ def _contacts(client):
 
 
 # Состояние ОДНОГО заказа: после отправленной заявки — сбрасываем, следующий заказ с нуля.
-ORDER_STATE_KEYS = ("fare_quote", "fare", "delivery_town", "rose_options", "rose_except", "rose_length", "rose_colors", "rose_limit", "summary_sent", "neworder", "activeq", "hoursfix", "winq", "winok", "exacttime", "chosen", "addons", "pack", "cardtext", "cardstep", "nocard", "wantcard", "wantcard_text", "shown",
+ORDER_STATE_KEYS = ("net_limit", "total_search", "fare_quote", "fare", "delivery_town", "rose_options", "rose_except", "rose_length", "rose_colors", "rose_limit", "summary_sent", "neworder", "activeq", "hoursfix", "winq", "winok", "exacttime", "chosen", "addons", "pack", "cardtext", "cardstep", "nocard", "wantcard", "wantcard_text", "shown",
                     "pickup_shop", "shop_said", "resumeq", "roses", "roseqty", "rosebq", "fl", "discount_ask", "said_chosen", "surprise", "noaddr", "notime", "nightorder", "placeq", "addr_extra", "addr_base",
                     "upsize", "asap", "draft", "lastq", "anyday", "lateask", "florist_note", "replace_note", "photo_item",
                     "delivq", "delivq_need", "ownref", "availq", "wish", "album_all", "photo_batch", "photo_retry")
@@ -2329,6 +2329,76 @@ DELIV_DEST_Q = ("Подскажу 🌸 Точную стоимость дост�
 def _client_town(client, city):
     place = db.get_setting(f"delivery_town:{client}")
     return place if place and catalog.match_city(place) == city else city
+
+
+_INCLUDES_DELIVERY = re.compile(r"\b(?:(?:вместе\s+)?с\s+доставкой|включая\s+доставку|с\s+уч[её]том\s+доставки|доставка\s+входит)\b",re.I)
+
+
+def _total_budget_question(client, city, incoming):
+    key = f"total_search:{client}"
+    state = json.loads(db.get_setting(key) or "{}")
+    if (not config.DELIVERY_BY_FLORIST or db.get_setting(f"chosen:{client}") or
+            db.get_pending_order(client) or db.get_setting(f"cardstep:{client}")):
+        return
+    if re.search(r"самовывоз|без доставки|отмен|заберу|доставк[ау] отдельно",incoming,re.I):
+        db.del_setting(key)
+        return
+    total = catalog_budget(incoming)
+    if _INCLUDES_DELIVERY.search(incoming):
+        bare = re.search(r"\b(\d{3,6})\s+(?:вместе\s+)?с доставкой",incoming,re.I)
+        total = total or (int(bare[1]) if bare else None)
+        if not total and not re.search(r"вместе с доставкой|включая доставку|с уч[её]том доставки",incoming,re.I):
+            return
+        if not total:
+            total = next((v for m in reversed(db.history(client,8)) if m["role"]=="user" and (v:=catalog_budget(m["content"]))),None)
+        state = dict(total=total,request=incoming)
+    elif not state:
+        return
+    elif total and state.get("waiting"):
+        db.del_setting(key)
+        return
+    elif total:
+        state["total"] = total
+    if not state.get("total") and re.fullmatch(r"\s*\d{3,6}\s*",incoming):
+        state["total"] = int(incoming)
+    if not state.get("total"):
+        text = "Какой общий бюджет на цветы вместе с доставкой? 🌸"
+    else:
+        m = re.search(r"\b(?:ул(?:ица|ицу)?|пер(?:еулок)?|проспект|пр-т|шоссе|бульвар)\.?\s+[^?!,\n]{1,60}?,?\s+\d+[а-яА-Я]?(?:/\d+)?",incoming,re.I)
+        address = m[0] if m else ""
+        if not address and not total and re.fullmatch(r"[А-Яа-яЁё-]+(?: [А-Яа-яЁё-]+)?,?\s+\d{1,3}[а-я]?",incoming,re.I):
+            address = incoming
+        if address:
+            state["address"] = address
+        if not state.get("address"):
+            known = _known_order(client).get("адрес")
+            if known and _meaningful(known) and re.search(r"\d",str(known)):
+                state["address"] = str(known)
+        if not city or not state.get("address"):
+            fields = "город или посёлок, улицу и дом" if not city else "улицу и дом"
+            if state.get("address"):
+                fields = "город или посёлок"
+            text = f"Чтобы уложиться в {_rub(state['total'])} вместе с доставкой, напишите {fields} 🌸"
+        elif not state.get("waiting") or address:
+            dest = f"{_client_town(client,city)}, {state['address']}"
+            state["waiting"] = dest
+            draft = _draft(client)
+            draft["адрес"] = state["address"]
+            db.set_setting(f"draft:{client}",json.dumps(draft,ensure_ascii=False))
+            db.set_setting(key,json.dumps(state,ensure_ascii=False))
+            db.set_setting(f"delivq:{client}",dest)
+            text = "Уточню стоимость доставки у флориста и подберу цветы на оставшуюся сумму 🌸"
+            db.add_message(client,"user",incoming)
+            db.add_message(client,"assistant",text)
+            return Reply(text=text,city=city,delivery_dest=dest,question=f"Стоимость доставки — {dest}")
+        elif re.search(r"ещ[её]|покаж|подбер|фото|вариант|букет|розы",incoming,re.I):
+            text = "Жду расчёт доставки от флориста, чтобы подобрать цветы в пределах вашего бюджета 🌸"
+        else:
+            return
+    db.set_setting(key,json.dumps(state,ensure_ascii=False))
+    db.add_message(client,"user",incoming)
+    db.add_message(client,"assistant",text)
+    return Reply(text=text,city=city)
 
 
 def _delivery_inquiry(client, city, incoming):
@@ -3874,7 +3944,7 @@ def _rose_followup(text):
         r"(?: сорта| варианты| розы| есть| фото| пожалуйста)?\W*", text, re.I))
 
 
-def _rose_menu(client, city, incoming, city_new, *, promised=False):
+def _rose_menu(client, city, incoming, city_new, *, promised=False, net=None):
     mode = db.get_setting(f"roses:{client}") == "роза"
     chosen = db.get_setting(f"chosen:{client}")
     focus = catalog.get(chosen,city) if chosen else None
@@ -3901,7 +3971,7 @@ def _rose_menu(client, city, incoming, city_new, *, promised=False):
         request = next((m["content"] for m in reversed(db.history(client, 12))
                         if m["role"] == "user" and re.search(r"роз|букет|цветы|пион|тюльпан", m["content"], re.I)), "")
     new_limit = mode and not re.search(r"букет|достав|оплат|открыт|самовывоз", incoming, re.I) and catalog_budget(_STEM_CM.sub(" ", incoming))
-    if not (retry or more or new_limit or _rose_request(request)):
+    if not (net or retry or more or new_limit or _rose_request(request)):
         return
     if not db.history(client, 1):
         note = _closed_now_note(client, city)
@@ -3934,6 +4004,8 @@ def _rose_menu(client, city, incoming, city_new, *, promised=False):
             db.del_setting(f"roseqty:{client}")
         db.set_setting(f"rose_limit:{client}", str(budget))
     qty = int(db.get_setting(f"roseqty:{client}") or 0)
+    if net:
+        db.set_setting(f"rose_limit:{client}",str(net))
     budget = int(db.get_setting(f"rose_limit:{client}") or 0)
     if SOON_RE.search(request) and not _time_span(incoming) and not re.search(r"завтра", incoming + " " + request, re.I):
         db.set_setting(f"asap:{client}", "1")
@@ -3960,7 +4032,8 @@ def _rose_menu(client, city, incoming, city_new, *, promised=False):
             photos = _distinct_roses(pool.values(), shown, 10)
     else:
         photos = _distinct_roses(pool.values(), shown, 5 if more and not colors else 10)
-    _add_user_once(client, incoming)
+    if not net:
+        _add_user_once(client, incoming)
     db.del_setting(f"lastq:{client}")
     db.set_setting(f"roses:{client}", "роза")
     if photos:
@@ -3984,6 +4057,9 @@ def _rose_menu(client, city, incoming, city_new, *, promised=False):
         text = f"Сейчас не нашла подходящих фото роз в каталоге. Уточнить варианты у флориста?"
     if sizes and photos:
         text = f"Розы · {_client_town(client, city)} 🌹 Под каждым фото — длины и цены за 1 шт. Напишите номер фото и букву рядом с нужной длиной."
+    if budget and len(photos)>1 and not sizes:
+        unit = f"за {qty} шт. без упаковки" if qty else "за 1 шт."
+        text += f" Цены в подборке — {_selection_prices(photos,qty)} {unit}"
     if excluded and photos:
         text += " Исключила оттенки — " + ", ".join(excluded) + "."
     if length:
@@ -3995,7 +4071,13 @@ def _rose_menu(client, city, incoming, city_new, *, promised=False):
     return Reply(text=text, city=city, photos=photos)
 
 
-def _photo_selection(client, city, incoming):
+def _selection_prices(photos, qty=1):
+    values = [it["price"]*max(1,qty) for it in photos]
+    low, high = min(values),max(values)
+    return _rub(low) if low==high else f"{_rub(low)}–{_rub(high)}"
+
+
+def _photo_selection(client, city, incoming, *, net=None):
     """Отличаем повтор прежней подборки, новые варианты и смену бюджета."""
     cc = catalog.get_city(city)
     if not cc:
@@ -4006,13 +4088,18 @@ def _photo_selection(client, city, incoming):
     if re.search(r"не (?:присылайте|отправляйте|надо|хочу|показывайте)|без фото|фото не (?:надо|нуж)", incoming, re.I):
         return None
     missing = bool(_PHOTO_MISSING.search(incoming))
-    current = catalog_mod._budget_range(incoming)
+    current = (0,net) if net else catalog_mod._budget_range(incoming)
     more = bool(re.fullmatch(r"\W*(?:а\s+)?(?:покажите?\s+|можно\s+|давайте\s+)?(?:ещ[её]|другие)(?:\s+(?:варианты|букеты|есть|фото))?\W*", incoming, re.I))
     if not (missing or more or current):
         return None
     history = db.history(client, 60)
     messages = [m["content"] for m in history if m["role"] == "user"]
     budget = current or next((v for m in reversed(messages) if (v := catalog_mod._budget_range(m))), None)
+    remaining = db.get_setting(f"net_limit:{client}")
+    if remaining and not current:
+        budget = (0,int(remaining))
+    elif current and not net:
+        db.del_setting(f"net_limit:{client}")
     if missing and previous and not current:
         photos = [it for code in previous if (it := catalog.get(code, city)) and it.get("images")
                   and (not budget or budget[0] <= it["price"] <= budget[1] or catalog.is_addon(it, city)
@@ -4064,7 +4151,7 @@ def _photo_selection(client, city, incoming):
                 f"В каталоге пока не нашла подходящих букетов с фото {price}.")
         return Reply(text=text + " Уточнить у флориста, что можно собрать?", city=city)
     head = "Вот ещё букеты" if more else "Вот букеты"
-    text = (f"{head} {price} 🌸 Какой нравится? Напишите номер фото или ответьте на него."
+    text = (f"{head} {price} 🌸 Цены в подборке — {_selection_prices(photos)}. Какой нравится? Напишите номер фото или ответьте на него."
             if len(photos) > 1 else f"Этот букет стоит {_rub(photos[0]['price'])} 🌸 Подойдёт?")
     return Reply(text=text, photos=photos, city=city)
 
@@ -4252,7 +4339,7 @@ def _respond(client, incoming, from_staff=False, quote=""):
             return Reply(text=text,city=city)
 
     if not from_staff:
-        inquiry = _delivery_inquiry(client, city, incoming)
+        inquiry = _total_budget_question(client,city,incoming) or _delivery_inquiry(client, city, incoming)
         if inquiry:
             return inquiry
 

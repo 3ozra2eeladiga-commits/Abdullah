@@ -180,3 +180,45 @@ class Quote(unittest.TestCase):
         self.click("send1-1500")
         self.assertTrue(db.get_setting("await:"+self.c))
         self.assertIn("Вопрос о наличии",db.get_setting("awaitmsgs:"+self.c))
+
+    def test_budget_with_delivery(self):
+        from bot import catalog,images
+        from test_flower_photos import bouquet
+        cc=catalog.Catalog("mock")
+        items=[bouquet(i,p) for i,p in enumerate([1100,1500,1700,2900])]
+        cc.sections=[(catalog.SOURCES[1][0],items)]
+        cc.by_code={x["code"]:x for x in items}
+        with patch.dict(brain.catalog.by_city,{"Пятигорск":cc}),patch.object(images,"Image",None),patch.dict(
+                tg._hooks,on_fare=lambda cq:fee.handle(cq,app._client_locks,app._send_text,app._resume_total_search)):
+            app.deliver(self.c,"Букет до 3000 вместе с доставкой")
+            self.assertIn("улицу и дом",self.replies()[-1]["text"])
+            self.assertFalse(db.get_setting("fare:"+self.c))
+            app.deliver(self.c,"ул. Кирова, 10")
+            self.card()
+            self.assertIn("Кирова",self.q["route"])
+            self.assertFalse(any(m=="sendMediaGroup" for m,k in self.events))
+            self.amount()
+            self.click("send1-1500")
+            self.assertIn("На цветы остаётся 1 500 ₽",self.replies()[-1]["text"])
+            self.assertIn("1 100 ₽–1 500 ₽",self.replies()[-1]["text"])
+            media=next(k["media"] for m,k in self.events if m=="sendMediaGroup")
+            self.assertEqual({x["media"] for x in media},{"photo0","photo1"})
+
+    def test_budget_known_address(self):
+        r=brain.respond(self.c,"Нужны розы на 3000 рублей вместе с доставкой, ул. Кирова 20")
+        self.assertIn("Кирова 20",r.delivery_dest)
+        self.assertFalse(r.photos)
+        app._resume_total_search(self.c,r.city,r.delivery_dest,3000)
+        self.assertIn("весь бюджет",self.replies()[-1]["text"])
+
+    def test_total_in_steps(self):
+        c="tg:city_unknown_total"
+        self.assertIn("город",brain.respond(c,"Букет до 3000 с доставкой").text)
+        self.assertIn("улицу",brain.respond(c,"Птг").text)
+        self.assertIn("Кирова",brain.respond(c,"Кирова 20").delivery_dest)
+
+    def test_price_range(self):
+        items=[{"price":150},{"price":250},{"price":190}]
+        self.assertEqual(brain._selection_prices(items),"150 ₽–250 ₽")
+        self.assertEqual(brain._selection_prices(items,10),"1 500 ₽–2 500 ₽")
+        self.assertEqual(brain._selection_prices(items[:1]),"150 ₽")
