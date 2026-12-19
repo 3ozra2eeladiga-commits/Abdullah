@@ -12,6 +12,7 @@ import difflib
 import json
 import logging
 import math
+import random
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -688,10 +689,14 @@ def _num_words_to_digits(t):
 def _picked_by_digit(client, incoming, city):
     """«2» сразу после альбома с номерами на фото — это букет №2 из показанных (а не номер в каталоге).
     «Можно как 3, но на 3000» — тоже букет №3 (номер в тексте), даже если бот спрашивал что-то другое."""
+    if re.search(r"какой\s+город", _last_bot_text(client, ""), re.I):
+        return []
     incoming = _num_words_to_digits(incoming)
     m = re.fullmatch(r"\W*(?:фото|вариант|букет|номер|№)?\s*([1-9]\d?)\W*", incoming or "", re.I)
     after_album = bool(re.search(r"нравится|номер фото|вариант", _last_bot_text(client, ""))) or (
         bool(db.get_setting(f"album_all:{client}")) and not db.get_setting(f"lastq:{client}"))
+    if not m and after_album and db.get_setting(f"roses:{client}") == "роза":
+        m = re.fullmatch(r"\W*(?:фото\s*)?([1-9]\d?)\s*[,—-]\s*\d{1,3}\s*(?:шт\w*|роз\w*)\W*", incoming or "", re.I)
     if not m and after_album:
         m = re.match(r"\W*([1-9]\d?)\s*[,.:—-]\s+(?=[^\d\s])", incoming or "")   # «3, в зелёной упаковке» сразу после фото
     # «11» после «Выберите открытку» (альбом открыток — нумерация продолжается: 11, 12…) — это выбор открытки.
@@ -1628,7 +1633,7 @@ def _contacts(client):
 
 
 # Состояние ОДНОГО заказа: после отправленной заявки — сбрасываем, следующий заказ с нуля.
-ORDER_STATE_KEYS = ("summary_sent", "neworder", "activeq", "hoursfix", "winq", "winok", "exacttime", "chosen", "addons", "pack", "cardtext", "cardstep", "nocard", "wantcard", "wantcard_text", "shown",
+ORDER_STATE_KEYS = ("rose_limit", "summary_sent", "neworder", "activeq", "hoursfix", "winq", "winok", "exacttime", "chosen", "addons", "pack", "cardtext", "cardstep", "nocard", "wantcard", "wantcard_text", "shown",
                     "pickup_shop", "shop_said", "resumeq", "roses", "roseqty", "rosebq", "fl", "discount_ask", "said_chosen", "surprise", "noaddr", "notime", "nightorder", "placeq", "addr_extra", "addr_base",
                     "upsize", "asap", "draft", "lastq", "anyday", "lateask", "florist_note", "replace_note", "photo_item",
                     "delivq", "delivq_need", "ownref", "availq", "wish", "album_all", "photo_batch", "photo_retry")
@@ -3633,6 +3638,105 @@ _PHOTO_MISSING = re.compile(
     r"|^\W*(?:ничего не пришло|не пришли|не пришло|не вижу|повторите|повторить|повтори|пришлите ещё раз)\W*$", re.I)
 
 
+def _mixed_prices(items, limit=10):
+    """По одному сорту каждой цены за круг. Если цен слишком много, берём срез всего диапазона."""
+    groups = {}
+    for it in items:
+        groups.setdefault(it["price"], []).append(it)
+    for group in groups.values():
+        random.shuffle(group)
+    result = []
+    while groups and len(result) < limit:
+        prices = sorted(groups)
+        left = limit - len(result)
+        if len(prices) > left:
+            prices = ([random.choice(prices)] if left == 1 else
+                      [prices[round(i * (len(prices)-1)/(left-1))] for i in range(left)])
+        random.shuffle(prices)
+        if len(prices) >= 3 and prices in (sorted(prices), sorted(prices, reverse=True)):
+            prices[0], prices[1] = prices[1], prices[0]
+        for price in prices:
+            result.append(groups[price].pop())
+            if not groups[price]:
+                del groups[price]
+    return result
+
+
+def _rose_request(t):
+    return ROSE_WORD_RE.search(t) and not re.search(
+        r"букет|композиц|корзин|коробк|без\s+роз|\bне\s+(?:хочу\s+|надо\s+|нужны\s+)?роз|"
+        r"кроме\s+роз|открытк|жалоб|завял|отмен|заказ\s*№|флорист|оператор", t, re.I)
+
+
+def _rose_menu(client, city, incoming, city_new):
+    if db.get_setting(f"chosen:{client}") or db.get_pending_order(client) or db.get_setting(f"cardstep:{client}"):
+        return
+    mode = db.get_setting(f"roses:{client}") == "роза"
+    if mode and re.search(r"какие есть букеты|покаж\w* (?:мне )?букеты|хочу букет", incoming, re.I):
+        db.del_setting(f"roses:{client}")
+        db.del_setting(f"roseqty:{client}")
+        db.del_setting(f"fl:{client}")
+        return
+    retry = mode and (_PHOTO_MISSING.search(incoming) or (
+        re.fullmatch(r"\s*[12]\s*", incoming) and db.get_setting(f"photo_retry:{client}")
+        and not db.get_setting(f"album_all:{client}")))
+    more = mode and re.fullmatch(r"\W*(?:а |покажите? )?(?:ещ[её]|другие)(?: сорта| варианты| розы)?\W*", incoming, re.I)
+    if mode and re.fullmatch(r"\W*(?:фото\s*)?[1-9]\d?\s*[,—-]\s*\d{1,3}\s*(?:шт\w*|роз\w*)\W*", incoming, re.I):
+        return
+    request = incoming
+    if city_new and not _rose_request(request) and not re.search(r"букет|коробк|корзин", incoming, re.I):
+        request = next((m["content"] for m in reversed(db.history(client, 12))
+                        if m["role"] == "user" and re.search(r"роз|букет|цветы|пион|тюльпан", m["content"], re.I)), "")
+    new_limit = mode and not re.search(r"букет|достав|оплат|открыт|самовывоз", incoming, re.I) and catalog_budget(incoming)
+    if not (retry or more or new_limit or _rose_request(request)):
+        return
+    if not db.history(client, 1):
+        note = _closed_now_note(client, city)
+        if note:
+            db.set_setting(f"lastq:{client}", note)
+            db.add_message(client, "user", incoming)
+            db.add_message(client, "assistant", note)
+            return Reply(text=note, city=city)
+    if not (retry or more):
+        qty = _rose_qty(request)
+        if new_limit and not qty:
+            qty = int(db.get_setting(f"roseqty:{client}") or 0)
+        budget = catalog_budget(request) or 0
+        if qty:
+            db.set_setting(f"roseqty:{client}", str(qty))
+        else:
+            db.del_setting(f"roseqty:{client}")
+        db.set_setting(f"rose_limit:{client}", str(budget))
+    qty = int(db.get_setting(f"roseqty:{client}") or 0)
+    budget = int(db.get_setting(f"rose_limit:{client}") or 0)
+    if SOON_RE.search(request) and not _time_span(incoming) and not re.search(r"завтра", incoming + " " + request, re.I):
+        db.set_setting(f"asap:{client}", "1")
+    pool = {it["code"]: it for it in _piece_flowers(city, "роза", qty, limit=None)
+            if ROSE_WORD_RE.search(it["title"]) and it["price"] > 0
+            and (not budget or it["price"] * max(1, qty) <= budget)}
+    if retry:
+        codes = db.get_setting(f"photo_retry:{client}") or db.get_setting(f"photo_batch:{client}") or ""
+        photos = [pool[c] for c in codes.split(",") if c in pool]
+    else:
+        seen = set((db.get_setting(f"album_all:{client}") or "").split(",")) if more else set()
+        photos = _mixed_prices([it for code, it in pool.items() if code not in seen])
+    _add_user_once(client, incoming)
+    db.del_setting(f"lastq:{client}")
+    if photos:
+        db.set_setting(f"roses:{client}", "роза")
+        db.set_setting(f"fl:{client}", "роза")
+        db.set_setting(f"photo_retry:{client}", ",".join(it["code"] for it in photos))
+        text = f"Розы · {city} 🌹 Цена под каждым фото за 1 шт. "
+        text += (f"Какой сорт выбрать для {qty} шт.? Напишите номер фото." if qty else
+                 "Напишите номер фото и сколько роз собрать.")
+    elif more and pool:
+        text = "Показала все подходящие сорта роз 🌹 Уточнить другие варианты у флориста?"
+    else:
+        text = f"Сейчас не нашла подходящих фото роз в каталоге ({city}). Уточнить варианты у флориста?"
+    db.add_message(client, "assistant", text)
+    return Reply(text=text, city=city, photos=photos)
+
+
 def _photo_selection(client, city, incoming):
     """Отличаем повтор прежней подборки, новые варианты и смену бюджета."""
     cc = catalog.get_city(city)
@@ -3727,7 +3831,10 @@ def respond(client, incoming, from_staff=False, quote=""):
             return Reply(text=text, city=city)
     if not from_staff and len(incoming or "") > config.MAX_INCOMING_CHARS:
         incoming = incoming[:config.MAX_INCOMING_CHARS]     # спам огромными текстами — в ИИ уходит не больше N символов
-    if not from_staff:
+    menu = not from_staff and re.search(r"какой\s+город", _last_bot_text(client, ""), re.I)
+    if menu and re.fullmatch(r"\W*[123]\W*", incoming):
+        db.del_setting(f"lastq:{client}")
+    elif not from_staff:
         incoming = _fix_time_answer(client, _fix_way_typos(client, _fix_common_typos(_spoken_money_time(_spoken_numbers_after_no(_spoken_phones(incoming))))),
                                     db.get_setting(f"lastq:{client}") or "")
         incoming = _fix_budget_answer(client, incoming, db.get_setting(f"lastq:{client}") or "")    # «саморезов» → «самовывоз», «дастафка» → «доставка»
@@ -3754,6 +3861,8 @@ def respond(client, incoming, from_staff=False, quote=""):
 
     city = db.get_city(client)
     city_new = False                 # город стал известен именно сейчас — сразу покажем букеты
+    if menu and re.fullmatch(r"\W*[123]\W*", incoming):
+        city = None
     if not city and not from_staff:  # клиент мог сам назвать город или прийти по ссылке с сайта города
         city = catalog.match_city(incoming) or _city_from_url(detect)
         # Ответ цифрой на «В какой город? 1 — Пятигорск, 2 — …»
@@ -3764,7 +3873,7 @@ def respond(client, incoming, from_staff=False, quote=""):
         m_num = next((t for i, t in enumerate(toks) if re.fullmatch(r"\d", t)
                       and not (i and toks[i - 1] in ("к", "в", "на", "до", "после", "около", "с"))), None) \
             if len(toks) <= 6 else None
-        asked_city = bool(re.search(r"какой\s+город", _last_bot_text(client, "")))
+        asked_city = bool(menu)
         if not city and m_num and asked_city and 1 <= int(m_num) <= len(catalog.city_names):
             city = list(catalog.city_names)[int(m_num) - 1]
         elif not city and m_num and asked_city and int(m_num) == len(catalog.city_names) + 1:
@@ -3789,6 +3898,13 @@ def respond(client, incoming, from_staff=False, quote=""):
         if city:
             db.set_city(client, city)
             city_new = True
+            if menu:
+                # Номера старого альбома не относятся к новому меню городов.
+                for k in ("album_all", "shown", "photo_batch", "photo_retry", "cards_shown", "roses", "rosebq", "rose_limit"):
+                    db.del_setting(f"{k}:{client}")
+                if re.fullmatch(r"\W*(?:[12]|один|одна|два|первый|второй)\W*", incoming, re.I):
+                    content = detect = incoming = city
+                    quote = ""
 
     # Заказ ЗАРАНЕЕ — больше чем на неделю вперёд (Абдулла 16.11): наличие зависит от поставки, бот сам не консультирует.
     # Сразу передаём заявку флористу, клиенту — коротко «уточню у поставщиков и сообщу»; бот для этого клиента замолкает.
@@ -3886,9 +4002,19 @@ def respond(client, incoming, from_staff=False, quote=""):
                 db.set_setting(f"lastq:{client}", nq)
             db.add_message(client, "assistant", text)
             return Reply(text=text, city=city)
+    if not from_staff and not city and _rose_request(incoming) and not db.history(client, 1):
+        text = _closed_now_note(client, city) or _anketa(incoming, city)
+        if "какой город" not in text:
+            db.set_setting(f"lastq:{client}", text)
+        db.add_message(client, "user", incoming)
+        db.add_message(client, "assistant", text)
+        return Reply(text=text, city=None)
     if last_q:
         db.del_setting(f"lastq:{client}")
     if not from_staff and (not quote or _PHOTO_MISSING.search(incoming)) and city:
+        roses = _rose_menu(client, city, incoming, city_new)
+        if roses:
+            return roses
         selection = _photo_selection(client, city, incoming)
         if selection:
             if city_new and len(selection.photos) >= 2:
@@ -3911,7 +4037,7 @@ def respond(client, incoming, from_staff=False, quote=""):
                + _picked_by_ordinal(client, incoming, city)
                + _picked_by_digit(client, incoming, city)
                + _picked_by_price(client, incoming, city))
-              if not from_staff else [])
+              if not from_staff and not (menu and city_new) else [])
     _seen = set()
     picked = [p for p in picked if not (p["code"] in _seen or _seen.add(p["code"]))]
     # Дополнения (открытка, шар, игрушка…) ДОБАВЛЯЮТ к заказу — выбранный букет при этом не меняется.
@@ -4982,7 +5108,7 @@ def respond(client, incoming, from_staff=False, quote=""):
             return Reply(text=text, city=city)
     # ── Цветы с количеством / поштучно (любые цветы, см. F_STEMS) ───────────────────────────────────────────────
     # «Сколько штук собрать?» → «51» / «51 шт» — количество.
-    if not from_staff and city and (db.get_setting(f"lastq:{client}") or "") == "Сколько штук собрать?":
+    if not from_staff and city and asked_before == "Сколько штук собрать?":
         m_q = re.fullmatch(r"\W*(\d{1,3})\s*(?:шт\w*|штук\w*|[а-яё]+)?\W*", _num_words_to_digits(incoming or ""), re.I)
         ch_q = db.get_setting(f"chosen:{client}") or ""
         it_q = catalog.get(ch_q, city) if ch_q else None
@@ -5076,7 +5202,7 @@ def respond(client, incoming, from_staff=False, quote=""):
                 return Reply(text=text, city=city, photos=pool)
         # 4) «Любые / не важно / на ваш выбор» после фото поштучно — подбираем сами.
         if piece_mode and not picked and not _ch_now and re.search(r"любы|не\s+важн|без\s+разниц|на\s+ваш\s+выбор|на\s+ваш\s+вкус|"
-                                                  r"какие\s+есть|просто\s+[а-яё]+|всё\s+равно|все\s+равно|сами\s+выбер|"
+                                                  r"просто\s+[а-яё]+|всё\s+равно|все\s+равно|сами\s+выбер|"
                                                   r"не\s+хочу\s+выбир|без\s+выбора", incoming or "", re.I):
             pool = _piece_flowers(city, flower, qty)
             it = next((x for x in pool if re.search(r"эксплорер|explorer", x["title"], re.I)), pool[0] if pool else None)

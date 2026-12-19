@@ -83,7 +83,7 @@ def _send_album(client, items):
 def _send_selection(client, photos, before):
     """Проверяем результат отправки до вопроса о выборе. Не считаем неотправленные фото показанными."""
     try:
-        if len(photos) > 1:
+        if len(photos) > 1 or (db.get_setting(f"roses:{client}") == "роза" and brain._is_piece_rose(photos[0], db.get_city(client))):
             sent = _send_album(client, photos)
         else:
             msg = telegram_bot.send_client_photo(client, photos[0])
@@ -590,7 +590,10 @@ def deliver(client, text, from_staff=False, quote=""):
                 return
             if isinstance(guard, str):
                 text = guard                         # «2 — новый заказ»: обрабатываем первую фразу клиента
+            city_turn = not from_staff and re.search(r"какой\s+город", brain._last_bot_text(client, ""), re.I)
             before = {key: db.get_setting(f"{key}:{client}") or "" for key in ("shown", "seen")}
+            if city_turn:
+                before["shown"] = ""
             accepted = _confirm_summary(client, text, shown) if not from_staff and (not quote or quote == shown) else None
             reply = accepted or brain.respond(client, text, from_staff=from_staff, quote=quote)
             if (not from_staff and not reply.order and not reply.photos and not reply.handoff
@@ -715,6 +718,11 @@ def deliver(client, text, from_staff=False, quote=""):
         album = len(reply.photos) >= 2 and not client.startswith("ig:") and not reply.order
         media_sent = False
         if reply.photos and not client.startswith("ig:") and not reply.order:
+            if city_turn and reply.city:
+                try:
+                    _send_text(client, f"{reply.city} 🌸 Подбираю варианты.")
+                except Exception as exc:
+                    log.warning("Подтверждение города: %s", type(exc).__name__)
             sent = _send_selection(client, reply.photos, before)
             media_sent = True
             if len(sent) < len(reply.photos):

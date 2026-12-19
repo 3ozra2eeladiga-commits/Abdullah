@@ -1,0 +1,137 @@
+"""Ответ города, ассортимент роз и реальные переходы через app.deliver с имитацией Telegram."""
+import unittest
+from unittest.mock import patch
+import test_flower_photos as base
+
+brain, db, catalog = base.brain, base.db, base.catalog
+
+
+class Roses(unittest.TestCase):
+    api = base.Photos.api
+    deliver = base.Photos.deliver
+
+    def setUp(self):
+        base.Photos.setUp(self)
+        self.c = "tgb:roses_" + self._testMethodName
+        hours = patch.object(brain, "_closed_now_note", return_value="")
+        hours.start()
+        self.addCleanup(hours.stop)
+        self.pools = []
+        for n, city in enumerate(brain.catalog.city_names):
+            cc = catalog.Catalog("mock")
+            roses = [dict(base.bouquet(100+n*100+i, 99+15*(i//2)),
+                          title=f"Роза {city} {i}", stock=60) for i in range(26)]
+            invalid = [dict(base.bouquet(500, 300), title="Роза", stock=0),
+                       dict(base.bouquet(501, 300), title="Роза", images=[]),
+                       dict(base.bouquet(502, 300), title="Тюльпан розовый")]
+            mixed = [dict(self.items[-10], title="15 роз", price=4999)]
+            cc.sections = [(catalog.SOURCES[1][0],mixed),(catalog.SOURCES[5][0],roses+invalid)]
+            cc.by_code = {x["code"]:x for x in roses+mixed+invalid}
+            brain.catalog.by_city[city] = cc
+            self.pools.append(roses)
+
+    def start(self):
+        msg = self.deliver("Здравствуйте! Мне нужны розы на сейчас")
+        self.assertIn("какой город",msg[0][1]["text"])
+        for key in ("album_all", "shown", "photo_retry", "photo_batch"):
+            db.set_setting(f"{key}:{self.c}",self.old)
+        self.assertFalse(brain._picked_by_digit(self.c,"1",self.city))
+
+    def test_screenshot(self):
+        self.start()
+        events = self.deliver("1")
+        self.assertEqual([x[0] for x in events],["sendMessage","sendMediaGroup","sendMessage"])
+        self.assertIn(self.city,events[0][1]["text"])
+        self.assertEqual(db.get_city(self.c),self.city)
+        self.assertFalse(db.get_setting("chosen:"+self.c))
+        self.assertTrue(db.get_setting("asap:"+self.c))
+        codes = db.get_setting("album_all:"+self.c).split(",")
+        self.assertEqual(len(codes),10)
+        self.assertTrue(set(codes) <= {x["code"] for x in self.pools[0]})
+        prices = [brain.catalog.get(c,self.city)["price"] for c in codes]
+        self.assertEqual(len(set(prices)),10)
+        self.assertNotIn(prices,[sorted(prices), sorted(prices,reverse=True)])
+        self.assertIn("Сколько штук",self.deliver("1")[0][1]["text"])
+        self.assertEqual(db.get_setting("chosen:"+self.c),codes[0])
+        self.assertIn("Доставка или самовывоз",self.deliver("15")[0][1]["text"])
+        self.assertEqual(db.get_setting("roseqty:"+self.c),"15")
+
+    def test_second_city(self):
+        self.start()
+        events=self.deliver("2")
+        self.assertTrue(all("Минеральные Воды" in p["caption"] for p in events[1][1]["media"]))
+        self.assertFalse(db.get_setting("chosen:"+self.c))
+
+    def test_failed_album_repeat_digit(self):
+        self.start()
+        self.call.side_effect=lambda method,**kw: self.api(method,**kw) if method=="sendMessage" else None
+        self.assertIn("Не удалось",self.deliver("1")[-1][1]["text"])
+        for key in ("album_all","shown","chosen"):
+            self.assertFalse(db.get_setting(f"{key}:{self.c}"))
+        pending=db.get_setting("photo_retry:"+self.c)
+        self.call.side_effect=self.api
+        self.assertEqual(self.deliver("1")[0][0],"sendMediaGroup")
+        self.assertEqual(db.get_setting("album_all:"+self.c),pending)
+        self.assertFalse(db.get_setting("chosen:"+self.c))
+
+    def test_more_and_retry(self):
+        db.set_city(self.c,self.city)
+        self.deliver("Какие розы есть?")
+        first=db.get_setting("photo_batch:"+self.c)
+        self.deliver("Ещё")
+        second=db.get_setting("photo_batch:"+self.c)
+        self.assertFalse(set(first.split(",")) & set(second.split(",")))
+        self.deliver("Фото не пришло")
+        self.assertEqual(second,db.get_setting("photo_batch:"+self.c))
+
+    def test_other_city(self):
+        self.start()
+        self.assertIn("посёлок",self.deliver("3")[0][1]["text"])
+        self.assertFalse(db.get_setting("chosen:"+self.c))
+
+    def test_unknown_city_question(self):
+        self.assertIn("какой город",self.deliver("Какие есть розы?")[0][1]["text"])
+        self.assertEqual(self.deliver("1")[1][0],"sendMediaGroup")
+
+    def test_no_roses(self):
+        self.start()
+        self.pools[0][:] = []
+        brain.catalog.get_city(self.city).sections.pop()
+        events=self.deliver("1")
+        self.assertEqual(len(events),1)
+        self.assertIn("флориста",events[0][1]["text"])
+        self.assertFalse(db.get_setting("chosen:"+self.c))
+
+    def test_quantity_and_amount(self):
+        db.set_city(self.c,self.city)
+        self.deliver("15 роз до 3000 рублей")
+        self.assertEqual(db.get_setting("roseqty:"+self.c),"15")
+        for code in db.get_setting("album_all:"+self.c).split(","):
+            self.assertLessEqual(brain.catalog.get(code,self.city)["price"]*15,3000)
+
+    def test_explicit_bouquet(self):
+        self.assertFalse(brain._rose_request("Букет из 15 роз"))
+        self.assertFalse(brain._rose_request("Не нужны розы"))
+        self.assertFalse(brain._rose_request("розовые тюльпаны"))
+
+    def test_existing_city_and_old_way_question(self):
+        self.start()
+        db.set_city(self.c,brain.catalog.city_names[1])
+        db.set_setting("lastq:"+self.c,brain.WAY_Q)
+        self.deliver("1")
+        self.assertEqual(db.get_city(self.c),self.city)
+        self.assertFalse(db.get_setting("chosen:"+self.c))
+
+    def test_photo_and_count(self):
+        self.start()
+        self.deliver("1")
+        codes=db.get_setting("album_all:"+self.c).split(",")
+        self.assertIn("Доставка или самовывоз",self.deliver("3, 15 шт")[0][1]["text"])
+        self.assertEqual(db.get_setting("chosen:"+self.c),codes[2])
+        self.assertEqual(db.get_setting("roseqty:"+self.c),"15")
+
+    def test_budget_followup(self):
+        self.start()
+        self.deliver("1")
+        self.assertTrue(all("Роза Пятигорск" in p["caption"]
+                            for p in self.deliver("А на 2000 рублей?")[0][1]["media"]))
