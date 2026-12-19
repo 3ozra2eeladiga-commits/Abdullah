@@ -206,8 +206,11 @@ class Checkout(unittest.TestCase):
         db.add_message(self.c,"user","Доставка сегодня")
         db.set_setting("winq:"+self.c,"с 18:30 до 19:30")
         db.set_setting("lastq:"+self.c,"Предлагаю доставку с 18:30 до 19:30 🌸 Подойдёт?")
-        self.say("А быстрее можно?")
-        self.assertIn("как можно скорее",self.say("1"))
+        now = b.datetime.datetime(2026, 12, 19, 18, 0, tzinfo=b._MSK)
+        with patch.object(b.datetime, "datetime", wraps=b.datetime.datetime) as clock:
+            clock.now.return_value = now
+            self.say("А быстрее можно?")
+            self.assertIn("как можно скорее",self.say("1"))
         self.assertTrue(db.get_setting("asap:"+self.c))
         self.assertFalse(db.get_setting("winq:"+self.c))
         self.staff.assert_not_called()
@@ -250,6 +253,21 @@ class Checkout(unittest.TestCase):
         self.assertIn("Украинская",b._shop_in("на Квартале",shops)[0])
         self.assertIn("Орджоникидзе",b._shop_in("на Ромашке",shops)[0])
 
+    def test_selected_pickup_shop_hours(self):
+        org = "Пятигорск, ул. Орджоникидзе, 2"
+        ukr = "Пятигорск, ул. Украинская, 47"
+        self.assertFalse(b._closed_hours_msg(7, CITY, "к 07:30", True, org))
+        self.assertIn("08:00", b._closed_hours_msg(7, CITY, "к 07:30", True, ukr))
+        self.assertIn("08:00", b._closed_hours_msg(7, CITY, "к 07:30"))
+        self.order.update(получение="самовывоз", адрес=org, время="07:30", _магазин_выбран=True)
+        self.assertIsNone(b._order_missing(self.order, "\n".join(self.msgs + ["Самовывоз к 07:30"])))
+        self.order["адрес"] = ukr
+        self.assertIn("08:00", b._order_missing(self.order, "\n".join(self.msgs + ["Самовывоз к 07:30"])))
+        now = b.datetime.datetime(2026, 12, 19, 21, 40, tzinfo=b._MSK)
+        with patch.object(b.datetime, "datetime", wraps=b.datetime.datetime) as clock:
+            clock.now.return_value = now
+            self.assertIn("07:30", b._too_late_today_msg("сегодня срочно", CITY, True, org))
+
     def test_bouquet_only(self):
         db.del_setting("nocard:"+self.c)
         db.add_message(self.c,"assistant","Открытку добавим?")
@@ -287,6 +305,45 @@ class Checkout(unittest.TestCase):
         o=b._apply_client_state(self.order,self.c,CITY)
         self.assertIn("\n\nПожелания курьеру\nПозвонить перед выездом\n\n",b._order_summary(o))
         self.assertNotIn("курьеру",b._order_summary(dict(o,получение="самовывоз")))
+
+    def test_delivery_data_disappears_after_switch_to_pickup(self):
+        db.set_setting("fare_quote:" + self.c, json.dumps({"city": CITY, "place": "Юца", "price": 1500}))
+        db.set_setting("delivq:" + self.c, "Юца")
+        db.set_setting("pickup_shop:" + self.c, "Пятигорск, ул. Орджоникидзе, 2")
+        db.add_message(self.c, "user", "Нет, самовывоз")
+        order = b._apply_client_state(dict(self.order, получение="самовывоз"), self.c, CITY)
+        summary = b._order_summary(order)
+        self.assertNotIn("_расчёт_доставки", order)
+        self.assertNotIn("_цена_доставки_вопрос", order)
+        self.assertNotIn("ул. Ленина", summary)
+        self.assertNotIn("1 500", summary)
+        self.assertIn("Орджоникидзе", summary)
+
+    def test_card_text_keeps_line_breaks_and_emoji(self):
+        text = "С днём рождения! 🎉\nБудь счастлив ❤️"
+        db.set_setting("cardstep:" + self.c, "ask")
+        reply = b.respond(self.c, text)
+        self.assertIn(text, reply.text)
+        self.assertEqual(db.get_setting("cardstep:" + self.c), "confirm:" + text)
+
+    def test_resume_continues_from_first_missing_field(self):
+        db.set_setting("chosen:" + self.c, "abc123")
+        db.set_setting("lastq:" + self.c, "Старый вопрос")
+        db.pause(self.c, 1)
+        status = app.on_resume(self.c)
+        sent = "\n".join(x.kwargs["text"] for x in self.api.call_args_list if x.args[0] == "sendMessage")
+        self.assertIn("продолжил оформление", status)
+        self.assertIn("Продолжим оформление", sent)
+        self.assertIn(db.get_setting("lastq:" + self.c), sent)
+
+    def test_delivered_button_does_not_repeat_review_request(self):
+        oid = db.save_order(self.c, self.order)
+        first = app.on_delivered(oid, "delivered")
+        calls = self.api.call_count
+        second = app.on_delivered(oid, "delivered")
+        self.assertIn("клиенту написали", first)
+        self.assertIn("уже отмечен", second)
+        self.assertEqual(self.api.call_count, calls)
 
     def test_card_removed_before_time(self):
         self.order["товары"].append({"название":"Открытка","сумма":100})

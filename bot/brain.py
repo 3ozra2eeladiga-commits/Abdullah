@@ -1035,7 +1035,10 @@ def _closed_now_note(client, city, asked=False):
     asked=True (клиент сам спросил «сейчас можно?») — и когда до закрытия меньше часа: сегодня не успеем."""
     now = datetime.datetime.now(_MSK)
     cities = [c.get("name") for c in config.city_list() if c.get("name")]
-    hours = {c: _open_window(c) for c in ([city] if city else cities)}
+    pickup = _is_pickup(client)
+    selected_shop = db.get_setting(f"pickup_shop:{client}") or ""
+    hours = {c: (_fulfillment_hours(c, pickup, selected_shop) if city else _open_window(c))
+             for c in ([city] if city else cities)}
     h = now.hour + now.minute / 60
     if any(st <= h < en for st, en in hours.values()):
         if asked and not _evening_dispatch(city) and all(h + (0.5 if _is_pickup(client) else URGENT_MIN_HOURS) > en for st, en in hours.values()) \
@@ -1283,9 +1286,20 @@ def _shop_in(text, shops):
     return None
 
 
-def _last_slot_today(city, pickup=False):
+def _fulfillment_hours(city, pickup=False, shop=""):
+    """Рабочее окно именно выбранного магазина для самовывоза; доставка остаётся по часам города."""
+    if pickup and shop:
+        selected = _shop_in(shop, _pickup_shops(city))
+        if selected:
+            m = re.fullmatch(r"\s*(\d{1,2}):(\d{2})\s*[–-]\s*(\d{1,2}):(\d{2})\s*", selected[1])
+            if m:
+                return int(m[1]) + int(m[2]) / 60, int(m[3]) + int(m[4]) / 60
+    return _shop_hours(city or "")
+
+
+def _last_slot_today(city, pickup=False, shop=""):
     """Самое позднее время сегодня, к которому ещё успеем (с учётом срока срочной доставки, до закрытия). None — сегодня уже никак."""
-    start, end = _shop_hours(city or "")
+    start, end = _fulfillment_hours(city, pickup, shop)
     now = datetime.datetime.now(_MSK)
     earliest = now + datetime.timedelta(hours=0.5 if pickup else URGENT_MIN_HOURS)
     earliest += datetime.timedelta(minutes=(-earliest.minute) % 5)           # округляем до 5 минут вверх
@@ -1302,7 +1316,7 @@ def _evening_dispatch(city):
     return 30 <= remaining <= 60
 
 
-def _too_late_today_msg(text, city, pickup=False):
+def _too_late_today_msg(text, city, pickup=False, shop=""):
     """«Сегодня / срочно», а до закрытия мало времени. Клиента НЕ отпускаем: если ещё успеваем — предлагаем
     ближайшее время сегодня; если совсем никак — сразу предлагаем завтра с открытия."""
     t = (text or "").lower()
@@ -1310,24 +1324,34 @@ def _too_late_today_msg(text, city, pickup=False):
         return ""
     if re.search(r"завтра|послезавтра|\b\d{1,2}[./]\d{1,2}\b", t):
         return ""
-    start, end = _shop_hours(city or "")
-    slot = _last_slot_today(city, pickup)
+    start, end = _fulfillment_hours(city, pickup, shop)
+    slot = _last_slot_today(city, pickup, shop)
     if slot or (not pickup and _evening_dispatch(city)) or (_time_span(t) and not SOON_RE.search(t)):
         return ""                              # успеваем сегодня — обычное оформление
-    return (f"На сегодня времени для срочного заказа уже мало 🌸 Завтра работаем с {start:02d}:00. "
+    return (f"На сегодня времени для срочного заказа уже мало 🌸 Завтра работаем с {_hm(start)}. "
             + (PICKUP_TIME_Q if pickup else "Напишите удобный день и интервал доставки от часа."))
 
 
-def _closed_hours_msg(hour, city, day_text=""):
+def _closed_hours_msg(hour, city, day_text="", pickup=False, shop=""):
     """Если названное время вне часов работы магазина — вежливый ответ с часами работы, иначе ""."""
     span = _time_span(day_text)
-    if span and city:
+    if span and city and not pickup:
         return _span_error(span, city)
     if hour is None or not city:
         return ""
-    start, end = _shop_hours(city)
-    if start <= hour < end or (hour == end and not re.search(rf"\b{end}[:.](?!00)\d\d", str(day_text))):
+    start, end = _fulfillment_hours(city, pickup, shop)
+    if span:
+        minute_start, minute_end = int(round(start * 60)), int(round(end * 60))
+        if minute_start <= span[0] < span[1] <= minute_end:
+            return ""
+    exact = _latest_time([day_text])
+    m = re.fullmatch(r"(\d{2}):(\d{2})", exact or "")
+    value = int(m[1]) + int(m[2]) / 60 if m else hour
+    if not span and (start <= value < end or value == end):
         return ""
+    if pickup:
+        return (f"Самовывоз из выбранного магазина доступен с {_hm(start)} до {_hm(end)} 🌸 "
+                f"К какому времени подготовить заказ?")
     edge = _delivery_window("", f"{end if hour >= end else start}:00", city)
     return (f"Доставляем с {start:02d}:00 до {end:02d}:00 🌸 "
             f"{'Последний' if hour >= end else 'Первый'} интервал — {edge}. Какой интервал вам удобен?")
@@ -2588,13 +2612,14 @@ def _order_missing(o, client_text):
     if _time_already_passed(o.get("дата"), o.get("время")) and not o.get("_время_уточнит_флорист") \
             and not o.get("_время_у_получателя"):
         city_o = catalog.match_city(str(o.get("город") or "")) or catalog.match_city(str(o.get("адрес") or ""))
-        late = _too_late_today_msg("сегодня", city_o, pickup)
+        late = _too_late_today_msg("сегодня", city_o, pickup, str(o.get("адрес") or ""))
         if late:
             return late
         return "Это время сегодня уже прошло 🕒 " + (PICKUP_TIME_Q if pickup else TIME_Q)
     closed = "" if (o.get("_время_уточнит_флорист") or o.get("_время_у_получателя")) else _closed_hours_msg(
         _hour_from_text(o.get("время")), catalog.match_city(str(o.get("город") or "")) or
-                               catalog.match_city(str(o.get("адрес") or "")), f"{o.get('дата') or ''} {o.get('время') or ''}")
+                               catalog.match_city(str(o.get("адрес") or "")), f"{o.get('дата') or ''} {o.get('время') or ''}",
+        pickup, str(o.get("адрес") or ""))
     if closed:
         return closed
     # Имена и телефоны — ОДНИМ вопросом (Абдулла: не тянуть по одному), спрашиваем только недостающее.
@@ -6744,17 +6769,20 @@ def _respond(client, incoming, from_staff=False, quote=""):
         reply.text = LINK_PLACEHOLDER_RE.sub(site, reply.text) if site else LINK_PLACEHOLDER_RE.sub("", reply.text)
 
     # Клиент назвал время, когда магазин закрыт («в 2 ночи») — сразу говорим часы работы, ничего не оформляем.
+    pickup_now = _is_pickup(client)
+    selected_shop = db.get_setting(f"pickup_shop:{client}") or ""
     closed = "" if from_staff else _closed_hours_msg(
         _hour_from_text(incoming) if re.search(r"\d|ночью", incoming or "") and not re.search(
             r"\d{5,}|₽|руб|тыс|бюджет|№", incoming or "", re.I) else None,
-        catalog.match_city(incoming or "") or city, incoming)
+        catalog.match_city(incoming or "") or city, incoming, pickup_now, selected_shop)
     rel = None if (from_staff or closed) else _relative_dt(incoming)
     if rel and not closed:
-        st_, en_ = _shop_hours(catalog.match_city(incoming or "") or city or "")
+        st_, en_ = _fulfillment_hours(catalog.match_city(incoming or "") or city or "", pickup_now, selected_shop)
         if not (st_ <= rel.hour + rel.minute / 60 < en_):
             closed = (f"Через это время магазин будет закрыт 🙏 Откроемся {opening_text(city)} — "
                       "к какому времени удобно?")
-    late = "" if (from_staff or closed) else _too_late_today_msg(incoming, catalog.match_city(incoming or "") or city, _is_pickup(client))
+    late = "" if (from_staff or closed) else _too_late_today_msg(
+        incoming, catalog.match_city(incoming or "") or city, pickup_now, selected_shop)
     if not late and not from_staff and not closed and db.get_setting(f"lateask:{client}") \
             and not db.get_setting(f"florist_note:{client}") \
             and re.search(r"успе|можете|отправ|привез|достав|до\s*(?:10|22|20|закр)|сегодн|сейчас|срочн|минут", incoming or "", re.I) \
