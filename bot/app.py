@@ -284,7 +284,7 @@ def _format_order(order_id, client, reply):
         lines.append("   стоимость доставки: " + ("бесплатно" if dp == "0" else f"{dp} ₽" if dp.isdigit() else
                                                   "назовите клиенту при подтверждении" if dp == "уточнят" else val(dp)))
     if pickup:                                  # самовывоз: получателя нет — забирает сам заказчик
-        lines += ["", f"👤 Заберёт: {val(o.get('заказчик'))}"]
+        lines += ["", f"👤 Заказчик: {val(o.get('заказчик'))}"]
     else:
         lines += [
             "",
@@ -294,6 +294,10 @@ def _format_order(order_id, client, reply):
     if given(o.get("открытка")):
         lines.append(f"✉️ Текст открытки (написать от руки): {val(o['открытка'])}")
     if given(o.get("комментарий")):
+        for part in re.split(r"[;\n]", val(o["комментарий"])):
+            if brain._flower_word(part) and re.search(
+                    r"\b(?:не заменя\w*|не менять|нельзя (?:замен\w*|менять)|без замен\w*)\b", part, re.I):
+                lines.append(f"⚠️ Не заменять — {part.strip()}")
         lines.append(f"📝 Комментарий: {val(o['комментарий'])}")
     lines += ["━━━━━━━━━━━━━━",
               "👉 Клиенту НЕ подтверждали заказ: проверьте, есть ли букет/цветы и свежие ли они, и нажмите кнопку.",
@@ -1798,7 +1802,7 @@ def _photo_nudge(client):
     with _client_locks[client]:
         buf = _photo_buf(client)
         if buf.get("photos") and not buf.get("texts") and not buf.get("nudged"):
-            text = "Подскажите, что хотите по фото — такой букет? 🌸"
+            text = "Если нужен букет по фото, что важнее сохранить — цвет, форму или состав? 🌸"
             _send_text(client, text)
             db.add_message(client, "assistant", text)
             buf["nudged"] = True
@@ -1855,6 +1859,8 @@ def _photo_question(client, buf):
             else "ответит в течение пары минут ⏱")
     text = f"Отправила фото флористу — она уточнит, есть ли {'такие' if many else 'такой'} в наличии, и {when}"
     if not card:
+        if not re.search(r"цветов\w* гамм|оттен|форм[ауые]|состав|палитр|точь-в-точь|один в один|\bцвет\b", question, re.I):
+            text += "\n\nЧто важнее сохранить в букете по фото — цвет, форму или состав? 🌸"
         # Букет с фото — пока он и есть выбранный: дальше собираем данные заказа (Абдулла: клиенту не скучно ждать).
         db.set_setting(f"chosen:{client}", f"photo:{qids[0]}")
         db.set_setting(f"photo_item:{client}", "Букет как на фото клиента" + (" (уточнить, какой из фото)" if many else ""))

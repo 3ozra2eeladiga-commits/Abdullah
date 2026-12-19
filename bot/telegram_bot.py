@@ -939,6 +939,23 @@ def _biz_command(chat_id, text):
     send(chat_id, "\n".join(lines))
 
 
+def _voice_delivery_review(text):
+    """Показываем только явно названные улицу, дом и время, без остальной расшифровки."""
+    from . import brain
+    t = " ".join(brain._spoken_money_time(text).split())
+    if re.search(r"открытк|самовывоз|не достав|не привоз", t, re.I):
+        return ""
+    address = re.findall(
+        r"\b(?:ул\.?|улиц[аеуы]|проспект|переулок|адрес[:]?|шоссе)\s+"
+        r"[а-яё-]+(?:\s+[а-яё-]+){0,2}?,?\s+(?:(?:дом|д\.)\s*)?\d{1,4}[а-яё]?(?:/\d+)?"
+        r"(?![\w:/])(?:,?\s+(?:кв\.?|квартира)\s*\d{1,4}\b)?", t, re.I)
+    if len(address) != 1 or re.search(r"\s[скв]\s+\d+$", address[0], re.I):
+        return ""
+    rest = t.replace(address[0], " ")
+    when = brain._latest_time([rest]) if re.search(r"\d:\d\d|\b[скв]\s+\d", rest, re.I) else ""
+    return f"🎤 Проверьте, пожалуйста, адрес и время — {address[0]} · {when}" if when else ""
+
+
 def _handle_business(update, deliver):
     """Сообщение в личных чатах бизнес-аккаунта магазина. Клиент -> бот отвечает; сотрудник сам -> бот молчит."""
     msg = update.get("business_message")
@@ -984,6 +1001,13 @@ def _handle_business(update, deliver):
             return
         if not text:
             return
+        if not db.is_paused(client) and not db.get_setting(f"cardstep:{client}"):
+            try:
+                review = _voice_delivery_review(text)
+                if review:
+                    send_client(client, review)
+            except Exception as exc:
+                log.warning("Не удалось показать адрес из голосового: %s", type(exc).__name__)
     if msg.get("photo"):
         _client_photo(client, msg)
         return

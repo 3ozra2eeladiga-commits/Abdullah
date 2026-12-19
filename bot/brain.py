@@ -3457,7 +3457,7 @@ def _order_summary(o):
         lines.append("Пожелания курьеру\nПозвонить перед выездом")
     contacts = []
     if me and _meaningful(me):
-        contacts.append(f"{'Заберёт' if pickup_o else 'Заказчик'} — {me}")
+        contacts.append(f"Заказчик — {me}")
     if who and _meaningful(who) and not pickup_o:
         contacts.append(f"Получатель — {who}")
     if contacts:
@@ -3980,6 +3980,17 @@ def _rose_followup(text):
         r"(?: сорта| варианты| розы| есть| фото| пожалуйста)?\W*", text, re.I))
 
 
+def _stem_quote(item, qty, emoji):
+    line = f"{qty} шт — {item['title']}, {_rub(item['price'] * qty)}."
+    if item.get("stock") is not None and item["stock"] < qty:
+        return f"{line} По каталогу осталось {item['stock']} шт. " + _stem_shortage(qty)
+    return f"Отлично {emoji} {line}"
+
+
+def _stem_shortage(qty):
+    return f"Флорист уточнит, можно ли собрать {qty} шт. Если их не хватит, можно подобрать другой сорт 🌸"
+
+
 def _rose_menu(client, city, incoming, city_new, *, promised=False, net=None):
     mode = db.get_setting(f"roses:{client}") == "роза"
     chosen = db.get_setting(f"chosen:{client}")
@@ -4048,10 +4059,13 @@ def _rose_menu(client, city, incoming, city_new, *, promised=False, net=None):
     available = _piece_flowers(city, "роза", qty, limit=None)
     previous = (db.get_setting(f"album_all:{client}") or "").split(",")
     shown = [it for it in available if it["code"] in previous and ROSE_WORD_RE.search(it["title"])]
-    pool = {it["code"]: it for it in available if _rose_matches(it, colors) and _stem_matches(it["title"], length)
-            and (not excluded or (_rose_matches(it, list(_ROSE_TONES)) and not _rose_matches(it, excluded)))
-            and ROSE_WORD_RE.search(it["title"]) and it["price"] > 0
-            and (not budget or it["price"] * max(1, qty) <= budget)}
+    def matches(it):
+        return (_rose_matches(it, colors) and _stem_matches(it["title"], length)
+                and (not excluded or (_rose_matches(it, list(_ROSE_TONES)) and not _rose_matches(it, excluded)))
+                and ROSE_WORD_RE.search(it["title"]) and it["price"] > 0
+                and (not budget or it["price"] * max(1, qty) <= budget))
+
+    pool = {it["code"]: it for it in available if matches(it)}
     if length:
         shown = [it for it in shown if _stem_matches(it["title"], length)]
     if sizes:
@@ -4089,6 +4103,9 @@ def _rose_menu(client, city, incoming, city_new, *, promised=False, net=None):
         if numbers:
             text += f" Подходящие фото выше — № {numbers}."
         text += " Уточнить другие варианты у флориста?"
+    elif qty and any(matches(it) and it.get("stock") is not None and it["stock"] < qty
+                     for it in _piece_flowers(city, "роза", limit=None)):
+        text = _stem_shortage(qty) + f" Для проверки напишите «Позовите флориста, нужно {qty} шт.»"
     else:
         text = f"Сейчас не нашла подходящих фото роз в каталоге. Уточнить варианты у флориста?"
     if sizes and photos:
@@ -5923,9 +5940,9 @@ def _respond(client, incoming, from_staff=False, quote=""):
             db.set_setting(f"roseqty:{client}", qty)
             _add_user_once(client, incoming)
             nq = _next_question([m["content"] for m in db.history(client, 60) if m["role"] == "user"], city, _known_order(client))
-            short = f" (в наличии {it_q['stock']} шт — флорист уточнит)" if it_q.get("stock") is not None and it_q["stock"] < qty else ""
-            text = (f"Отлично 🌸 {qty} шт — {it_q['title']}, {_rub(it_q['price'] * qty)}{short}."
-                    + (f"\n\n{nq}" if nq and nq != ALMOST_DONE_Q else ""))
+            text = _stem_quote(it_q, qty, "🌸")
+            if nq and nq != ALMOST_DONE_Q:
+                text += f"\n\n{nq}"
             db.set_setting(f"lastq:{client}", nq or "")
             db.add_message(client, "assistant", text)
             return Reply(text=text, city=city)
@@ -5968,9 +5985,9 @@ def _respond(client, incoming, from_staff=False, quote=""):
                 db.add_message(client, "assistant", text)
                 return Reply(text=text, city=city)
             nq = _next_question([m["content"] for m in db.history(client, 60) if m["role"] == "user"], city, _known_order(client))
-            short = f" (в наличии {it['stock']} шт — флорист уточнит)" if it.get("stock") is not None and it["stock"] < qty else ""
-            text = (f"Отлично {em} {qty} шт — {it['title']}, {_rub(it['price'] * qty)}{short}."
-                    + (f"\n\n{nq}" if nq and nq != ALMOST_DONE_Q else ""))
+            text = _stem_quote(it, qty, em)
+            if nq and nq != ALMOST_DONE_Q:
+                text += f"\n\n{nq}"
             if nq:
                 db.set_setting(f"lastq:{client}", nq)
             db.add_message(client, "assistant", text)
@@ -7093,7 +7110,7 @@ def _respond(client, incoming, from_staff=False, quote=""):
         if 0 < qty <= 1001:
             total = qty * int(ch_it["price"])
             if ch_it.get("stock") and qty > ch_it["stock"]:
-                reply.text = (f"Сейчас в наличии {ch_it['stock']} шт. 🙏 Подойдёт {ch_it['stock']} или меньше? "
+                reply.text = (_stem_shortage(qty) + f" Сейчас в наличии {ch_it['stock']} шт. 🙏 Подойдёт {ch_it['stock']} или меньше? "
                               "Напишите, сколько штук.")
                 db.set_setting(f"lastq:{client}", "Сколько штук нужно? 🌸")
             else:

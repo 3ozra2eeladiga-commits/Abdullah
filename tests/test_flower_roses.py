@@ -264,3 +264,85 @@ class Roses(unittest.TestCase):
             self.assertTrue(images.cached_rose(it))
             get.assert_called_once()
             self.assertIsNone(images.cached_rose(dict(it,images=["changed"])))
+
+class MariaRequests(unittest.TestCase):
+    api = base.Photos.api
+    deliver = base.Photos.deliver
+    setUp = Roses.setUp
+    start = Roses.start
+
+    def test_short_selected(self):
+        self.start()
+        self.deliver("1")
+        text = self.deliver("3, 75 шт")[0][1]["text"]
+        self.assertIn("другой сорт", text)
+        self.assertIn("флорист", text.lower())
+        self.assertNotIn("Отлично", text)
+
+    def test_short_catalog(self):
+        db.set_city(self.c, self.city)
+        r = brain.respond(self.c, "Нужно 101 розу на сегодня")
+        self.assertIn("другой сорт", r.text)
+        self.assertIn("101", r.text)
+
+    def test_florist_note(self):
+        for note, flag in [("Розы не заменять", True), ("Без замены пионов", True),
+                           ("Розы можно заменить", False), ("Не заменять открытку", False)]:
+            o = {"комментарий":note}
+            oid = db.save_order(self.c,o)
+            card = base.app._format_order(oid,self.c,brain.Reply(text="",order=o))
+            self.assertEqual("⚠️ Не заменять" in card, flag)
+            self.assertIn(note,card)
+
+    def test_sample(self):
+        base.app._save_photo_buf(self.c,{"photos":["mock"]})
+        with patch.object(base.app,"_send_text") as send:
+            base.app._photo_nudge(self.c)
+            self.assertIn("цвет, форму или состав",send.call_args.args[1])
+            base.app._photo_nudge(self.c)
+            send.assert_called_once()
+
+    def test_voice_review(self):
+        tg=base.tg
+        msg={"business_message":{"chat":{"id":777001},"from":{"id":777001},"voice":{"duration":2}}}
+        with patch.object(tg,"biz_allowed",return_value=True), patch.object(tg.config,"biz_ignored",return_value=False), \
+                patch.object(tg,"_recognize_voice") as voice, patch.object(tg,"send_client") as send:
+            from unittest.mock import Mock
+            deliver=Mock()
+            text="Доставка на улицу Весенняя, дом 15 с 20 до 22, телефон 89000000000"
+            voice.return_value=(text,"")
+            tg._handle_business(msg,deliver)
+            deliver.assert_called_once_with("tgb:777001",text,quote="")
+            summary=send.call_args.args[1]
+            self.assertIn("Весенняя",summary)
+            self.assertIn("20:00",summary)
+            self.assertIn("22:00",summary)
+            self.assertNotIn("89000000000",summary)
+            self.assertNotIn("\n",summary)
+            send.reset_mock()
+            voice.return_value=("Нужно 15 роз к 12:00","")
+            tg._handle_business(msg,deliver)
+            send.assert_not_called()
+            db.pause("tgb:777001",1)
+            voice.return_value=(text,"")
+            tg._handle_business(msg,deliver)
+            send.assert_not_called()
+
+    def test_sample_active_flow(self):
+        db.set_city(self.c,self.city)
+        with patch.object(base.app, "_avail_request", return_value=77), \
+                patch.object(base.tg,"photo_bytes",return_value=b""), \
+                patch.object(brain.llm,"classify_image",return_value="букет") as kind, \
+                patch.object(base.app,"_send_text") as send:
+            for caption, expected in [("Хочу такой",True),("Важнее состав",False),("Открытка",False)]:
+                kind.return_value = "открытка" if caption=="Открытка" else "букет"
+                base.app._photo_question(self.c,{"photos":["mock"],"texts":[caption]})
+                self.assertEqual("цвет, форму или состав" in send.call_args.args[1],expected)
+
+    def test_pickup_contact(self):
+        order={"получение":"самовывоз","заказчик":"Тест","товары":[]}
+        self.assertEqual(brain._contacts_next_q({"pickup":True,"me_name":"Тест","me_phone":"00000000000"}),"")
+        oid=db.save_order(self.c, order)
+        for card in [brain._order_summary(order),base.app._format_order(oid,self.c,brain.Reply(text="",order=order))]:
+            self.assertIn("Заказчик",card)
+            self.assertNotIn("Получатель",card)
