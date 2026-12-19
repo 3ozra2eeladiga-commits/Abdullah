@@ -1637,7 +1637,7 @@ def _contacts(client):
 
 
 # Состояние ОДНОГО заказа: после отправленной заявки — сбрасываем, следующий заказ с нуля.
-ORDER_STATE_KEYS = ("closed_buds", "net_limit", "total_search", "fare_quote", "fare", "delivery_town", "rose_options", "rose_except", "rose_length", "rose_colors", "rose_limit", "summary_sent", "neworder", "activeq", "hoursfix", "winq", "winok", "exacttime", "chosen", "addons", "pack", "cardtext", "cardstep", "nocard", "wantcard", "wantcard_text", "shown",
+ORDER_STATE_KEYS = ("site_preview", "closed_buds", "net_limit", "total_search", "fare_quote", "fare", "delivery_town", "rose_options", "rose_except", "rose_length", "rose_colors", "rose_limit", "summary_sent", "neworder", "activeq", "hoursfix", "winq", "winok", "exacttime", "chosen", "addons", "pack", "cardtext", "cardstep", "nocard", "wantcard", "wantcard_text", "shown",
                     "pickup_shop", "shop_said", "resumeq", "roses", "roseqty", "rosebq", "fl", "discount_ask", "said_chosen", "surprise", "noaddr", "notime", "nightorder", "placeq", "addr_extra", "addr_base",
                     "upsize", "asap", "draft", "lastq", "anyday", "lateask", "florist_note", "replace_note", "photo_item",
                     "delivq", "delivq_need", "ownref", "availq", "wish", "album_all", "photo_batch", "photo_retry")
@@ -4246,6 +4246,58 @@ def respond(client, incoming, from_staff=False, quote=""):
     return reply
 
 
+def _site_preview(client, city, incoming, quote):
+    if db.get_setting(f"cardstep:{client}"):
+        return
+    key = f"site_preview:{client}"
+    pending = db.get_setting(key)
+    answer = incoming.strip(" .!?").lower()
+    def say(text, **kwargs):
+        db.add_message(client,"user",incoming)
+        db.add_message(client,"assistant",text)
+        return Reply(text=text,city=city,**kwargs)
+    if pending and pending.isdigit() and city:
+        incoming_ref = "букет " + pending
+    else:
+        incoming_ref = incoming
+    if pending and not pending.isdigit():
+        db.del_setting(key)
+        if answer in ("нет","не этот","другой"):
+            return say("Пришлите ссылку или номер другого букета с сайта 🌸")
+        if answer in ("да","этот","да этот","верно","именно","именно этот","да, этот","он","всё верно"):
+            item = catalog.get(pending.removeprefix("code:"),city)
+            if not item or db.get_setting(f"photo_retry:{client}")==item["code"]:
+                return say("Уточните, пожалуйста, ссылку на букет, чтобы я показала его ещё раз.")
+            db.set_setting(f"chosen:{client}",item["code"])
+            db.clear_pending_order(client)
+            for k in ("upsize","roses","roseqty","rose_options","fl"):
+                db.del_setting(f"{k}:{client}")
+            db.set_setting(f"availq:{client}",item["code"])
+            question = _next_question([m["content"] for m in db.history(client,60) if m["role"]=="user"],city,_known_order(client))
+            text = "Флорист проверит наличие цветов для этого букета 🌸"
+            if question and question!=ALMOST_DONE_Q:
+                db.set_setting(f"lastq:{client}",question)
+                text += "\n\n"+question
+            return say(text,avail_item=item)
+    if re.fullmatch(r"\W*(?:это\s+)?с\s+(?:вашего\s+)?сайта\W*",incoming,re.I):
+        incoming_ref = quote or next((m["content"] for m in reversed(db.history(client,6)) if m["role"]=="user"),"")
+    m = re.search(r"\bбукет(?:а)?\s*(?:№|#|номер)?\s*(\d{2,4})\b(?!\s*(?:₽|руб|р\b|тыс|роз|шт|цвет|тюльпан|пион|гвоздик|хризантем|до\s*\d|[:–—-]\d))",incoming_ref,re.I)
+    if not m or re.search(r"похож|дешевле|вместо|отмен|сравн|отлич|пышнее",incoming_ref,re.I):
+        return
+    if int(m[1]) <= len(list(filter(None,(db.get_setting(f"album_all:{client}") or "").split(",")))) and "сайт" not in incoming_ref.lower():
+        return
+    if not city:
+        db.set_setting(key,m[1])
+        return say(SHORT_CITY)
+    db.del_setting(key)
+    item = catalog.find_by_number(m[1],city)
+    if not item or not item.get("images") or not item.get("price"):
+        return say(f"Не нашла карточку букета №{m[1]} с фото в каталоге выбранного города. Пришлите ссылку на него, пожалуйста 🌸")
+    db.set_setting(key,"code:"+item["code"])
+    db.del_setting(f"lastq:{client}")
+    return say(f"Вы имеете в виду этот букет? 🌸\n{item['title']} — {_rub(item['price'])}\nНаличие цветов уточнит флорист.",photos=[item])
+
+
 def _respond(client, incoming, from_staff=False, quote=""):
     """Записывает входящее сообщение, спрашивает ИИ и возвращает разобранный ответ.
 
@@ -4342,6 +4394,10 @@ def _respond(client, incoming, from_staff=False, quote=""):
                     content = detect = incoming = city
                     quote = ""
 
+    if not from_staff:
+        preview = _site_preview(client,city,incoming,quote)
+        if preview:
+            return preview
     if not from_staff and not quote and city and re.search(
             r"самовывоз|забрать (?:сам|самой|самому)|где (?:можно )?забрать", incoming, re.I) and not re.search(
             r"не (?:хочу )?самовывоз|открытк|лучше достав|\d", incoming, re.I):
@@ -4594,15 +4650,6 @@ def _respond(client, incoming, from_staff=False, quote=""):
     if not from_staff and db.get_setting(f"cardstep:{client}") and not CONFIRM_YES_RE.fullmatch(content.strip(" .!")):
         content = "Текст открытки: " + content
     db.add_message(client, "user", content)
-    if (not from_staff and city and len(picked) == 1 and not addons
-            and re.search(r"\bбукет\w*\s*№?\s*\d{2,4}\b", detect, re.I)
-            and re.fullmatch(r"\W*(?:а\s+)?(?:(?:есть(?:\s+ли)?|покажите)\s+)?(?:букет\s*№?\s*\d{2,4}|это)"
-                             r"(?:\s+с\s+(?:вашего\s+)?сайта)?\W*", incoming, re.I)):
-        item = picked[0]
-        text = (f"В каталоге есть {item['title']} — {_rub(item['price'])} 🌸 "
-                "Наличие цветов для сборки уточнит флорист.")
-        db.add_message(client, "assistant", text)
-        return Reply(text=text, photos=[item], city=city, avail_item=item)
     # Клиент выбрал открытку (ответом на фото / названием) — сразу просим текст для неё (или показываем уже
     # названный текст на подтверждение). Не зависим от того, собрал ли ИИ заказ.
     card_pick = next((a for a in addons if CARD_RE.search(a["title"])), None) if not from_staff else None

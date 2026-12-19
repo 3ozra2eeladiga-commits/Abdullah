@@ -129,3 +129,23 @@ class Delivery(unittest.TestCase):
         self.assertIn("✦ Роза × 15\n\nСамовывоз завтра к 12:00",text)
         self.assertNotIn("доставка",text)
         self.assertNotIn("открытке",text)
+
+    def test_preview_before_choosing(self):
+        item=dict(code="aa1234",title="Букет №891 / гортензия, роза и эустома",price=7510,images=["image"],id="id",stock=None)
+        with patch.dict(b.catalog.get_city(PYT).by_code,{item["code"]:item}):
+            for i,answer in enumerate(["Нет","Да"]):
+                c="tg:preview891"+str(i)
+                first=b.respond(c,"Есть ли в наличии букет 891?")
+                self.assertIn("город",first.text)
+                preview=b.respond(c,"1")
+                self.assertIn("Вы имеете в виду этот букет?",preview.text)
+                self.assertIn(item["title"],preview.text)
+                self.assertEqual(preview.photos,[item])
+                self.assertFalse(db.get_setting("chosen:"+c))
+                self.assertFalse(preview.avail_item)
+                r=b.respond(c,answer)
+                if i:
+                    self.assertEqual(db.get_setting("chosen:"+c),item["code"])
+                    self.assertEqual(r.avail_item,item)
+                else:
+                    self.assertFalse(db.get_setting("chosen:"+c))
