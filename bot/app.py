@@ -18,6 +18,7 @@ from waitress import serve
 
 from . import brain, config, db, images, instagram, llm, payments, telegram_bot
 from .catalog import catalog
+from . import delivery_quote
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 log = logging.getLogger("flowerbot")
@@ -204,6 +205,9 @@ def _format_order(order_id, client, reply):
         lines.append(f"🏪 Самовывоз — {val(o.get('город'))}, {val(o.get('адрес'))}")
     else:
         lines.append(f"🚗 Доставка — {val(o.get('город'))}, {val(o.get('адрес'))}")
+        quote = o.get("_расчёт_доставки")
+        if isinstance(quote, dict) and all(quote.get(k) for k in ("shop", "route", "amount")):
+            lines.append(f"   Флорист сообщил клиенту — {quote['amount']} ₽ ({quote['shop']} → {quote['route']})")
         dp = str(o.get("доставка_цена") or "").strip()
         lines.append("   стоимость доставки: " + ("бесплатно" if dp == "0" else f"{dp} ₽" if dp.isdigit() else
                                                   "назовите клиенту при подтверждении" if dp == "уточнят" else val(dp)))
@@ -781,7 +785,9 @@ def deliver(client, text, from_staff=False, quote=""):
         if reply.staff_note:                     # дополнение к отправленному заказу, отмена и т.п.
             telegram_bot.notify_staff_order(client, reply.staff_photos, f"{reply.staff_note}\n{_label(client)}")
         if reply.question:
-            if reply.question.rstrip().endswith("?"):
+            if reply.delivery_dest and delivery_quote.notify(client, reply.delivery_dest, _label(client), text):
+                pass
+            elif reply.question.rstrip().endswith("?"):
                 # Вопрос флористу — с кнопками «Да / Нет / Другое», чтобы ответить в одно касание.
                 qid = int(db.get_setting("q_seq") or 0) + 1
                 db.set_setting("q_seq", qid)
@@ -2297,6 +2303,7 @@ def main():
     threading.Thread(target=qa_resume_after_restart, daemon=True).start()
     telegram_bot.start(deliver_debounced, on_check, on_photo=on_client_photo, on_photo_button=on_photo_button, on_more=on_more,
                        on_pay=on_pay, on_report=on_report, on_show=on_show, counts=staff_counts, on_delivered=on_delivered,
+                       on_fare=lambda cq: delivery_quote.handle(cq, _client_locks, _send_text),
                        on_question=on_question, on_resume=on_resume, on_qa=on_qa, on_shield=shield_text,
                        agent_link=agent_link)
     log.info("Сервер запущен на порту %s", config.PORT)

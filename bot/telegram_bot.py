@@ -983,6 +983,8 @@ def _handle_callback(cq, on_check):
     parts = (cq.get("data") or "").split(":")
     m = cq.get("message") or {}
     who = cq.get("from", {}).get("first_name") or "сотрудник"
+    if parts[0] == "fare" and _hooks.get("on_fare"):
+        return _hooks["on_fare"](cq)
     if parts[0] == "write":
         # «💬 Написать клиенту»: бот открывает поле ответа — следующее сообщение флориста уйдёт этому клиенту
         # (от имени магазина), а у всех появится «✅ Ответил(а) клиенту — Имя».
@@ -1181,8 +1183,8 @@ def run_polling(deliver, on_check):
 
 def start(deliver, on_check, on_photo=None, on_photo_button=None, on_question=None, on_more=None, on_pay=None,
           on_report=None, on_show=None, counts=None, on_delivered=None, on_resume=None, on_qa=None, agent_link=None,
-          on_shield=None):
-    _hooks.update(on_photo=on_photo, on_photo_button=on_photo_button, on_question=on_question, on_more=on_more,
+          on_shield=None, on_fare=None):
+    _hooks.update(on_fare=on_fare, on_photo=on_photo, on_photo_button=on_photo_button, on_question=on_question, on_more=on_more,
                   on_pay=on_pay, on_report=on_report, on_show=on_show, counts=counts, on_delivered=on_delivered,
                   on_resume=on_resume, on_qa=on_qa, agent_link=agent_link, on_shield=on_shield)
     if not config.TELEGRAM_TOKEN:

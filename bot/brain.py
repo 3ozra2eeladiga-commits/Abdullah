@@ -285,6 +285,7 @@ class Reply:
     order: dict | None = None
     order_raw: str = ""
     question: str = ""
+    delivery_dest: str = ""
     handoff: bool = False
     city: str | None = None
     staff_note: str = ""                         # сообщение флористу (например, дополнение к отправленному заказу)
@@ -1634,7 +1635,7 @@ def _contacts(client):
 
 
 # Состояние ОДНОГО заказа: после отправленной заявки — сбрасываем, следующий заказ с нуля.
-ORDER_STATE_KEYS = ("delivery_town", "rose_limit", "summary_sent", "neworder", "activeq", "hoursfix", "winq", "winok", "exacttime", "chosen", "addons", "pack", "cardtext", "cardstep", "nocard", "wantcard", "wantcard_text", "shown",
+ORDER_STATE_KEYS = ("fare_quote", "fare", "delivery_town", "rose_limit", "summary_sent", "neworder", "activeq", "hoursfix", "winq", "winok", "exacttime", "chosen", "addons", "pack", "cardtext", "cardstep", "nocard", "wantcard", "wantcard_text", "shown",
                     "pickup_shop", "shop_said", "resumeq", "roses", "roseqty", "rosebq", "fl", "discount_ask", "said_chosen", "surprise", "noaddr", "notime", "nightorder", "placeq", "addr_extra", "addr_base",
                     "upsize", "asap", "draft", "lastq", "anyday", "lateask", "florist_note", "replace_note", "photo_item",
                     "delivq", "delivq_need", "ownref", "availq", "wish", "album_all", "photo_batch", "photo_retry")
@@ -2328,6 +2329,41 @@ def _client_town(client, city):
     return place if place and catalog.match_city(place) == city else city
 
 
+def _delivery_inquiry(client, city, incoming):
+    """Самостоятельный вопрос о цене не должен теряться за анкетой или выбором цветов."""
+    if not config.DELIVERY_BY_FLORIST or db.get_setting(f"cardstep:{client}"):
+        return
+    asking = DELIV_PRICE_RE.search(incoming)
+    waiting = db.get_setting(f"delivq_need:{client}")
+    if not asking and not waiting:
+        return
+    if not asking and not (catalog.match_city(incoming) or _has_address([incoming])):
+        return
+    if asking and re.search(r"букет|открытк|корзин|самовывоз|заказ №|отмен", incoming, re.I):
+        return
+    history = db.history(client, 50)
+    dest = _deliv_dest(client, city, incoming, history) if city else ""
+    if not city or not dest:
+        text = DELIV_DEST_Q if city else "Для расчёта доставки напишите город или посёлок и, если знаете, улицу и дом 🌸"
+        db.set_setting(f"delivq_need:{client}", "1")
+        db.set_setting(f"lastq:{client}", text)
+        reply = Reply(text=text, city=city)
+    else:
+        db.del_setting(f"delivq_need:{client}")
+        if waiting:
+            db.del_setting(f"lastq:{client}")
+        prior = db.get_setting(f"delivq:{client}")
+        if prior == dest and db.get_setting(f"fare:{client}") and not _has_address([incoming]):
+            reply = Reply(text="Флорист уже уточняет стоимость доставки 🌸 Отвечу здесь.", city=city)
+        else:
+            db.set_setting(f"delivq:{client}",dest)
+            reply = Reply(text="Уточню стоимость доставки у флориста и напишу вам здесь 🌸",city=city,
+                          delivery_dest=dest, question=f"Стоимость доставки — {dest}. {incoming}")
+    db.add_message(client,"user",incoming)
+    db.add_message(client,"assistant",reply.text)
+    return reply
+
+
 def _deliv_dest(client, city, incoming, history):
     """Куда доставка — для вопроса флористу о цене: посёлок рядом или адрес (из этого сообщения / черновика)."""
     msgs = [m["content"] for m in history if m["role"] == "user"] + [incoming or ""]
@@ -2657,6 +2693,11 @@ def _apply_client_state(order, client, city):
         uniq.append(it)
     order["товары"] = uniq
     items = order["товары"]
+    quote = json.loads(db.get_setting(f"fare_quote:{client}") or "{}")
+    if quote and quote["city"] == city and not (order.get("получение") or "").lower().startswith("самовывоз"):
+        order["_расчёт_доставки"] = quote
+    else:
+        order.pop("_расчёт_доставки", None)
     dq = db.get_setting(f"delivq:{client}")
     if dq and not (order.get("получение") or "").lower().startswith("самовывоз"):
         order["_цена_доставки_вопрос"] = True
@@ -3916,6 +3957,11 @@ def respond(client, incoming, from_staff=False, quote=""):
                 if re.fullmatch(r"\W*(?:[12]|один|одна|два|первый|второй)\W*", incoming, re.I):
                     content = detect = incoming = city
                     quote = ""
+
+    if not from_staff:
+        inquiry = _delivery_inquiry(client, city, incoming)
+        if inquiry:
+            return inquiry
 
     # Заказ ЗАРАНЕЕ — больше чем на неделю вперёд (Абдулла 16.11): наличие зависит от поставки, бот сам не консультирует.
     # Сразу передаём заявку флористу, клиенту — коротко «уточню у поставщиков и сообщу»; бот для этого клиента замолкает.
@@ -6406,6 +6452,7 @@ def respond(client, incoming, from_staff=False, quote=""):
                 if rest:
                     db.set_setting(f"lastq:{client}", rest)
             reply.text = note + ("\n\nА пока продолжим оформление 🌸 " + rest if rest else " 🌸")
+            reply.delivery_dest = dest
             reply.question = (f"💰 Клиент спрашивает точную стоимость доставки: {dest}. "
                               f"Сообщение: «{incoming}». Напишите клиенту цену (или что туда не доставляем — "
                               f"тогда предложите самовывоз или своего курьера).")
