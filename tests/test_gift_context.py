@@ -90,3 +90,57 @@ class RecipientContext(unittest.TestCase):
         self.assertIn("После согласования с заказчиком", card)
         self.assertNotIn("☎️ Позвонить", card)
         self.assertIn("После вашего согласия", b._order_summary(order))
+
+    def test_one_message_gives_chat_preference_without_second_prompt(self):
+        text = self.say("Это сюрприз, сначала напишите мне в чат")
+        self.assertIn("сначала", text.lower())
+        self.assertNotIn(b.gift_context.ASK, text)
+        self.assertEqual(b._contacts(self.c).get("gift_contact"), "chat")
+        self.assertEqual(db.get_setting("chosen:" + self.c), "demo")
+
+    def test_one_message_allows_call_but_not_disclosure(self):
+        text = self.say("Это сюрприз, можно позвонить ей, только не говорите про цветы")
+        self.assertIn("цветы", text)
+        order = b._apply_client_state({"получение": "доставка"}, self.c, self.city)
+        self.assertEqual(order.get("_gift_contact"), "recipient")
+        self.assertFalse(order.get("_call_before"))
+        self.assertFalse(order.get("_сюрприз"))
+
+    def test_recipient_call_is_revocable_after_other_question(self):
+        self.say("Это сюрприз")
+        self.say("Можно позвонить ей")
+        self.assertEqual(b._contacts(self.c).get("gift_contact"), "recipient")
+        db.set_setting("lastq:" + self.c, b.TIME_Q)
+        db.add_message(self.c, "assistant", b.TIME_Q)
+        text = self.say("Нет, ей пока не звоните")
+        self.assertIn("не звон", text.lower())
+        order = b._apply_client_state({"получение": "доставка", "_gift_contact": "recipient"}, self.c, self.city)
+        self.assertEqual(order.get("_gift_contact"), "chat")
+        self.assertIn("сначала", b._order_summary(order).lower())
+        self.assertIn(b.TIME_Q, text)
+
+    def test_asking_if_call_possible_is_not_consent(self):
+        text = self.say("Это сюрприз. Можно позвонить ей?")
+        self.assertIn("?", text)
+        self.assertFalse(b._contacts(self.c).get("gift_contact"))
+        self.say("Ей не звоните, сначала мне в чат")
+        self.assertEqual(b._contacts(self.c).get("gift_contact"), "chat")
+
+    def test_chat_choice_scope(self):
+        for phrase in ("Сначала напишите мне", "Можно позвонить ей", "Это сюрприз, звоните ей и добавьте розы",
+                       "На открытке напишите «Это сюрприз, звоните ей»"):
+            self.assertIsNone(b.gift_context.clarify(self.c, self.city, phrase))
+        self.assertFalse(b._contacts(self.c).get("gift_contact"))
+
+    def test_explicit_correction_to_chat_keeps_other_contacts(self):
+        db.set_setting("contacts:" + self.c, '{"me_name":"Анна","gift_contact":"recipient"}')
+        self.say("Я передумала, лучше сначала напишите мне")
+        self.assertEqual(b._contacts(self.c), {"me_name": "Анна", "gift_contact": "chat"})
+        self.say("Нет, можно позвонить ей?")
+        self.assertEqual(b._contacts(self.c)["gift_contact"], "chat")
+
+    def test_call_requires_a_clear_target(self):
+        self.assertIn("Кому", self.say("Это сюрприз, можно позвонить"))
+        self.assertFalse(b._contacts(self.c).get("gift_contact"))
+        self.say("Ей пока не надо звонить")
+        self.assertEqual(b._contacts(self.c)["gift_contact"], "chat")

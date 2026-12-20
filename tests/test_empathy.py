@@ -89,3 +89,48 @@ class Empathy(unittest.TestCase):
         self.show()
         db.add_message(self.client, "assistant", "К какому времени подготовить букет?")
         self.assertIsNone(self.turn("Я не уверена"))
+
+    def test_from_vague_doubt_to_specific_reason(self):
+        self.show()
+        with patch.object(brain.llm, "complete", side_effect=AssertionError("unexpected AI")):
+            brain.respond(self.client, "Ну, вроде красиво…")
+            answer = brain.respond(self.client, "Просто как-то слишком ярко").text
+            self.assertIn("спокойн", answer)
+            self.assertEqual(answer.count("?"), 1)
+            self.assertNotIn("поярче", answer)
+            self.assertFalse(db.get_setting(f"chosen:{self.client}"))
+
+    def test_specific_reasons_require_real_selection_context(self):
+        for text, expected in (("Красиво, но дороговато", "подешевле"),
+                               ("Не знаю, понравится ли ей", "нравятся"),
+                               ("Слишком яркий", "спокойн")):
+            with self.subTest(text=text):
+                db.add_message(self.client, "assistant", "На какой день нужен букет?")
+                self.assertIsNone(empathy_reply(self.client, self.city, text))
+                self.show()
+                answer = empathy_reply(self.client, self.city, text)
+                self.assertIsNotNone(answer)
+                self.assertIn(expected, answer)
+                self.assertEqual(answer.count("?"), 1)
+                self.assertFalse(db.get_setting(f"chosen:{self.client}"))
+
+    def test_apology_with_a_simple_draft(self):
+        with patch.object(brain.llm, "complete", side_effect=AssertionError("unexpected AI")):
+            offer = brain.respond(self.client, "Я накосячил, хочу извиниться").text
+            self.assertIn("открытки", offer)
+            answer = brain.respond(self.client, "Да, только без пафоса").text
+            self.assertIn("Прости", answer)
+            self.assertNotIn("поссорились", answer)
+            self.assertIn("день", answer)
+            self.assertFalse(db.get_setting(f"addons:{self.client}"))
+            self.assertFalse(db.get_setting(f"cardstep:{self.client}"))
+
+    def test_specificity_over_sentiment(self):
+        self.show()
+        for text in ("Дороговато, до 3000 есть?", "Дороговато, но беру второй",
+                     "Слишком яркий, позовите флориста", "Красиво, но цветы завяли",
+                     "На открытке напишите «Прости»", "Покажите другие варианты"):
+            self.assertIsNone(empathy_reply(self.client, self.city, text), text)
+        self.assertIsNone(empathy_reply(self.client, "Минеральные Воды", "Дороговато"))
+        db.set_setting(f"photo_retry:{self.client}", "aaa111")
+        self.assertIsNone(empathy_reply(self.client, self.city, "Слишком ярко"))

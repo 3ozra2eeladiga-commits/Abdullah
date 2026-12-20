@@ -5,10 +5,15 @@ import re
 from . import brain as b, db
 
 
-_ROAD = r"(?:я )?(?:уже )?(?:в машине|в пути|в дороге|еду(?: к вам)?|выехал[аи]?)"
+_ROAD = r"(?:я )?(?:уже )?(?:в машине|в пути|в дороге|еду(?: к вам)?|выехал[аи]?|(?:стою )?в пробке)"
 _VERB = r"(?:буду|приеду|подъеду|заеду|заберу)(?: у вас| к вам)?"
+_DELAY = r"(?:я )?(?:задержусь|задерживаюсь|опаздываю|опоздаю)"
+_UNSURE = re.compile(
+    r"^(?:а )?(?:(?:я |вы )?успе(?:ю|ем|ете)(?: ли)?(?:,? если)?|если|"
+    r"(?:я )?(?:может быть|может|наверное?|возможно|не уверена?|не знаю|вряд ли)),? "
+)
 _ETA = re.compile(
-    rf"(?:{_ROAD}[,.!]? )?(?:я )?(?:{_VERB} )?"
+    rf"(?:я )?(?:{_VERB} )?"
     r"(?:через (\w{1,12}) ?мин(?:ут(?:ы|у|а)?)?|минут через (\w{1,12})|через (полчаса|час))"
     rf"(?: (?:я )?{_VERB})?"
 )
@@ -16,9 +21,20 @@ _ETA = re.compile(
 
 def arrival_reply(client, city, text):
     """Called for pickup only. Record an absolute ETA just once, before asking what is missing."""
-    phrase = " ".join(text.lower().split()).strip(" .!")
+    phrase = " ".join(text.lower().split()).strip(" .!?")
+    on_road = re.fullmatch(_ROAD, phrase)
+    phrase = re.sub(rf"^{_ROAD}[,.!]? ", "", phrase)
+    phrase = re.sub(rf"^{_DELAY}[,.!]? (?=(?:я )?{_VERB} )", "", phrase)
+    phrase, unsure = _UNSURE.subn("", phrase)
+    phrase, timing_question = re.subn(r"[,!.] (?:мы |я |вы )?успе(?:ю|ем|ете)$", "", phrase)
+    hypothetical = unsure or timing_question or "?" in text
+    # «Опоздаю на 15 минут» is a delay relative to another time, not an ETA from now.
+    delay = re.fullmatch(rf"(?:{_DELAY}(?: на \w+(?: мин\w*)?)?|"
+                         rf"(?:я )?не (?:успею|успеваю)(?:,? задержусь)?|"
+                         rf"(?:я )?не (?:смогу|успею|успеваю|{_VERB}) через \w+ мин\w*|"
+                         rf"(?:я )?(?:{_VERB} )?не через \w+ мин\w*|через \w+ мин\w* не (?:смогу|успею|{_VERB}))", phrase)
     match = _ETA.fullmatch(phrase)
-    if not match and not re.fullmatch(_ROAD, phrase):
+    if not (match or on_road or delay):
         return
     if any(db.get_setting(f"{key}:{client}") for key in ("active_order", "ocheck", "editorder", "cardstep")):
         return
@@ -57,6 +73,11 @@ def arrival_reply(client, city, text):
     start, end = round(opening * 60), round(closing * 60)
     if now.hour * 60 + now.minute >= end:
         return clarify(f"Сегодня уже закрылись в {b._hm(closing)} 🌸 На какой день перенесём самовывоз?")
+    if delay:
+        return clarify(f"Сегодня работаем до {b._hm(closing)}. К какому времени получится подъехать?")
+    if not selected:
+        choices = "\n".join(f"{i} — {b._shop_label(a, h)}" for i, (a, h) in enumerate(shops, 1))
+        menu = f"{b.PICKUP_Q_HEAD}\n{choices}\nОтветьте цифрой. Готовность подтвердит флорист 🌸"
     if eta:
         minute = eta.hour * 60 + eta.minute
         if eta.date() != now.date() or minute > end:
@@ -67,6 +88,13 @@ def arrival_reply(client, city, text):
         if minute < start:
             return clarify(f"В {eta:%H:%M} магазин ещё закрыт. Открываемся в {b._hm(opening)}. "
                            "Сможете подъехать позже?")
+        if hypothetical:
+            if not selected:
+                return clarify(menu)
+            prompt = ("Если время меняется, напишите новое." if b._pickup_time(users) or known.get("время")
+                      else "На какое время рассчитывать?")
+            return clarify(f"В {eta:%H:%M} магазин будет открыт, работаем до {b._hm(closing)}. "
+                           f"Готовность подтвердит флорист. {prompt}")
         pending = db.get_pending_order(client)
         if pending and pending.get("время") == f"{eta:%H:%M}":
             return clarify(f"В итоге уже указано {eta:%H:%M}. Работаем до {b._hm(closing)}. "
@@ -79,8 +107,7 @@ def arrival_reply(client, city, text):
         text = f"Буду сегодня в {eta:%H:%M}"
     db.add_message(client, "user", text)
     if not selected:
-        choices = "\n".join(f"{i} — {b._shop_label(a, h)}" for i, (a, h) in enumerate(shops, 1))
-        return f"{b.PICKUP_Q_HEAD}\n{choices}\nОтветьте цифрой. Готовность подтвердит флорист 🌸"
+        return menu
     if not saved:
         db.set_setting(f"pickup_shop:{client}", b._shop_full(selected[0]))
     info = f"{b._shop_full(selected[0])}, сегодня с {b._hm(opening)} до {b._hm(closing)}."

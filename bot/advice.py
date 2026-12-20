@@ -14,6 +14,31 @@ _REQUEST = re.compile(
 _TONE_LABEL = {"нежн": "нежный", "пастельн": "пастельный", "ярк": "яркий"}
 _TONES = {key: re.compile(rf"\b{key}(?:ая|ий|ый|ое|ую|ие|ые|ых|их|ими|ыми|ой|ом|ого|ым|о)\b", re.I)
           for key in _TONE_LABEL}
+_BRIGHT = re.compile(r"\b(?:(?:слишком|очень)\s+ярк(?:о|ий|ая|ие)|ярковат[оаы]?)\b")
+_PRICE = re.compile(r"\b(?:дорого|дороговат[оаы]?)\b[\s.!?…😔🥹🤔🙏😅]*$")
+_ADVICE = re.compile(r"Я бы выбрала вариант на фото №(\d{1,3}) — «(.+?)», (\d[\d ]{0,14}) ₽\.")
+
+
+def _price_objection(history, album, cc):
+    """Цена важна только в ответ на однозначный совет или до следующей суммы клиента."""
+    for i in range(len(history) - 1, -1, -1):
+        row = history[i]
+        if row["role"] != "user":
+            continue
+        text = row["content"].lower()
+        if re.search(r"\d", text) and catalog_mod._budget_range(text):
+            break
+        if not _PRICE.search(text) or re.search(r"\bне\s+(?:слишком\s+)?дорог", text):
+            continue
+        prev = history[i - 1] if i else None
+        match = prev and prev["role"] == "assistant" and _ADVICE.match(prev["content"])
+        if match and 1 <= int(match[1]) <= len(album):
+            code = album[int(match[1]) - 1]
+            item = cc.get(code)
+            if item and item.get("title") == match[2]:
+                return code, int(match[3].replace(" ", ""))
+        return None, 0  # Неизвестно, какой вариант оказался дорогим.
+    return None, None
 
 
 def _preferences(messages, patterns):
@@ -59,8 +84,8 @@ def suggest(client, city, text):
     # Номера продолжаются между альбомами. Не подменяем последнее фото старой подборкой.
     if not cc or not batch[0] or album[-len(batch):] != batch:
         return None
-    messages = [m["content"].lower() for m in reversed(db.history(client, 60))
-                if m["role"] == "user" and not m["content"].startswith(brain.STAFF_PREFIX)]
+    history = [m for m in db.history(client, 60) if not m["content"].startswith(brain.STAFF_PREFIX)]
+    messages = [m["content"].lower() for m in reversed(history) if m["role"] == "user"]
     if any(re.search(r"траур|похорон|помин|кладбищ|соболезн|аллерг", m) for m in messages):
         return None
     limits = next((v for m in messages if re.search(r"\d", m)
@@ -70,13 +95,18 @@ def suggest(client, city, text):
         limits = (0, min(int(net), limits[1])) if limits else (0, int(net))
     elif any(brain._INCLUDES_DELIVERY.search(m) for m in messages):
         return None
+    rejected, too_high = _price_objection(history, album, cc)
+    if too_high == 0:
+        if limits:
+            return "Какой вариант показался дорогим? Напишите номер фото, чтобы я выбрала подешевле."
+        return "До какой суммы подобрать вариант подешевле?"
     flowers, excluded = _preferences(messages, brain.FLOWERS)
     colors, avoid = set(), set()
     for msg in reversed(messages):
         positive, negative = brain._color_filters(msg)
         avoid = (avoid | set(negative)) - set(positive)
         colors = (set(positive) or colors) - avoid
-    tones, avoid_tones = _preferences(messages, _TONES)
+    tones, avoid_tones = _preferences([_BRIGHT.sub("не яркие", m) for m in messages], _TONES)
     ready = brain._ready_first(client)
     options = []
     bouquet_seen = False
@@ -92,6 +122,8 @@ def suggest(client, city, text):
                 or not item.get("images") or (item.get("stock") is not None and item["stock"] <= 0)):
             continue
         price = item.get("price") or 0
+        if code == rejected or too_high and price >= too_high:
+            continue
         if price <= 0 or limits and not limits[0] <= price <= limits[1]:
             continue
         description = item["title"] + " " + (item.get("description") or "")
@@ -103,6 +135,8 @@ def suggest(client, city, text):
         if (colors and not colors & shades) or avoid & shades:
             continue
         found = {name for name, pattern in _TONES.items() if pattern.search(description)}
+        if "ярк" in avoid_tones and not found:
+            continue  # Не подразумеваем спокойную гамму по отсутствию слова «яркий».
         if found & avoid_tones or tones and not tones & found:
             continue
         options.append((price, n, item["title"], sorted(tones & found)))

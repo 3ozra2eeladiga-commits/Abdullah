@@ -166,3 +166,53 @@ class Arrival(unittest.TestCase):
         self.assertIn("21:47", reply.text)
         self.assertIn("Всё верно?", reply.text)
         self.assertFalse(reply.order)
+
+    def test_traffic_correction_uses_new_arrival_not_previous_time(self):
+        self.pickup(1)
+        self.assertIn("21:52", self.say("Я уже еду, буду минут через 15"))
+        self.now(21, 38)
+        text = self.say("Я в пробке, задержусь, буду через 20 мин")
+        self.assertIn("21:58", text)
+        self.assertIn("Украинская", text)
+        self.assertNotIn("21:52", text)
+        self.assertEqual(self.times(), ("сегодня", "21:58"))
+
+    def test_arrival_question_is_not_a_change(self):
+        self.pickup(day="сегодня в 21:40")
+        text = self.say("Успею, если буду через 15 минут?")
+        self.assertIn("21:52", text)
+        self.assertIn("22:00", text)
+        self.assertIn("флорист", text.lower())
+        self.assertNotRegex(text, "Ориентируюсь|Записала|успеете|телефон|[?]")
+        self.assertEqual(self.times(), ("сегодня", "21:40"))
+
+    def test_do_not_guess_uncertain_or_negated_arrival(self):
+        for phrase in ("Наверное, буду через 15 минут", "Не буду через 10 мин",
+                       "Опоздаю на 15 минут", "Я не успею, задержусь", "Через 10 мин не успею",
+                       "Буду не через 20 минут", "А если через 15 минут буду",
+                       "Я через 10 минут буду, успею?"):
+            with self.subTest(phrase=phrase):
+                self.c += "x"
+                self.pickup(day="сегодня в 21:41")
+                text = self.say(phrase)
+                self.assertIn("22:00", text)
+                self.assertRegex(text, "получится подъехать|напишите новое")
+                self.assertNotIn("Ориентируюсь", text)
+                self.assertEqual(self.times(), ("сегодня", "21:41"))
+
+    def test_traffic_crossing_close_never_changes_previous_time(self):
+        self.city = "Минеральные Воды"
+        self.now(19, 53)
+        self.pickup(day="сегодня в 19:59")
+        text = self.say("В пробке! Буду через 15 минут")
+        self.assertIn("20:08", text)
+        self.assertIn("20:00", text)
+        self.assertEqual(self.times(), ("сегодня", "19:59"))
+
+    def test_question_before_opening_uses_selected_shop(self):
+        self.pickup(1, day="")
+        self.now(7, 18)
+        text = self.say("А если через 15 минут буду?")
+        self.assertIn("08:00", text)
+        self.assertNotIn("07:30", text)
+        self.assertEqual(self.times(), ("", ""))

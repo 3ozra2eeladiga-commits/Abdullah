@@ -53,6 +53,35 @@ class Advice(unittest.TestCase):
         self.cc.by_code["000001"]["title"] = "Нежные красные розы"
         self.assertIn("№3", self.advice("Только не красные", "Хочу нежные"))
 
+    def test_follow_up_after_brightness_objection(self):
+        db.add_message(self.client, "user", "Не белые, до 2300")
+        db.add_message(self.client, "assistant", "Какой вариант вам понравился?")
+        brain.respond(self.client, "Слишком яркий")
+        answer = brain.respond(self.client, self.question)
+        self.assertIn("№4", answer.text)
+        self.assertFalse(answer.order or db.get_setting("chosen:" + self.client))
+        self.assertNotIn("₽", self.advice("Тогда до 2000"))
+
+    def test_dont_repeat_price_rejected_recommendation(self):
+        first = brain.respond(self.client, self.question)
+        self.assertIn("№2", first.text)
+        brain.respond(self.client, "Слишком дорого")
+        reply = brain.respond(self.client, self.question)
+        self.assertNotIn("₽", reply.text)
+        self.assertFalse(reply.order or db.get_setting("chosen:" + self.client))
+
+    def test_unclear_price_target_needs_a_limit(self):
+        self.assertNotIn("₽", self.advice("Дороговато"))
+        self.assertIn("№2", self.advice("до 1500"))
+
+    def test_lower_price_must_be_real_and_below_previous_advice(self):
+        self.cc.by_code["000001"]["stock"] = 0
+        self.assertIn("№3", brain.respond(self.client, self.question).text)
+        self.cc.by_code["000001"]["stock"] = 1
+        brain.respond(self.client, "Дороговато")
+        self.assertIn("№2", brain.respond(self.client, self.question).text)
+        self.assertFalse(db.get_setting("chosen:" + self.client))
+
     def test_budget_and_flower(self):
         self.assertIn("№4", self.advice("До 3000, тюльпаны"))
         self.set("net_limit", "2800")

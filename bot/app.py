@@ -19,7 +19,7 @@ from waitress import serve
 
 from . import brain, config, db, images, instagram, llm, payments, telegram_bot
 from .catalog import SOURCES, catalog
-from . import delivery_quote, offline_lab
+from . import delivery_quote, dialogue, offline_lab
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 log = logging.getLogger("flowerbot")
@@ -385,21 +385,39 @@ def _is_complaint(text):
     return bool(COMPLAINT_RE.search(t) and (COMPLAINT_ABOUT_RE.search(t) or re.search(r"жалоб|претензи|верн\w*\s+деньг", t, re.I)))
 
 
-def _complaint(client, text):
+_COMPLAINT_RETRY = "Мне жаль, что так вышло. Пока не удалось передать жалобу флористу. Попробовать ещё раз?"
+
+
+def _send_support(client, message):
+    try:
+        return telegram_bot.notify_staff_wait(client, message)
+    except Exception as exc:
+        log.warning("Передача обращения не подтверждена: %s", type(exc).__name__)
+        return []
+
+
+def _complaint(client, text, retry=False):
     """Жалоба клиента — срочно флористу (со звонком днём), бот замолкает с этим клиентом."""
-    db.add_message(client, "user", text)
+    if not retry:
+        db.add_message(client, "user", text)
     city = db.get_city(client)
     closed = brain.shops_closed_now(city)
-    telegram_bot.notify_staff_wait(client, f"😡 ЖАЛОБА КЛИЕНТА ({_label(client)}{', ' + city if city else ''}):\n«{text}»\n"
-                                           f"Срочно свяжитесь с клиентом — в чате или ответом на это сообщение. "
-                                           f"Бот с ним молчит; /resume ответом — включить бота.")
+    sent = _send_support(client, f"😡 ЖАЛОБА КЛИЕНТА ({_label(client)}{', ' + city if city else ''}):\n«{text}»\n"
+                                 "Срочно свяжитесь с клиентом в чате или ответом на это сообщение. "
+                                 "Бот с ним молчит. /resume ответом — включить бота.")
+    if not sent:
+        _send_text(client, _COMPLAINT_RETRY)
+        # Keep the original complaint next to the retry prompt even after repeated timeouts.
+        if not retry:
+            db.add_message(client, "assistant", _COMPLAINT_RETRY)
+        return
     if not closed:
         telegram_bot.ring(0, lambda c=client: bool(db.get_setting(f"await:{c}")), client,
                           text="😡 Жалоба клиента — срочно ответьте!")
     reply = ("Мне очень жаль, что так получилось 😔 Ваше сообщение я сразу передала флористу. "
              + (f"Сейчас магазин закрыт 🌙 — вам ответят {brain.opening_text(city)}, как только магазин откроется, "
                 "и во всём разберутся." if closed else
-                "Она свяжется с вами в ближайшие минуты и во всём разберётся.")
+                "Попросила связаться с вами как можно скорее.")
              + "\nЕсли можете, пришлите фото и опишите, что случилось, — всё передам 🙏")
     _send_text(client, reply)
     db.add_message(client, "assistant", reply)
@@ -436,8 +454,8 @@ def _to_human(client, text, saved=False, *, context=False, apologize=False):
         details += f"\n\nПоследний вопрос клиента\n«{question}»"
     if context and history[:-1]:
         details += "\n\nПредыдущие сообщения клиента\n" + "\n".join(history[:-1][-5:])[-1500:]
-    sent = telegram_bot.notify_staff_wait(client, f"🙋 {_label(client)}{', ' + city if city else ''}\n{details[:2800]}\n\nНапишите клиенту в чате или ответом на это сообщение. "
-                                      f"Бот молчит с ним {config.HUMAN_PAUSE_HOURS:g} ч; /resume ответом — включить бота.")
+    sent = _send_support(client, f"🙋 {_label(client)}{', ' + city if city else ''}\n{details[:2800]}\n\nНапишите клиенту в чате или ответом на это сообщение. "
+                         f"Бот молчит с ним {config.HUMAN_PAUSE_HOURS:g} ч. /resume ответом — включить бота.")
     call = bool(CALLBACK_RE.search(text or ""))
     reply = ("Хорошо, передала флористу 🌸 Она " + ("позвонит вам" if call else "напишет вам здесь") + " "
              + (f"{brain.opening_text(city)}, когда откроется магазин." if closed else "в ближайшее время.")
@@ -493,15 +511,23 @@ def _waiting_turn(client, text):
 def _support_turn(client, text):
     t = " ".join(text.casefold().split()).strip(" .!?,…")
     previous = brain._last_bot_text(client, "")
-    offered = previous in (_IDENTITY, _OFFER, _RETRY_STAFF) or previous.endswith((_CITY_HELP, "Позвать флориста?"))
+    offered = previous in (_IDENTITY, _OFFER, _RETRY_STAFF, _COMPLAINT_RETRY) or previous.endswith((_CITY_HELP, "Позвать флориста?"))
+    intent = dialogue.support_intent(text, offered)
+    accepted = offered and (intent == "transfer" or t in ("да", "давайте", "позовите", "да, пожалуйста",
+                                                          "подойдёт", "подойдет", "ага", "ок", "окей", "ok"))
+    if previous == _COMPLAINT_RETRY and accepted:
+        complaint = next((m["content"] for m in reversed(db.history(client, 4)) if m["role"] == "user"), "")
+        if _is_complaint(complaint):
+            _complaint(client, complaint, retry=True)
+            return True
     giving_up = previous == _OFFER and re.fullmatch(r"(?:ладно,? )?ничего не (?:надо|нужно)", t)
     if (re.fullmatch(r"(?:можно |хочу )?(?:с кем[- ](?:то|нибудь) из магазина поговорить|поговорить с кем[- ](?:то|нибудь) из магазина|(?:только )?не бот(?:а)?(?:,? пожалуйста)?)", t)
-            or giving_up or offered and t in ("да", "давайте", "позовите", "да, пожалуйста", "подойдёт", "подойдет", "ага", "ок", "окей", "ok")):
+            or giving_up or accepted or intent == "transfer"):
         _to_human(client, text, context=True, apologize=bool(giving_up))
         return True
-    if re.fullmatch(r"(?:вы|ты) (?:человек или (?:ро)?бот|(?:ро)?бот или человек|(?:ро)?бот)", t):
+    if intent == "identity":
         reply = _IDENTITY
-    elif re.fullmatch(r"(?:да )?(?:нет же,? )?(?:вы|ты) (?:опять |снова )?не понял[аи]?(?: меня)?", t):
+    elif intent == "offer" or re.fullmatch(r"(?:да )?(?:нет же,? )?(?:вы|ты) (?:опять |снова )?не понял[аи]?(?: меня)?", t):
         reply = _OFFER
     elif re.fullmatch(r"(?:а )?(?:вдруг |если )?я оплачу,? а цветов (?:нет|не будет)",t):
         reply = "Сначала флорист проверит наличие цветов и подтвердит заказ 🌸"
@@ -515,11 +541,16 @@ def _support_turn(client, text):
         lines = [f"{brain._shop_full(a)} · {hours}" for a,hours in brain._city_shops(city)
                  if not shop or shop in (a,brain._shop_full(a))]
         reply = "\n".join(lines) or brain.SHORT_CITY
-    elif (offered and t in ("нет", "не надо", "нет, спасибо")
+    elif (intent == "continue" or offered and t in ("нет", "не надо", "нет, спасибо")
           or re.fullmatch(r"(?:нет,? )?флориста не надо(?:[., ]+давайте сами)?", t)):
         reply = "Хорошо, продолжим здесь 🌿 Чем помочь?"
         city = db.get_city(client)
         code = db.get_setting(f"chosen:{client}")
+        pending_step = db.get_setting(f"lastq:{client}") or ""
+        if (code and not db.get_pending_order(client) and not db.get_setting(f"active_order:{client}")
+                and (pending_step in (brain.WAY_Q, brain.DATE_ONLY_Q, brain.TIME_Q, brain.ADDRESS_Q)
+                     or pending_step.startswith(brain.PICKUP_Q_HEAD))):
+            reply = "Хорошо, продолжим здесь 🌿\n" + pending_step
         item = catalog.get(code,city) if city and code else None
         qty = int(db.get_setting(f"roseqty:{client}") or 0)
         if (qty and item and brain._is_piece_rose(item,city) and not db.get_pending_order(client)
@@ -1021,17 +1052,24 @@ def deliver(client, text, from_staff=False, quote="", question_id=None, staff_na
                 return
             if re.fullmatch(r"\W*(?:1|один|первое|перв\w*|да|давайте|покажите|покажи)\W*", text or "", re.I):
                 text = "покажите другие похожие варианты букетов"
-        if not from_staff and not quote and not db.get_setting(f"cardstep:{client}"):
-            if _waiting_turn(client, text):
+        if not from_staff and not quote:
+            card_step = db.get_setting(f"cardstep:{client}")
+            if not card_step and _waiting_turn(client, text):
                 return
-            followup = brain._last_bot_text(client, "") in (_UNCONFIRMED, _RETRY_STAFF)
-            if (not db.is_paused(client) or followup) and _support_turn(client, text):
+            previous = brain._last_bot_text(client, "")
+            followup = previous in (_UNCONFIRMED, _RETRY_STAFF, _COMPLAINT_RETRY)
+            if ((not card_step or previous in (_RETRY_STAFF, _COMPLAINT_RETRY))
+                    and (not db.is_paused(client) or followup) and _support_turn(client, text)):
                 return
+            if (not card_step and not db.is_paused(client) and db.get_setting(f"lastq:{client}") == brain.WAY_Q
+                    and not db.get_pending_order(client) and not db.get_setting(f"active_order:{client}")):
+                text = dialogue.way_answer(text)
         if not from_staff and not db.is_paused(client) and STUCK_RE.search(text or "") \
                 and len(db.history(client, 6)) >= 4 and not _irritated_answer(text):   # недоволен ботом посреди разговора
             _to_human(client, text)
             return
         if not from_staff and not db.is_paused(client) and not brain.CALL_BEFORE.search(text) and (CALLBACK_RE.search(text or "") or (HUMAN_REQ_RE.search(text or "")
+                and not dialogue.refuses_staff(text)
                 and not re.search(r"\bдля\b|букет|цвет|роз|подар", text or "", re.I))):   # «букет для менеджера» — не то
             _to_human(client, text)
             return

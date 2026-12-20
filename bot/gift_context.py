@@ -12,15 +12,44 @@ NOTES = {"chat": "Сначала написать заказчику в чат. 
 _WORK = re.compile(r"(?:она|он|получатель|получательница|девушка) (?:сейчас |ещ[её] )?на работе")
 _GIFT = re.compile(r"(?:(?:я )?не хочу (?:испортить|раскрывать) сюрприз|это сюрприз|хочу сделать сюрприз)")
 _CHAT = re.compile(r"(?:(?:напишите |пишите )?(?:сначала |сперва |только )?|(?:сначала |сперва |только )(?:напишите |пишите ))мне(?: в чат| сюда)?")
-_CALL = re.compile(r"(?:можно (?:позвонить|звонить)|позвоните|звоните)(?: ей| ему| получателю)?")
+_CALL = re.compile(r"(?:можно (?:позвонить|звонить)|позвоните|звоните)( ей| ему| получателю)?")
+_NO_CALL = re.compile(
+    r"(?:(?:ей|ему|получателю) (?:пока )?не (?:звоните|надо звонить|нужно звонить|звонить)"
+    r"|(?:пока )?не звоните (?:пока )?(?:ей|ему|получателю)|не (?:надо|нужно) (?:ей|ему|получателю) звонить)"
+    r"(?: (?:сначала |только )?(?:напишите )?мне(?: в чат| сюда)?)?")
+
+
+def _preference(phrase, awaiting):
+    """Keep negations and question marks. Do not infer consent from a substring."""
+    clause = re.sub(r"[,!.:]+\s*", " ", phrase).strip()
+    clause, inline = re.subn("^" + _GIFT.pattern + " ", "", clause, count=1)
+    negative = clause.startswith("нет ")
+    clause = re.sub(r"^(?:нет |(?:я )?передумала? )?(?:лучше |вс[её][- ]таки )?", "", clause)
+    if _NO_CALL.fullmatch(clause):
+        return "hold", inline
+    if _CHAT.fullmatch(clause):
+        if awaiting or re.search(r"в чат|сюда|пишите", clause):
+            return "chat", inline
+        return ("ask" if inline else None), inline
+    call = re.sub(r" (?:но |только )?не (?:говорите (?:про цветы|о цветах)|упоминайте цветы)$", "", clause)
+    match = _CALL.fullmatch(call.removesuffix("?"))
+    if match:
+        if negative or "?" in clause or not (awaiting or match[1]):
+            return "ask", inline
+        return "recipient", inline
+    return None, False
 
 
 def clarify(client, city, text):
     from . import brain as b
+    if not city or not text or len(text) > 250:
+        return None
     phrase = " ".join(text.casefold().split()).strip(" .!,")
     work, gift = _WORK.fullmatch(phrase), _GIFT.fullmatch(phrase)
     last = db.get_setting(f"lastq:{client}")
-    if not city or not (work or gift or last in (ASK, CLARIFY)):
+    awaiting = last in (ASK, CLARIFY) and b._last_bot_text(client, "") in (ASK, CLARIFY)
+    role, inline = _preference(phrase, awaiting)
+    if not (work or gift or awaiting or inline or role and b._contacts(client).get("gift_contact")):
         return None
     if (b._is_pickup(client) or db.get_pending_order(client)
             or any(db.get_setting(f"{k}:{client}") for k in (
@@ -53,18 +82,20 @@ def clarify(client, city, text):
                    b.TIME_Q)
     if gift:
         return say(ASK, ASK)
-    if b._last_bot_text(client, "") not in (ASK, CLARIFY):
-        return None
-    if phrase in ("да", "нет", "хорошо", "ага", "можно"):
+    if role == "ask" or awaiting and phrase in ("да", "нет", "хорошо", "ага", "можно"):
         return say(CLARIFY, CLARIFY)
-    role = "chat" if _CHAT.fullmatch(phrase) else "recipient" if _CALL.fullmatch(phrase) else None
     if not role:
         return None
     contacts = b._contacts(client)
-    contacts["gift_contact"] = role
+    contacts["gift_contact"] = "chat" if role == "hold" else role
     db.set_setting(f"contacts:{client}", json.dumps(contacts, ensure_ascii=False))
     answer = ("Отмечу, что сначала нужно написать вам сюда." if role == "chat"
               else "Отмечу, что при звонке получателю нельзя упоминать цветы.")
-    q = (b._next_question(users, city, known) if known.get("_выбран")
-         else b._browse_prompt(client, city, users))
+    if role == "hold":
+        answer = "Получателю пока не звоним. Если понадобится уточнение, сначала напишем вам сюда."
+    if last in (b.TIME_Q, b.DATE_Q, b.ADDRESS_Q):
+        q = last
+    else:
+        q = (b._next_question(users, city, known) if known.get("_выбран")
+             else b._browse_prompt(client, city, users))
     return say(answer + "\n" + q, q)
