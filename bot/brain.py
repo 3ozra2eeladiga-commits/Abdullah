@@ -2637,10 +2637,18 @@ def _last_bouquet(history, city):
     return None
 
 
-def _order_missing(o, client_text):
+def _selection_question(client):
+    if db.get_setting(f"album_all:{client}") or db.get_setting(f"shown:{client}"):
+        return "Какой букет из присланных фотографий вам нравится? Напишите номер фото 🌸"
+    return "Какие цветы хотите? Подберу варианты с фотографиями и ценами 🌸"
+
+
+def _order_missing(o, client_text, client=None):
     """Проверяет заказ. Возвращает вопрос о первом недостающем/подозрительном, или None если всё есть.
 
     client_text — всё, что писал клиент (чтобы ловить выдуманные ИИ телефоны)."""
+    if client is not None and not db.get_setting(f"chosen:{client}"):
+        return _selection_question(client)
     items = [it for it in (o.get("товары") or []) if isinstance(it, dict)]
     if not any(not CARD_RE.search(str(it.get("название") or "")) and (it.get("код") or it.get("название"))
                for it in items):
@@ -4734,6 +4742,24 @@ def _avoid_repeated_clarification(client, previous, reply):
 def respond(client, incoming, from_staff=False, quote=""):
     previous = [] if from_staff else [m["content"] for m in db.history(client, 8) if m["role"] == "assistant"][-2:]
     reply = _respond_flow(client, incoming, from_staff, quote)
+    # Не превращаем ответ модели или старый черновик в выбор товара клиента.
+    if not from_staff and reply and not db.get_setting(f"chosen:{client}"):
+        text = reply.text or ""
+        premature = (reply.order or SUMMARY_RE.search(text) or ALMOST_DONE_Q in text
+                     or re.search(r"^\s*(?:открытку добавим|ваше имя и телефон|ваши фио|как вас зовут\?|для заказа нужно:)", text, re.I))
+        # Отбрасываем только неподтверждённый итог, не черновик с данными получения.
+        pending = db.get_pending_order(client)
+        retry_summary = bool(pending and pending.get("товары") and
+                             re.fullmatch(r"\W*(?:повторить итог|повтори(?:те)? итог|покажите итог|да|всё верно|все верно)\W*",incoming,re.I))
+        if (premature and not (reply.handoff or reply.question or reply.staff_note)) or retry_summary:
+            db.clear_pending_order(client)
+            for key in ("summary_sent", "summary_display", "summary_previous"):
+                db.del_setting(f"{key}:{client}")
+        if reply.order or (premature and not (reply.handoff or reply.question or reply.staff_note)):
+            question = _selection_question(client)
+            db.add_message(client,"assistant",question)
+            db.set_setting(f"lastq:{client}",question)
+            reply = Reply(text=question,city=reply.city,photos=reply.photos)
     return reply if from_staff else _avoid_repeated_clarification(client, previous, reply)
 
 
@@ -5057,7 +5083,7 @@ def _respond(client, incoming, from_staff=False, quote=""):
             db.add_message(client, "user", incoming)
             _apply_client_state(pend, client, city)
             users = "\n".join(m["content"] for m in db.history(client, 1000) if m["role"] == "user")
-            missing = _order_missing(pend, users)
+            missing = _order_missing(pend, users, client)
             if not missing:
                 db.set_pending_order(client, pend)
             text = missing or _order_summary(pend)
@@ -5565,7 +5591,7 @@ def _respond(client, incoming, from_staff=False, quote=""):
                 pend = db.get_pending_order(client)
                 if pend and not picked and not addons and (pending or _SPAN.fullmatch(incoming.strip(" .!?"))):
                     _apply_client_state(pend, client, city)
-                    if not _order_missing(pend, "\n".join(users)):
+                    if not _order_missing(pend, "\n".join(users), client):
                         db.set_pending_order(client, pend)
                         text = _order_summary(pend)
                         db.add_message(client, "assistant", text)
@@ -6042,7 +6068,7 @@ def _respond(client, incoming, from_staff=False, quote=""):
                 db.set_pending_order(client, pend0)
                 if had_card and re.fullmatch(r"(?:только букет, )?(?:без открытки|открытка не нужна|не нужна открытка|(?:убрать|уберите|отменить|отмените) открытку)[.! ]*", incoming.strip(), re.I):
                     users = "\n".join(m["content"] for m in db.history(client, 1000) if m["role"] == "user")
-                    missing = _order_missing(pend0, users)
+                    missing = _order_missing(pend0, users, client)
                     if missing:
                         text = f"Убрала открытку 🌸 Товары — {_rub(pend0['сумма_товаров'])}.\n\n{missing}"
                         db.set_setting(f"lastq:{client}", missing)
@@ -6878,7 +6904,7 @@ def _respond(client, incoming, from_staff=False, quote=""):
             keep_photos = True              # не подмешивать букеты к вопросу о тексте
             return True
         _fill_phones(order, client_text)
-        miss = _order_missing(order, client_text)
+        miss = _order_missing(order, client_text, None if from_staff else client)
         if not miss:
             return False
         card_photos = []
@@ -7276,7 +7302,7 @@ def _respond(client, incoming, from_staff=False, quote=""):
                 pend = db.get_pending_order(client)
                 nxt = _next_question([m["content"] for m in history if m["role"] == "user"], city, _known_order(client))
                 head = f"Хорошо, соберём букет на {_rub(total)} 🌸"     # без «(−4 320 ₽ к цене)» — Абдулла
-                if pend and not _order_missing(_apply_client_state(pend, client, city), client_text):
+                if pend and not _order_missing(_apply_client_state(pend, client, city), client_text, client):
                     db.set_pending_order(client, pend)     # итог уже был — показываем его заново, с доплатой
                     reply.text = head + "\n\n" + _order_summary(pend)
                 else:

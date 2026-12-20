@@ -232,7 +232,7 @@ def _summary_yes(text):
 
 def _confirm_summary(client, text, shown):
     """Принимаем только последнее показанное резюме и только прямой ответ на него."""
-    if not shown or not _summary_yes(text):
+    if not shown or not _summary_yes(text) or not db.get_setting(f"chosen:{client}"):
         return None
     o = db.get_pending_order(client)
     if not o or brain._order_summary(o) != shown:
@@ -1091,7 +1091,7 @@ def deliver(client, text, from_staff=False, quote=""):
         if reply.order:
             # Не сбрасывать заказ и не обещать отправку до проверки всех обязательных полей.
             users = "\n".join(m["content"] for m in db.history(client, 1000) if m["role"] == "user")
-            missing = brain._order_missing(reply.order, users)
+            missing = brain._order_missing(reply.order, users, None if from_staff else client)
             ready = _order_ready(reply.order)
             if missing or not ready or not accepted:
                 if missing:
