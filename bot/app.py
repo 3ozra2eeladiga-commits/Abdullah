@@ -262,6 +262,10 @@ def _format_order(order_id, client, reply):
 
     pickup = o.get("получение") == "самовывоз"
     lines = [telegram_bot.city_tag(client), f"🔎 ЗАЯВКА НА ПРОВЕРКУ №{db.order_no(order_id)} (на {db.order_day(order_id)})"]
+    if not pickup and o.get("адрес") == "узнать у получателя":
+        lines.append("☎️ Позвонить получателю и уточнить адрес до выезда")
+    if "Не раскрывать отправителя" in str(o.get("комментарий") or ""):
+        lines.append("🔒 Не раскрывать отправителя")
     urgent = o.get("_срочно") and not pickup
     if urgent:
         lines.append("⚡ Срочная доставка · Как можно раньше")

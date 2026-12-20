@@ -29,6 +29,30 @@ class DeliveryDate(unittest.TestCase):
         self.say("1")
         self.assertEqual(db.get_city(self.c), "Пятигорск")
 
+    def test_invalid_february(self):
+        self.prepare()
+        self.assertIn("феврале", self.say("31 февраля в 12"))
+        self.assertFalse(db.get_setting("winq:"+self.c))
+
+    def test_closing_explained(self):
+        self.prepare("Доставка сегодня")
+        self.assertIn("работаем до 22:00",self.say("Сегодня к 22:30"))
+        self.assertEqual(db.get_setting("winq:"+self.c),"с 21:00 до 22:00")
+
+    def test_clipped_window(self):
+        self.prepare()
+        result = self.say("Завтра с 21 до 23")
+        self.assertIn("работаем до 22:00",result)
+        self.assertIn("с 21:00 до 22:00",result)
+
+    def test_ambiguous_morning(self):
+        self.prepare()
+        self.assertIn("21:00",self.say("В девять"))
+
+    def test_deadline_words(self):
+        self.prepare()
+        self.assertIn("14:00", self.say("Не позже двух"))
+
     def test_way(self):
         db.set_city(self.c, "Пятигорск")
         db.add_message(self.c, "assistant", "Для доставки или заедете в магазин самостоятельно?")
@@ -128,6 +152,23 @@ class PickupDate(unittest.TestCase):
 
     def say(self, text):
         return b.respond(self.c, text).text
+
+    def test_pickup_privacy_after_summary(self):
+        order = {"получение":"самовывоз","заказчик":"Анна"}
+        db.set_pending_order(self.c, order)
+        reply = self.say("Не хочу чтобы узнали моё имя")
+        self.assertIn("забираете сами", reply)
+        self.assertNotIn("Анна",reply)
+        self.assertNotIn("пришлю итог",reply)
+        self.assertEqual(order, db.get_pending_order(self.c))
+
+    def test_close_soon(self):
+        b.datetime.datetime.now.return_value = b.datetime.datetime(2026,12,20,21,24,tzinfo=b._MSK)
+        self.assertIn("до 22:00",self.say("1"))
+
+    def test_closed(self):
+        b.datetime.datetime.now.return_value = b.datetime.datetime(2026,12,20,22,0,tzinfo=b._MSK)
+        self.assertIn("закрыт",self.say("2"))
 
     def test_shop_first(self):
         reply = self.say("1")
