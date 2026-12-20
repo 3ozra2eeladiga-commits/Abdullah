@@ -18,7 +18,7 @@ import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from . import config, db, llm, images
+from . import config, db, llm, images, reply_guard, gift_context
 from . import catalog as catalog_mod
 from .catalog import CARD_RE, catalog
 from .catalog import _budget as catalog_budget
@@ -2698,6 +2698,11 @@ def _order_missing(o, client_text, client=None):
     if not any(not CARD_RE.search(str(it.get("название") or "")) and (it.get("код") or it.get("название"))
                for it in items):
         return "Какой букет оформляем? Нажмите на его фото и ответьте «этот» 🌸"
+    if client is not None:
+        mismatch = reply_guard.conflict(items, db.get_setting(f"chosen:{client}") or "",
+                                        client_text or "", o.get("получение"))
+        if mismatch:
+            return mismatch
     cl = (client_text or "").lower()
     city_o = catalog.match_city(str(o.get("город") or "")) or catalog.match_city(str(o.get("адрес") or ""))
     # Способ, дату и время берём только со слов КЛИЕНТА — ИИ мог «додумать» (доставка, сегодня, 23:00).
@@ -3014,6 +3019,9 @@ def _apply_client_state(order, client, city):
     else:
         order["время"] = latest_t if _time_span(latest_t) and not order.get("_ждём_интервал") else ""
     ct_ = _contacts(client)
+    order.pop("_gift_contact", None)
+    if order.get("получение") == "доставка" and ct_.get("gift_contact") in gift_context.NOTES:
+        order["_gift_contact"] = ct_["gift_contact"]
     if ct_.get("me_name") and ct_.get("me_phone"):
         order["заказчик"] = f"{ct_['me_name']}, {ct_['me_phone']}"
     if ct_.get("to_name") and ct_.get("to_phone"):
@@ -3348,6 +3356,14 @@ _KNOWN_Q = [  # (вопрос ИИ, как понять, что ответ уж�
 ]
 
 
+def _browse_prompt(client, city, users):
+    if not city:
+        return SHORT_CITY
+    if not _latest_date(users) and not db.get_setting(f"album_all:{client}"):
+        return DATE_ONLY_Q
+    return _selection_question(client)
+
+
 def _polish_ai_text(text, client, city, user_msgs):
     """Ответ ИИ перед отправкой: убираем «Понимаю вас / Спасибо за уточнение», вопросы о том, что клиент уже
     сказал (по черновику и переписке), и длинноты. Если вопросов не осталось — добавляем следующий нужный."""
@@ -3388,6 +3404,9 @@ def _polish_ai_text(text, client, city, user_msgs):
             return out or text, True
         out = f"{out}\n\n{nq}".strip() if out else nq
         db.set_setting(f"lastq:{client}", nq)
+    if not out and dropped:
+        out = _browse_prompt(client, city, user_msgs)
+        db.set_setting(f"lastq:{client}", out)
     return out or text, False
 
 
@@ -3651,7 +3670,8 @@ def _order_summary(o):
         elif address == "узнать у получателя":
             address = "Адрес уточним у получателя"
         if o.get("_время_у_получателя") and o.get("_recipient_hours"):
-            address += "\nПозвонить получателю — "+o["_recipient_hours"]
+            call = "После вашего согласия позвонить" if o.get("_gift_contact") == "chat" else "Позвонить"
+            address += f"\n{call} получателю — "+o["_recipient_hours"]
         cost = ("Доставка бесплатная" if price == "0" else f"Стоимость доставки — {_rub(price)}" if price.isdigit()
                 else "Стоимость доставки сообщит флорист при подтверждении.")
         how = "\n".join(filter(None, [f"Доставка {when}".strip(), address, cost]))
@@ -3663,8 +3683,11 @@ def _order_summary(o):
     me = person(o.get("заказчик"))
     card = str(o.get("открытка") or "").strip()
     lines = ["Отлично, всё записала 🌸", "\n".join(items), how]
+    if not pickup_o and o.get("_gift_contact") in gift_context.NOTES:
+        lines.append("Сюрприз 🌸 " + gift_context.NOTES[o["_gift_contact"]])
     if not pickup_o and o.get("_call_before"):
-        lines.append("Пожелания курьеру\nПозвонить перед выездом")
+        when_to_call = "После вашего согласия позвонить" if o.get("_gift_contact") == "chat" else "Позвонить"
+        lines.append(f"Пожелания курьеру\n{when_to_call} перед выездом")
     contacts = []
     if me and _meaningful(me):
         contacts.append(f"Заказчик — {me}")
@@ -4701,17 +4724,10 @@ def _clarify_checkout(client,city,t):
                 return Reply(text=text, city=city)
         if last == _PICKUP_NINE and answer in ("сегодня", "сегодня вечером", "вечером", "в 21", "21:00"):
             return "сегодня в 21:00"
-        arrival = re.fullmatch(r"(?:я )?(?:буду|приеду|подъеду) (?:минут через (\w+)|через (\w+) минут\w*)", answer)
-        if arrival and not shop and len(shops) > 1:
-            value = arrival[1] or arrival[2]
-            minutes = int(value) if re.fullmatch(r"[0-9]{1,2}", value) else _REL_NUM.get(value, 0)
-            now = datetime.datetime.now(_MSK)
-            dt = now + datetime.timedelta(minutes=minutes)
-            if (0 < minutes < 60 and dt.date() == now.date() and not _past_pickup_close(city, shop, "сегодня")
-                    and _latest_date([m["content"] for m in db.history(client, 40) if m["role"] == "user"]) in ("", "сегодня")):
-                db.add_message(client, "user", f"Буду сегодня в {dt:%H:%M}")
-                options = "\n".join(f"{i} — {_shop_label(a, h)}" for i, (a, h) in enumerate(shops, 1))
-                return ask(f"{PICKUP_Q_HEAD}\n{options}\nОтветьте цифрой 🌸")
+        from .arrival import arrival_reply
+        arrival = arrival_reply(client, city, t)
+        if arrival:
+            return ask(arrival, arrival.partition("\n\n")[2] or arrival)
         revised = re.fullmatch(r"(?:в |к )?\d{1,2}:\d\d\s+(?:нет|ой|лучше),? (?:в |к )?((?:[01]?\d|2[0-3]):[0-5]\d)", answer)
         if revised:
             return f"в {revised[1]}"
@@ -4827,11 +4843,26 @@ def _avoid_repeated_clarification(client, previous, reply):
 def respond(client, incoming, from_staff=False, quote=""):
     previous = [] if from_staff else [m["content"] for m in db.history(client, 8) if m["role"] == "assistant"][-2:]
     reply = _respond_flow(client, incoming, from_staff, quote)
+    if from_staff or not reply:
+        return reply
+    card = db.get_setting(f"cardstep:{client}")
+    chosen = db.get_setting(f"chosen:{client}")
+    if (not card and not (reply.order or reply.photos or reply.question or reply.handoff or reply.staff_note)
+            and reply_guard.asks_city(reply.text or "") and db.get_city(client)
+            and not re.search(r"(?:поменя|измен|смен|другой).*город|достав", incoming, re.I)):
+        city = db.get_city(client)
+        users = [m["content"] for m in db.history(client, 80) if m["role"] == "user"]
+        next_q = _next_question(users, city, _known_order(client)) if chosen else _browse_prompt(client, city, users)
+        if next_q:
+            reply.text = next_q
+            db.set_setting(f"lastq:{client}", next_q)
+            db.add_message(client, "assistant", next_q)
     # Не превращаем ответ модели или старый черновик в выбор товара клиента.
-    if not from_staff and reply and not db.get_setting(f"chosen:{client}"):
+    if not chosen:
         text = reply.text or ""
         premature = (reply.order or SUMMARY_RE.search(text) or ALMOST_DONE_Q in text
-                     or re.search(r"^\s*(?:открытку добавим|ваше имя и телефон|ваши фио|как вас зовут\?|для заказа нужно:)", text, re.I))
+                     or (not card and reply_guard.premature(text))
+                     or re.match(r"\s*для заказа нужно:", text, re.I))
         # Отбрасываем только неподтверждённый итог, не черновик с данными получения.
         pending = db.get_pending_order(client)
         retry_summary = bool(pending and pending.get("товары") and
@@ -4845,7 +4876,7 @@ def respond(client, incoming, from_staff=False, quote=""):
             db.add_message(client,"assistant",question)
             db.set_setting(f"lastq:{client}",question)
             reply = Reply(text=question,city=reply.city,photos=reply.photos)
-    return reply if from_staff else _avoid_repeated_clarification(client, previous, reply)
+    return _avoid_repeated_clarification(client, previous, reply)
 
 
 _LATE_PICKUP = "С доставкой сегодня можем уже не успеть 🌸"
@@ -4990,6 +5021,11 @@ def _respond_flow(client, incoming, from_staff=False, quote=""):
     if from_staff:
         return _respond(client, incoming, from_staff, quote)
     old = db.get_city(client)
+    if quote and PICKUP_Q_HEAD in quote and re.fullmatch(r"\W*[1-9]\W*", incoming):
+        # Reply to the current branch list is the same as a direct menu answer.
+        current = _last_bot_text(client, db.get_setting(f"lastq:{client}"))
+        if PICKUP_Q_HEAD in current and quote.strip() == current.strip():
+            quote = ""
     if (not quote and db.get_setting(f"cardstep:{client}")=="ask"
             and re.search(r"\bотмен\w*",incoming,re.I) and not NO_CARD_AT_ALL_RE.search(incoming)):
         # Уточняем надпись до обработки команд отмены заказа.
@@ -5002,6 +5038,16 @@ def _respond_flow(client, incoming, from_staff=False, quote=""):
         db.add_message(client,"assistant",text)
         return Reply(text=text,city=old)
     if not quote and not db.get_setting(f"cardstep:{client}"):
+        gift = gift_context.clarify(client, old, incoming)
+        if gift:
+            return gift
+        from .advice import suggest
+        from .empathy import empathy_reply
+        tip = empathy_reply(client, old, incoming) or suggest(client, old, incoming)
+        if tip:
+            db.add_message(client, "user", incoming)
+            db.add_message(client, "assistant", tip)
+            return Reply(text=tip, city=old)
         if old:
             pickup_choice = _late_pickup_choice(client,old,incoming) or _pickup_change(client, old, incoming)
             if pickup_choice:
@@ -5441,7 +5487,12 @@ def _respond(client, incoming, from_staff=False, quote=""):
             incoming = ". ".join(bits) + "." if bits else incoming
             content = incoming          # в историю — разобранный текст: по нему код видит адрес, имя, способ
     # Ответ на уточнение «собрать на 3000 или на 3000 дешевле?» (1 / 2).
-    upq = None if from_staff else db.get_setting(f"upq:{client}")
+    # A branch number belongs to the active pickup menu, even if a past
+    # album is still visible. lastq is consumed before product matching.
+    shop_answer = (not from_staff and not quote and re.fullmatch(
+        r"\W*(?:(?:беру|выбираю|давайте|номер|магазин)\s*)?(?:[1-9]|первый|второй|третий)\W*", incoming, re.I)
+        and _last_bot_text(client, last_q).startswith(PICKUP_Q_HEAD))
+    upq = None if from_staff or shop_answer else db.get_setting(f"upq:{client}")
     if upq and re.fullmatch(r"\W*([12])\W*", incoming or ""):
         code, sign, n = (upq.split("|") + ["", "", ""])[:3]
         it_u = catalog.get(code, city)
@@ -5471,12 +5522,12 @@ def _respond(client, incoming, from_staff=False, quote=""):
         return Reply(text=text, city=None)
     if last_q:
         db.del_setting(f"lastq:{client}")
-    size_pick = _size_choice(client,city,incoming) if not from_staff and not menu and not quote else None
+    size_pick = _size_choice(client,city,incoming) if not from_staff and not menu and not quote and not shop_answer else None
     if isinstance(size_pick,str):
         db.add_message(client,"user",incoming)
         db.add_message(client,"assistant",size_pick)
         return Reply(text=size_pick,city=city)
-    if not size_pick and not from_staff and city and (not quote or _PHOTO_MISSING.search(incoming)
+    if not size_pick and not shop_answer and not from_staff and city and (not quote or _PHOTO_MISSING.search(incoming)
             or (db.get_setting(f"roses:{client}") == "роза" and (_rose_photos_requested(incoming) or _rose_followup(incoming)))):
         roses = _rose_menu(client, city, incoming, city_new)
         if roses:
@@ -5503,7 +5554,7 @@ def _respond(client, incoming, from_staff=False, quote=""):
                + _picked_by_ordinal(client, incoming, city)
                + _picked_by_digit(client, incoming, city)
                + _picked_by_price(client, incoming, city))
-              if not from_staff and not (menu and city_new) else [])
+              if not from_staff and not shop_answer and not (menu and city_new) else [])
     _seen = set()
     picked = [p for p in picked if not (p["code"] in _seen or _seen.add(p["code"]))]
     # Дополнения (открытка, шар, игрушка…) ДОБАВЛЯЮТ к заказу — выбранный букет при этом не меняется.
@@ -6375,7 +6426,7 @@ def _respond(client, incoming, from_staff=False, quote=""):
         db.clear_pending_order(client)
         incoming = "Магазин для самовывоза выбран, продолжаем оформление."
         card_done = True
-    if not from_staff and lbt.startswith(PICKUP_Q_HEAD):
+    if not from_staff and lbt.startswith(PICKUP_Q_HEAD) and not picked and not quote:
         shops = _pickup_shops(city)
         m_n = re.match(r"^\D*(\d)\D*$", (incoming or "").strip())
         m_w = re.search(r"\b(перв|втор|трет)(?:ый|ой|ий|ая|ое|ую)\b", (incoming or "").strip(), re.I)
@@ -7019,7 +7070,10 @@ def _respond(client, incoming, from_staff=False, quote=""):
     refused_in_order = False
     refused_offer = False
     if llm.is_refusal(raw):
-        if not from_staff and (picked or db.get_setting(f"chosen:{client}")):
+        if from_staff:
+            # A canned refusal is not the florist's answer. Keep the question open.
+            return Reply(text="", city=city)
+        if picked or db.get_setting(f"chosen:{client}"):
             # Идёт оформление (букет выбран) — не «уточните подробнее», а дальше по заказу (ниже, кодом).
             refused_in_order = True
             raw = "Спасибо, записала 🌸"
@@ -7031,8 +7085,13 @@ def _respond(client, incoming, from_staff=False, quote=""):
             raw = "Конечно 🌸 На какую сумму ориентируетесь? Подберу вариант под неё."
         else:
             raw = "Секундочку 🌸 Уточните, пожалуйста, чуть подробнее — и я помогу подобрать."
-    db.add_message(client, "assistant", raw)
     reply = parse(raw, city)
+    reviewed = ""
+    if not from_staff and reply.text and not reply.order and not db.get_setting(f"cardstep:{client}"):
+        checked = reply_guard.model_copy(reply.text, routing=bool(reply.question or reply.handoff))
+        if checked != reply.text:
+            reviewed = reply.text = raw = checked
+    db.add_message(client, "assistant", raw)
     # Про открытку — ВСЕГДА отдельный вопрос (его задаёт код в свой момент). ИИ не вплетает открытку в другие
     # вопросы, если клиент сам про неё не спрашивал.
     if not from_staff and reply.text and not re.search(r"открыт|конверт|карточк", incoming or "", re.I) \
@@ -8029,4 +8088,7 @@ def _respond(client, incoming, from_staff=False, quote=""):
                 if not reply.question:
                     reply.text = (f"Вот варианты до {limit} ₽ 🌸" if allowed else
                                   f"Пока не нашла подходящий вариант до {limit} ₽. Уточнить у флориста?")
+    # A rewritten model suggestion must not leave an invisible invitation to call staff.
+    if reviewed and reply.text and reply.text != reviewed and _last_bot_text(client, "") == reviewed:
+        db.add_message(client, "assistant", reply.text)
     return reply

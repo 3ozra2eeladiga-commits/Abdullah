@@ -262,8 +262,11 @@ def _format_order(order_id, client, reply):
 
     pickup = o.get("получение") == "самовывоз"
     lines = [telegram_bot.city_tag(client), f"🔎 ЗАЯВКА НА ПРОВЕРКУ №{db.order_no(order_id)} (на {db.order_day(order_id)})"]
+    if not pickup and o.get("_gift_contact") in brain.gift_context.NOTES:
+        lines.append("🎁 Сюрприз. " + brain.gift_context.NOTES[o["_gift_contact"]])
+    call = ("После согласования с заказчиком позвонить" if o.get("_gift_contact") == "chat" else "Позвонить")
     if not pickup and o.get("адрес") == "узнать у получателя":
-        lines.append("☎️ Позвонить получателю и уточнить адрес до выезда")
+        lines.append(f"☎️ {call} получателю и уточнить адрес до выезда")
     if "Не раскрывать отправителя" in str(o.get("комментарий") or ""):
         lines.append("🔒 Не раскрывать отправителя")
     urgent = o.get("_срочно") and not pickup
@@ -273,7 +276,7 @@ def _format_order(order_id, client, reply):
     when = f"{val(o.get('дата'))}, {'как можно скорее' if urgent else (win or val(o.get('время')))}"
     lines.append(f"🕒 Когда: {when}")
     if not pickup and o.get("_время_у_получателя") and o.get("_recipient_hours"):
-        lines.append("☎️ Позвонить получателю — "+o["_recipient_hours"])
+        lines.append(f"☎️ {call} получателю — "+o["_recipient_hours"])
     lines.extend([_label(client), "━━━━━━━━━━━━━━", "🛍 ТОВАР:"])
     for it in o.get("товары", []):
         qty = it.get("кол-во", 1)
@@ -288,7 +291,7 @@ def _format_order(order_id, client, reply):
         lines.append(f"   ➕ {'Собрать ПЫШНЕЕ: добавить цветов на' if extra > 0 else 'Собрать СКРОМНЕЕ: на'} "
                      f"{abs(extra)} ₽{'' if extra > 0 else ' меньше'}")
     if o.get("_call_before") and not pickup:
-        lines.append("☎️ Позвонить перед выездом")
+        lines.append(f"☎️ {call} перед выездом")
     if o.get("_closed_buds"):
         lines.append("🌹 Пожелание клиента — только закрытые бутоны")
     if given(o.get("упаковка")):
@@ -802,9 +805,9 @@ def _album_nudge(client, sent_at):
         db.add_message(client, "assistant", ALBUM_NUDGE)
 
 
-def deliver_debounced(client, text, from_staff=False, quote=""):
+def deliver_debounced(client, text, from_staff=False, quote="", question_id=None, staff_name=""):
     if from_staff:
-        return deliver(client, text, from_staff=True, quote=quote)
+        return deliver(client, text, from_staff=True, quote=quote, question_id=question_id, staff_name=staff_name)
     now = time.time()
     _last_incoming[client] = now
     with _pending_lock:
@@ -942,7 +945,53 @@ def _correct_selection(client, text):
     return reply
 
 
-def deliver(client, text, from_staff=False, quote=""):
+_question_lock = threading.Lock()
+
+
+def _ask_staff(client, reply, text):
+    """Получаем подтверждение отправки до обещания клиенту. Вызывается под блокировкой клиента."""
+    if reply.delivery_dest and delivery_quote.notify(client, reply.delivery_dest, _label(client), text):
+        return True
+    if reply.handoff:
+        detail = f"Вопрос: {reply.question}\n" if reply.question else ""
+        sent = telegram_bot.notify_staff_wait(client, f"🙋 Клиент просит живого сотрудника ({_label(client)}).\n"
+                                              f"{detail}Последнее сообщение: {text}\n"
+                                              "Бот замолчал с ним на сутки. Ответьте клиенту в Директе "
+                                              "или ответом на это сообщение. /resume — включить бота обратно.")
+        if sent:
+            db.pause(client, 24)
+        return bool(sent)
+    with _question_lock:
+        qid = int(db.get_setting("q_seq") or 0) + 1
+        db.set_setting("q_seq", qid)
+    buttons = None
+    hint = "Ответьте на это сообщение — бот передаст ответ клиенту."
+    if reply.question.rstrip().endswith("?"):
+        buttons = [[{"text": QUESTION_ACTIONS[a], "callback_data": f"q:{a}:{qid}"} for a in row]
+                   for row in (("yes", "no"), ("other",))]
+        hint = "Нажмите кнопку или ответьте на это сообщение — бот передаст клиенту."
+    sent = telegram_bot.notify_staff_wait(client, f"❓ ВОПРОС ОТ БОТА\n{_label(client)}\n\n{reply.question}\n\n{hint}",
+                                          buttons=buttons, question_id=qid)
+    if sent:
+        data = {"client": client, "q": reply.question, "city": db.get_city(client),
+                "start": db.get_setting(f"hist_from:{client}"), "chosen": db.get_setting(f"chosen:{client}")}
+        db.set_setting(f"q:{qid}", json.dumps(data, ensure_ascii=False))
+    return bool(sent)
+
+
+def _current_question(client, qid):
+    data = json.loads(db.get_setting(f"q:{qid}") or "{}")
+    if (data.get("client") != client or db.get_setting(f"q_done:{qid}")
+            or not db.get_setting(f"await:{client}")
+            or data.get("start") != db.get_setting(f"hist_from:{client}")
+            or data.get("city") != db.get_city(client)
+            or data.get("chosen") and data["chosen"] != db.get_setting(f"chosen:{client}")):
+        return False
+    return any(str(m.get("qid")) == str(qid)
+               for m in json.loads(db.get_setting(f"awaitmsgs:{client}") or "[]"))
+
+
+def deliver(client, text, from_staff=False, quote="", question_id=None, staff_name=""):
     """Главная функция: сообщение (от клиента или от сотрудника) -> ответ клиенту.
     quote — текст сообщения, на которое клиент ответил (reply), для распознавания букета."""
     secret = None if from_staff else config.secret_reply_for(text)
@@ -950,6 +999,8 @@ def deliver(client, text, from_staff=False, quote=""):
         _send_text(client, secret)
         return
     with _client_locks[client]:
+        if from_staff and question_id and not _current_question(client, question_id):
+            return False
         shown = db.get_setting(f"summary_sent:{client}")
         if shown:
             db.del_setting(f"summary_sent:{client}")
@@ -1166,6 +1217,15 @@ def deliver(client, text, from_staff=False, quote=""):
             log.warning("Заказ не распознан (%s): %s", client, reply.order_raw)
         if order_id and reply.text:
             reply.text += f"\nНомер заказа: №{db.order_no(order_id)} (на {db.order_day(order_id)})"   # по нему клиент может спросить или отменить
+        if not from_staff and (reply.question or reply.handoff):
+            try:
+                sent_staff = _ask_staff(client, reply, text)
+            except Exception as exc:
+                log.warning("Не удалось подтвердить отправку вопроса: %s", type(exc).__name__)
+                sent_staff = False
+            if not sent_staff and not reply.order and not db.is_paused(client):
+                reply.text = _RETRY_STAFF
+                db.add_message(client, "assistant", reply.text)
         if reply.text and not from_staff and re.search(r"шалом|shalom", text or "", re.I) \
                 and not re.search(r"шалом", reply.text, re.I):
             reply.text = re.sub(r"^\s*здравствуйте!?\s*(?:🌸\s*)?", "", reply.text, count=1, flags=re.I)
@@ -1201,6 +1261,7 @@ def deliver(client, text, from_staff=False, quote=""):
             if not db.get_setting(f"availnote:{client}") and not re.search(r"за 1 шт|готовые букеты из|ближайшие по количеству|Осталось выбрать вариант|Вот букеты — ", reply.text):   # поштучно / «N роз» — не «примеры работ»
                 reply.text = reply.text.rstrip() + "\n\n" + AVAIL_NOTE
                 db.set_setting(f"availnote:{client}", "1")
+        sent_text = False
         if reply.text:
             pending = db.get_pending_order(client) if not from_staff and not reply.order else None
             summary = brain._order_summary(pending) if pending else ""
@@ -1229,7 +1290,9 @@ def deliver(client, text, from_staff=False, quote=""):
                 else:
                     _send_text(client, "Не удалось отправить итог. Напишите «повторить итог» 🌸")
             else:
-                _send_text(client, brain.pretty(reply.text))
+                sent_text = _send_text(client, brain.pretty(reply.text))
+                if from_staff and sent_text and question_id:
+                    telegram_bot.finish_question(client, question_id, "text", staff_name)
         if album:
             sent_at = time.time()
             t_n = threading.Timer(ALBUM_NUDGE_SEC, _album_nudge, args=(client, sent_at))
@@ -1249,31 +1312,10 @@ def deliver(client, text, from_staff=False, quote=""):
                            + (f"‼️ {reply.avail_note}\n" if reply.avail_note else "")
                            + "Проверьте наличие (бот пока собирает данные)",
                            {"item": it["code"], "title": it["title"], "card": False, "q": "есть в наличии?", "n": 0})
+        if from_staff:
+            return bool(sent_text)
         if reply.staff_note:                     # дополнение к отправленному заказу, отмена и т.п.
             telegram_bot.notify_staff_order(client, reply.staff_photos, f"{reply.staff_note}\n{_label(client)}")
-        if reply.question:
-            if reply.delivery_dest and delivery_quote.notify(client, reply.delivery_dest, _label(client), text):
-                pass
-            elif reply.question.rstrip().endswith("?"):
-                # Вопрос флористу — с кнопками «Да / Нет / Другое», чтобы ответить в одно касание.
-                qid = int(db.get_setting("q_seq") or 0) + 1
-                db.set_setting("q_seq", qid)
-                db.set_setting(f"q:{qid}", json.dumps({"client": client, "q": reply.question}, ensure_ascii=False))
-                # Любой вопрос клиента к флористу — это «ждёт сотрудника», пока не ответят (не «Просмотрено»).
-                telegram_bot.notify_staff_wait(client, f"❓ ВОПРОС ОТ БОТА\n{_label(client)}\n\n{reply.question}\n\n"
-                                                  "Нажмите кнопку или ответьте на это сообщение — бот передаст клиенту.",
-                                          buttons=[[{"text": QUESTION_ACTIONS["yes"], "callback_data": f"q:yes:{qid}"},
-                                                    {"text": QUESTION_ACTIONS["no"], "callback_data": f"q:no:{qid}"}],
-                                                   [{"text": QUESTION_ACTIONS["other"], "callback_data": f"q:other:{qid}"}]])
-            else:
-                telegram_bot.notify_staff_wait(client, f"❓ ВОПРОС ОТ БОТА\n{_label(client)}\n\n{reply.question}\n\n"
-                                                  "Ответьте на это сообщение — бот передаст ответ клиенту.")
-        if reply.handoff:
-            db.pause(client, 24)
-            telegram_bot.notify_staff_wait(client, f"🙋 Клиент просит живого сотрудника ({_label(client)}).\n"
-                                              f"Последнее сообщение: {text}\n"
-                                              "Бот замолчал с ним на сутки. Ответьте клиенту в Директе "
-                                              "или ответом на это сообщение. /resume — включить бота обратно.")
 
 
 # ---------- Проверка наличия флористом (кнопки под заявкой) ----------
@@ -1340,7 +1382,7 @@ def on_more(client):
 QUESTION_ACTIONS = {"yes": "✅ Да", "no": "❌ Нет", "other": "✍️ Другое — отвечу сам"}
 
 
-def on_question(qid, action):
+def on_question(qid, action, staff_name=""):
     """Флорист нажал кнопку под вопросом бота. Передаём ответ клиенту. Возвращает текст для флориста."""
     try:
         data = json.loads(db.get_setting(f"q:{qid}") or "{}")
@@ -1349,26 +1391,29 @@ def on_question(qid, action):
     client, q = data.get("client"), (data.get("q") or "").strip()
     if not client or action not in QUESTION_ACTIONS:
         return "Вопрос не найден."
-    if db.get_setting(f"q_done:{qid}"):
-        return "На этот вопрос уже ответили."
-    db.set_setting(f"q_done:{qid}", action)
-    # Клиенту — только сам ответ, без пересказа служебного вопроса (Абдулла: «просто ответ на вопрос»).
-    fresh = bool(re.search(r"свеж", q, re.I))
-    if action == "yes":
-        text = ("Флорист проверила: букет свежий и есть в наличии 🌸" if fresh else "Флорист ответила: да, можно 🌸")
-    elif action == "no":
-        text = ("К сожалению, этот букет сейчас не свежий 🙏 Давайте подберём другой вариант." if fresh
-                else "К сожалению, нет 🙏 Давайте подберём другой вариант.")
-    else:
-        text = "Флорист посмотрит и скоро напишет вам сама 🌸"
     with _client_locks[client]:
-        _send_text(client, text)
+        if db.get_setting(f"q_done:{qid}"):
+            return "На этот вопрос уже ответили."
+        if not _current_question(client, qid):
+            return "Этот вопрос уже закрыт или устарел. Проверьте переписку."
+        if action == "other":
+            return "Напишите свой ответ клиенту через «Ответить» на этом сообщении."
+        # Клиенту — только сам ответ, без пересказа служебного вопроса.
+        fresh = bool(re.search(r"свеж", q, re.I))
+        if action == "yes":
+            text = ("Флорист проверила: букет свежий и есть в наличии 🌸" if fresh else "Флорист ответила: да, можно 🌸")
+        else:
+            text = ("К сожалению, этот букет сейчас не свежий 🙏 Давайте подберём другой вариант." if fresh
+                    else "К сожалению, нет 🙏 Давайте подберём другой вариант.")
+        try:
+            sent = _send_text(client, text)
+        except Exception:
+            sent = False
+        if not sent:
+            return "Нет подтверждения отправки. Проверьте чат перед повтором."
+        telegram_bot.finish_question(client, qid, action, staff_name)
         db.add_message(client, "assistant", text)
-    if action == "other":
-        telegram_bot.notify_staff_wait(client, f"✍️ Напишите клиенту ответ на вопрос «{q}» — ответом на это сообщение.")
-    else:
-        telegram_bot.staff_answered(client, "кнопкой")    # «Да/Нет» — клиенту ответили, из «Ждут сотрудника» убираем
-    return f"{QUESTION_ACTIONS[action]} — клиенту отправлено."
+        return f"{QUESTION_ACTIONS[action]} — клиенту отправлено."
 
 
 def _confirmed_delivery(o):
@@ -2094,6 +2139,8 @@ def _open_wait(chat,row):
         msg = telegram_bot.send(chat,text,reply_markup={"inline_keyboard":[write]},**reply)
     if msg:
         db.link_staff_message(chat,msg["message_id"],client)
+        if kind == "request" and mid:
+            telegram_bot.copy_question_ref(chat, mid, msg["message_id"])
     return msg
 
 

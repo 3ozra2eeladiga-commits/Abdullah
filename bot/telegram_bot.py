@@ -414,13 +414,20 @@ def _answer_buttons(client):
     return rows + ANSWER_BUTTON + RESUME_BUTTON
 
 
-def notify_staff_wait(client, text, buttons=None):
+def notify_staff_wait(client, text, buttons=None, *, question_id=None):
     sent = notify_staff(client, text, buttons=buttons or _answer_buttons(client))
+    if not sent:
+        return []
     try:
         msgs = json.loads(db.get_setting(f"awaitmsgs:{client}") or "[]")
     except ValueError:
         msgs = []
-    msgs += [{"c": str(c), "m": m, "t": _with_name(client, text)[:4000]} for c, m in sent or []]
+    for c, m in sent:
+        rec = {"c": str(c), "m": m, "t": _with_name(client, text)[:4000]}
+        if question_id:
+            rec["qid"] = str(question_id)
+            db.set_setting(f"qref:{c}:{m}", question_id)
+        msgs.append(rec)
     db.set_setting(f"awaitmsgs:{client}", json.dumps(msgs[-30:], ensure_ascii=False))
     if not db.get_setting(f"await:{client}"):
         db.set_setting(f"await:{client}", str(int(time.time())))
@@ -432,6 +439,31 @@ def _edit_msgs(msgs, note, keyboard=None):
         kw = dict(chat_id=x["c"], message_id=x["m"], reply_markup={"inline_keyboard": keyboard or []})
         if not call("editMessageText", text=(x["t"] + "\n\n" + note)[:4096], **kw):
             call("editMessageReplyMarkup", **kw)
+
+
+def copy_question_ref(chat, source, target):
+    """Сохранить привязку при открытии карточки или поля ответа."""
+    qid = db.get_setting(f"qref:{chat}:{source}")
+    if qid:
+        db.set_setting(f"qref:{chat}:{target}", qid)
+
+
+def finish_question(client, qid, action, staff_name):
+    """Под блокировкой клиента. Закрываем только копии вопроса, на который пришёл ответ."""
+    db.set_setting(f"q_done:{qid}", action)
+    msgs = json.loads(db.get_setting(f"awaitmsgs:{client}") or "[]")
+    answered = [m for m in msgs if m.get("qid") == str(qid)]
+    rest = [m for m in msgs if m.get("qid") != str(qid)]
+    if rest:
+        db.set_setting(f"awaitmsgs:{client}", json.dumps(rest, ensure_ascii=False))
+    else:
+        db.del_setting(f"awaitmsgs:{client}")
+        db.del_setting(f"await:{client}")
+    try:
+        _edit_msgs(answered, f"✅ Ответил(а) клиенту — {staff_name or 'сотрудник'}",
+                   RESUME_BUTTON if db.is_paused(client) else None)
+    except Exception as exc:
+        log.warning("Не удалось обновить отметку ответа: %s", type(exc).__name__)
 
 
 def staff_answered(client, who=None):
@@ -866,8 +898,17 @@ def _handle(msg, deliver):
                 db.resume(client)
                 send(chat_id, "▶️ Бот снова отвечает этому клиенту.")
             elif text:
-                deliver(client, text, from_staff=True)
-                staff_answered(client, _staff_name(msg.get("from")))
+                qid = db.get_setting(f"qref:{chat_id}:{reply_to['message_id']}")
+                try:
+                    sent = deliver(client, text, from_staff=True, question_id=qid, staff_name=_staff_name(msg.get("from")))
+                except Exception as exc:
+                    log.warning("Нет подтверждения ответа клиенту: %s", type(exc).__name__)
+                    sent = False
+                if not sent:
+                    send(chat_id, "Не удалось подтвердить отправку. Проверьте актуальность вопроса и чат перед повтором.")
+                    return
+                if not qid:
+                    staff_answered(client, _staff_name(msg.get("from")))
                 send(chat_id, "✅ Передал клиенту.")
             return
 
@@ -1070,6 +1111,7 @@ def _handle_callback(cq, on_check):
                    reply_markup={"force_reply": True, "input_field_placeholder": "Сообщение клиенту…"})
         if msg:
             db.link_staff_message(m["chat"]["id"], msg["message_id"], client)
+            copy_question_ref(m["chat"]["id"], m["message_id"], msg["message_id"])
         return
     if parts[0] == "ans":
         client = db.client_for_staff_message(m.get("chat", {}).get("id"), m.get("message_id")) if m else None
@@ -1134,6 +1176,12 @@ def _handle_callback(cq, on_check):
     if not handler or not parts[2].isdigit():
         call("answerCallbackQuery", callback_query_id=cq["id"])
         return
+    if parts[0] == "q":
+        # Совпадение номера вопроса и той самой карточки. Отметку ставит finish_question после отправки.
+        ref = db.get_setting(f"qref:{m.get('chat', {}).get('id')}:{m.get('message_id')}")
+        result = (handler(int(parts[2]), parts[1], _staff_name(cq.get("from")))
+                  if ref == parts[2] else "Карточка устарела. Проверьте переписку.")
+        return call("answerCallbackQuery", callback_query_id=cq["id"], text=result[:200])
     if parts[0] == "chk":
         db.set_setting(f"owho:{parts[2]}", _staff_name(cq.get("from")))
     result = handler(int(parts[2]), parts[1])
