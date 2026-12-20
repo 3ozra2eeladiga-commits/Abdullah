@@ -14,6 +14,56 @@ def bouquet(i, price):
 
 
 class Photos(unittest.TestCase):
+    def test_no_substitutions_requested(self):
+        oid=db.save_order(self.c,{"комментарий":"розы без замен"})
+        db.set_setting(f"ostatus:{oid}","check")
+        with patch.object(tg,"notify_staff_wait"), patch.object(tg,"send_client_album") as album:
+            app.on_check(oid,"no")
+            album.assert_not_called()
+
+    def test_rose_replacement_and_failed_handoff(self):
+        import json
+        self.cc.sections=[(catalog.SOURCES[5][0],self.items[:4]),(catalog.SOURCES[1][0],self.items[4:])]
+        db.set_setting("phq:rose",json.dumps({"client":self.c,"item":self.items[0]["code"]}))
+        with patch.object(tg,"notify_staff_wait",return_value=[]) as staff:
+            app.on_photo_button("rose","no")
+            self.assertEqual(db.get_setting("album_all:"+self.c).split(",")[10:],
+                             [it["code"] for it in self.items[1:4]])
+            app.deliver(self.c,"11")
+            self.assertIn("не удалось передать",self.events[-1][1]["text"])
+            db.set_setting("active_order:"+self.c,"123")
+            staff.reset_mock()
+            app.deliver(self.c,"11")
+            staff.assert_not_called()
+            self.assertFalse(db.get_setting("replacement:"+self.c))
+
+    def test_replacements_require_florist_check(self):
+        original=self.items[0]
+        self.items[1]["stock"]=0
+        order={"товары":[{"код":original["code"]}]}
+        oid=db.save_order(self.c,order)
+        db.set_setting(f"ostatus:{oid}","check")
+        with patch.object(tg,"notify_staff_wait",return_value=[("1",1)]) as staff:
+            app.on_check(oid,"no")
+            codes=db.get_setting("album_all:"+self.c).split(",")[10:]
+            self.assertTrue(codes)
+            self.assertNotIn(original["code"],codes)
+            self.assertNotIn(self.items[1]["code"],codes)
+            app.deliver(self.c,"11")
+            self.assertIn(self.cc.by_code[codes[0]]["title"],staff.call_args.args[1])
+            self.assertIn(str(db.order_no(oid)),staff.call_args.args[1])
+            self.assertEqual(db.get_order(oid)[1],order)
+            self.assertTrue(db.is_paused(self.c))
+
+    def test_unavailable_photo_delivery_fails(self):
+        import json
+        db.set_setting("phq:test",json.dumps({"client":self.c,"item":self.items[0]["code"]}))
+        with patch.object(tg,"notify_staff_wait"), patch.object(tg,"send_client_album",return_value=[]) as album:
+            app.on_photo_button("test","no")
+            album.assert_called_once()
+            self.assertTrue(db.is_paused(self.c))
+            self.assertFalse(db.get_setting("replacement:"+self.c))
+
     def test_partial_album_retries_only_missing_with_continuous_numbers(self):
         a,b,c=self.items[:3]
         with patch.object(tg,"send_client_album",side_effect=[[a["code"],b["code"]],[c["code"]]]) as album:

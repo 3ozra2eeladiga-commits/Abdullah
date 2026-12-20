@@ -44,6 +44,15 @@ def _panel(q, draft):
     return rows + [[btn("Отмена","close")]]
 
 
+def _reference(client, q):
+    oid = db.get_setting(f"ocheck:{client}") or db.get_setting(f"active_order:{client}")
+    if oid and str(oid).isdigit() and not db.get_setting(f"neworder:{client}"):
+        row = db.get_order(int(oid))
+        if row and row[0] == client and db.get_setting(f"ostatus:{oid}") not in ("cancel", "cancelled", "done"):
+            return f"Заявка №{db.order_no(int(oid))}"
+    return "Расчёт №" + q["id"].upper()
+
+
 def notify(client, dest, label, question):
     city = db.get_city(client)
     shops = [a for a,_ in brain._city_shops(city)]
@@ -59,7 +68,8 @@ def notify(client, dest, label, question):
         elif not re.search(r"\d",dest):
             q["route"] = question.strip(" ?")[:200]
     origins = shops[0] if len(shops)==1 else "выберите точку отправления\n" + "\n".join("• "+a for a in shops)
-    text = (f"🚗 Клиент спрашивает стоимость доставки\n{label}\n\n"
+    q["reference"] = _reference(client, q)
+    text = (f"🚗 Клиент спрашивает стоимость доставки\n{label}\n{q['reference']}\n\n"
             f"📍 Откуда — {city}, {origins}\n🎯 Куда — {q['route']}\n\n"
             f"«{question[:450]}»\n\nНажмите «Указать стоимость доставки», "
             + ("выберите магазин, " if len(shops)>1 else "")
@@ -169,7 +179,9 @@ def handle(cq, locks, send, resume=None):
                 route=q["route"],amount=amount),ensure_ascii=False))
             db.add_message(client,"assistant",text)
             who = tg._staff_name(cq["from"])
-            _finish(client,q,f"✅ {who} · {q['shops'][shop]}\nКлиенту отправлено — {brain._rub(amount)}")
+            name = tg.client_name(client) or "Имя не указано"
+            ref = q.get("reference") or "Расчёт №" + q["id"].upper()
+            _finish(client,q,f"✅ {who} · {q['shops'][shop]}\n{ref} · {name}\nКлиенту отправлено — {brain._rub(amount)}")
             if resume:
                 resume(client,q["city"],q["dest"],int(amount))
             return

@@ -811,6 +811,8 @@ def deliver(client, text, from_staff=False, quote=""):
             return
         if not from_staff and db.is_paused(client):
             db.add_message(client, "user", text)
+            if _replacement_choice(client, text):
+                return
             # Бот молчит (клиента ведёт сотрудник), но вопрос о заказе/доставке не должен потеряться — флористу.
             if _complaint_open(client):
                 telegram_bot.notify_staff_wait(client, f"😡 К жалобе клиент добавил ({_label(client)}):\n«{text}»")
@@ -1187,6 +1189,86 @@ def _confirmed_delivery(o):
     return "Доставка — " + (brain._rub(amount) if int(amount) else "бесплатно")
 
 
+def _offer_replacements(client, codes, oid=None):
+    """Показываем только альтернативы. Состав заявки меняет флорист после согласования."""
+    key = f"replacement:{client}"
+    db.del_setting(key)
+    city = db.get_city(client)
+    cc = catalog.get_city(city)
+    if not cc or not client.startswith(("tg:", "tgb:")) or db.get_setting(f"neworder:{client}"):
+        return ""
+    active = db.get_setting(f"active_order:{client}")
+    if oid and active and str(oid) != str(active):
+        return ""
+    original = [cc.by_code[c] for c in codes if c in cc.by_code]
+    piece = any(brain._is_piece_rose(it, city) for it in original)
+    sections = {SOURCES[5][0]} if piece else {s[0] for s in SOURCES[1:4]}
+    base = original[0].get("price") if len(original) == 1 else None
+    seen = {it["images"][0] for it in original if it.get("images")}
+    options = []
+    for section, items in cc.sections:
+        if section not in sections:
+            continue
+        for it in items:
+            if (it["code"] in codes or not it.get("images") or it["images"][0] in seen
+                    or not it.get("price") or (it.get("stock") is not None and it["stock"] <= 0)
+                    or (piece and not brain._is_piece_rose(it, city))):
+                continue
+            seen.add(it["images"][0])
+            options.append(it)
+    if base:
+        options.sort(key=lambda it: abs(it["price"] - base))
+    if not options:
+        return ""
+    try:
+        sent = _send_album(client, options[:3])
+    except Exception:
+        logging.exception("Не удалось показать замены")
+        return ""
+    if not sent:
+        return ""
+    start = len(db.get_setting(f"album_all:{client}").split(",")) - len(sent) + 1
+    choices = {}
+    for n, code in enumerate(sent, start):
+        it = next(x for x in options if x["code"] == code)
+        line = f"№{n} · {it['title']} — {brain._rub(it['price'])}" + (" за шт." if piece else "")
+        if base:
+            delta = it["price"] - base
+            line += (" (та же цена)" if not delta else
+                     f" ({'дороже' if delta > 0 else 'дешевле'} на {brain._rub(abs(delta))})")
+        choices[str(n)] = line
+    db.set_setting(key, json.dumps(dict(choices=choices, oid=oid, active=active, city=city,
+                                         until=time.time() + config.HUMAN_PAUSE_HOURS * 3600)))
+    return ("Часть цветов недоступна 🌸 Вот варианты замены из каталога.\n"
+            + "\n".join(choices.values()) + "\nНапишите номер фото. Флорист проверит наличие выбранного варианта.")
+
+
+def _replacement_choice(client, text):
+    key = f"replacement:{client}"
+    raw = db.get_setting(key)
+    if not raw:
+        return False
+    data = json.loads(raw)
+    if (time.time() >= data["until"] or db.get_city(client) != data["city"]
+            or db.get_setting(f"active_order:{client}") != data["active"]
+            or db.get_setting(f"neworder:{client}")):
+        db.del_setting(key)
+        return False
+    match = re.fullmatch(r"\s*(?:фото\s*)?№?\s*(\d{1,3})\s*", text or "", re.I)
+    choice = data["choices"].get(match[1]) if match else None
+    if not choice:
+        return False
+    ref = f"Заявка №{db.order_no(data['oid'])}" if data["oid"] else "Замена по фото"
+    if telegram_bot.notify_staff_wait(client, f"{ref} · Клиент выбрал замену {choice}\nПроверьте наличие и ответьте клиенту."):
+        db.del_setting(key)
+        reply = "Передала ваш выбор флористу 🌸 Дождитесь подтверждения наличия."
+    else:
+        reply = "Пока не удалось передать выбор флористу. Пожалуйста, повторите номер фото 🌸"
+    _send_text(client, reply)
+    db.add_message(client, "assistant", reply)
+    return True
+
+
 def on_check(order_id, action):
     """Флорист нажал кнопку под заявкой. Сообщаем клиенту результат проверки. Возвращает текст для флориста."""
     action = {"swap": "no"}.get(action, action)        # старые заявки с кнопкой «Нужна замена»
@@ -1203,6 +1285,17 @@ def on_check(order_id, action):
         if cost:
             text += "\n" + cost
     with _client_locks[client]:
+        if db.get_setting(f"ostatus:{order_id}") != "check":
+            return "По заявке уже ответили."
+        offer = ""
+        if action == "no":
+            codes = {str(it.get("код") or "").strip().lower() for it in row[1].get("товары", [])}
+            if re.search(r"\b(?:не заменя\w*|не менять|нельзя (?:замен\w*|менять)|без замен\w*)\b",
+                         str(row[1].get("комментарий") or ""), re.I):
+                text = "Часть цветов недоступна. Флорист свяжется с вами, чтобы уточнить заказ 🌸"
+            else:
+                offer = _offer_replacements(client, codes, order_id)
+                text = offer or text
         _send_text(client, text)
         db.add_message(client, "assistant", text)
         db.set_setting(f"ostatus:{order_id}", action)
@@ -1217,6 +1310,9 @@ def on_check(order_id, action):
         telegram_bot.notify_staff_wait(client, f"✅ Заявка №{db.order_no(order_id)}: клиенту написали «всё в наличии, "
                                                "флорист напишет в ближайшие минуты».\n"
                                                "👉 Напишите клиенту сами: детали и оплата.")
+    elif offer:
+        telegram_bot.notify_staff_wait(client, f"Заявка №{db.order_no(order_id)} · Показаны варианты замены. "
+                                       "После выбора клиента проверьте наличие.")
     elif action == "other":
         telegram_bot.notify_staff_wait(client, f"✍️ Заявка №{db.order_no(order_id)}: клиенту написали, что вы скоро ответите.\n"
                                           "Напишите клиенту сами (в чате или ответом на это сообщение). "
@@ -2094,7 +2190,9 @@ def on_photo_button(qid, action):
                 db.set_setting(f"lastq:{client}", nq)
                 text += f" {nq}"
         else:
-            # Нет в наличии (Абдулла): бот НЕ предлагает другие — флорист сама пишет клиенту и решает вопрос.
+            offer = ""
+            if not rec.get("card") and in_progress and chosen in ("", rec.get("item"), f"photo:{qid}"):
+                offer = _offer_replacements(client, {rec.get("item")})
             if chosen in (rec.get("item"), f"photo:{qid}"):
                 db.del_setting(f"chosen:{client}")
                 db.del_setting(f"photo_item:{client}")
@@ -2103,9 +2201,13 @@ def on_photo_button(qid, action):
             text = (f"К сожалению, {what} сейчас нет в наличии 😔 Флорист напишет вам "
                     + (f"{brain.opening_text(city)}, когда откроется магазин," if closed else "в ближайшие минуты")
                     + " и подберёт замену 🌸")
+            text = offer or text
             _send_text(client, text)
             db.add_message(client, "assistant", text)
             db.pause(client, config.HUMAN_PAUSE_HOURS)
+            if offer:
+                telegram_bot.notify_staff_wait(client, "Показаны варианты замены. После выбора клиента проверьте наличие.")
+                return "Варианты замены отправлены."
             telegram_bot.notify_staff_wait(client, f"❌ Нет в наличии: {rec.get('title') or 'букет с фото клиента'}\n"
                                                    f"{_label(client)}\nБот замолчал — напишите клиенту и предложите замену. "
                                                    "Когда закончите, нажмите «🤖 Вернуть бота».")
@@ -2125,6 +2227,7 @@ def on_resume(client):
     если заказ в процессе — сам задаёт следующий недостающий вопрос; если нет — просто ждёт клиента."""
     with _client_locks[client]:
         db.resume(client)
+        db.del_setting(f"replacement:{client}")
         db.del_setting(f"complaint:{client}")
         db.del_setting(f"lastq:{client}")
         # Флорист нажала «нет в наличии», но клиенту так и не написала — бот сам предлагает выход (Абдулла 18.11):

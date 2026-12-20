@@ -10,6 +10,27 @@ from bot import app, db, brain, config, delivery_quote as fee, telegram_bot as t
 
 
 class Quote(unittest.TestCase):
+    def test_receipt_identifies_client_order_and_amount(self):
+        oid=db.save_order(self.c,{})
+        db.set_setting("active_order:"+self.c,str(oid))
+        db.set_setting("tgname:"+self.c,"Тест")
+        self.start()
+        self.amount()
+        self.click("send1-1500")
+        receipts=[k["text"] for m,k in self.events if m=="editMessageText"]
+        self.assertEqual(len(receipts),2)
+        for receipt in receipts:
+            for part in ("Тест",f"Заявка №{db.order_no(oid)}","1 500 ₽"):
+                self.assertIn(part,receipt)
+
+    def test_quote_without_own_order(self):
+        db.set_setting("active_order:"+self.c,str(db.save_order("other",{})))
+        self.start()
+        self.amount()
+        self.click("send1-1500")
+        receipt=next(k["text"] for m,k in self.events if m=="editMessageText")
+        self.assertIn("Расчёт №"+self.q["id"].upper(),receipt)
+
     def setUp(self):
         self.c = "tgb:" + self._testMethodName
         self.staff = "501"
