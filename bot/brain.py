@@ -4014,6 +4014,15 @@ def _rose_followup(text):
         r"(?: сорта| варианты| розы| есть| фото| пожалуйста)?\W*", text, re.I))
 
 
+def _after_stem_choice(client, city, item, qty):
+    messages = [m["content"] for m in db.history(client, 60) if m["role"] == "user"]
+    if (_is_piece_rose(item, city) and not db.get_setting(f"pack:{client}")
+            and (item.get("stock") is None or item["stock"] >= qty)
+            and not re.search(r"похорон|траур|помин|кладбищ", " ".join(messages), re.I)):
+        return _pack_options(item["price"] * qty)
+    return _next_question(messages, city, _known_order(client))
+
+
 def _stem_quote(item, qty, emoji):
     line = f"{qty} шт — {item['title']}, {_rub(item['price'] * qty)}."
     if item.get("stock") is not None and item["stock"] < qty:
@@ -5687,9 +5696,28 @@ def _respond(client, incoming, from_staff=False, quote=""):
     if not from_staff and not card_done and last_q.startswith(PACK_Q):
         lush = re.search(r"пышн|красив|нарядн|\bда\b|дорог|интересн|поинтерес|покрасив|получше", incoming or "", re.I)
         free = re.search(r"обычн|бесплат|пл[её]нк|лент|прозрач|\bнет\b|не\s*нуж|\bбез\b|прост", incoming or "", re.I)
+        rose_pack = (not db.get_pending_order(client) and db.get_setting(f"roseqty:{client}")
+                     and _is_piece_rose(catalog.get(db.get_setting(f"chosen:{client}") or "", city), city))
+        if rose_pack:
+            lush = re.search(r"пышн|красив|нарядн|поинтерес|покрасив|получше", incoming or "", re.I)
+        if rose_pack and (re.fullmatch(r"\W*да\W*", incoming or "", re.I)
+                          or re.search(r"сколько|поч[её]м|как упакова|какие упаков|чем отлич", incoming or "", re.I)
+                          or (lush and free)):
+            _add_user_once(client, incoming)
+            db.set_setting(f"lastq:{client}", last_q)
+            db.add_message(client, "assistant", last_q)
+            return Reply(text=last_q, city=city)
         if lush or free:
             db.set_setting(f"pack:{client}", "lush" if lush and not free else "free")
             card_pend = db.get_pending_order(client)
+            if rose_pack:
+                _add_user_once(client, incoming)
+                messages = [m["content"] for m in db.history(client, 60) if m["role"] == "user"]
+                nq = _next_question(messages, city, _known_order(client))
+                if nq and nq != ALMOST_DONE_Q:
+                    db.set_setting(f"lastq:{client}", nq)
+                    db.add_message(client, "assistant", nq)
+                    return Reply(text=nq, city=city)
             db.clear_pending_order(client)
             incoming = "Упаковка выбрана, продолжаем оформление."
             card_done = True
@@ -5985,7 +6013,7 @@ def _respond(client, incoming, from_staff=False, quote=""):
             qty = int(m_q.group(1))
             db.set_setting(f"roseqty:{client}", qty)
             _add_user_once(client, incoming)
-            nq = _next_question([m["content"] for m in db.history(client, 60) if m["role"] == "user"], city, _known_order(client))
+            nq = _after_stem_choice(client, city, it_q, qty)
             text = _stem_quote(it_q, qty, "🌸")
             if nq and nq != ALMOST_DONE_Q:
                 text += f"\n\n{nq}"
@@ -6030,7 +6058,7 @@ def _respond(client, incoming, from_staff=False, quote=""):
                 db.set_setting(f"lastq:{client}", "Сколько штук собрать?")
                 db.add_message(client, "assistant", text)
                 return Reply(text=text, city=city)
-            nq = _next_question([m["content"] for m in db.history(client, 60) if m["role"] == "user"], city, _known_order(client))
+            nq = _after_stem_choice(client, city, it, qty)
             text = _stem_quote(it, qty, em)
             if nq and nq != ALMOST_DONE_Q:
                 text += f"\n\n{nq}"
@@ -6083,8 +6111,7 @@ def _respond(client, incoming, from_staff=False, quote=""):
                     text = f"Хорошо {em} Возьмём {it['title']} — {_rub(it['price'])} за штуку. Сколько штук собрать? Например: 51"
                     db.set_setting(f"lastq:{client}", "Сколько штук собрать?")
                 else:
-                    nq = _next_question([m["content"] for m in db.history(client, 60) if m["role"] == "user"], city,
-                                        _known_order(client))
+                    nq = _after_stem_choice(client, city, it, qty)
                     text = (f"Хорошо {em} Соберём {qty} шт — {it['title']}, {_rub(it['price'] * qty)}. "
                             "Флорист подтвердит наличие." + (f"\n\n{nq}" if nq and nq != ALMOST_DONE_Q else ""))
                     if nq:

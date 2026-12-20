@@ -53,7 +53,9 @@ class Roses(unittest.TestCase):
         self.assertNotIn(prices,[sorted(prices), sorted(prices,reverse=True)])
         self.assertIn("Сколько штук",self.deliver("1")[0][1]["text"])
         self.assertEqual(db.get_setting("chosen:"+self.c),codes[0])
-        self.assertIn("Доставка или самовывоз",self.deliver("15")[0][1]["text"])
+        self.assertIn(brain.PACK_Q,self.deliver("15")[0][1]["text"])
+        self.assertIn("Доставка или самовывоз",self.deliver("простая")[0][1]["text"])
+        self.assertEqual(db.get_setting("pack:"+self.c),"free")
         self.assertEqual(db.get_setting("roseqty:"+self.c),"15")
 
     def test_second_city(self):
@@ -126,9 +128,31 @@ class Roses(unittest.TestCase):
         self.start()
         self.deliver("1")
         codes=db.get_setting("album_all:"+self.c).split(",")
-        self.assertIn("Доставка или самовывоз",self.deliver("3, 15 шт")[0][1]["text"])
+        self.assertIn(brain.PACK_Q,self.deliver("3, 15 шт")[0][1]["text"])
+        self.assertIn("Доставка или самовывоз",self.deliver("пышная")[0][1]["text"])
         self.assertEqual(db.get_setting("chosen:"+self.c),codes[2])
         self.assertEqual(db.get_setting("roseqty:"+self.c),"15")
+
+    def test_pack_before_delivery_form(self):
+        db.set_city(self.c, self.city)
+        self.deliver("Нужны розы сегодня с доставкой")
+        code = db.get_setting("album_all:"+self.c).split(",")[0]
+        brain.catalog.get(code,self.city)["price"] = 350
+        text = self.deliver("1 - 21шт")[0][1]["text"]
+        self.assertIn("21 шт", text)
+        self.assertIn(brain._pack_options(7350), text)
+        self.assertIn("7 950 ₽", text)
+        self.assertNotIn("ФИО", text)
+        self.assertNotIn(brain.WAY_Q, text)
+        for question in ("Сколько стоит пышная?", "Да"):
+            self.assertIn(brain.PACK_Q, self.deliver(question)[0][1]["text"])
+            self.assertFalse(db.get_setting("pack:"+self.c))
+        self.assertIn("ФИО", self.deliver("пышная")[0][1]["text"])
+        self.assertEqual(db.get_setting("pack:"+self.c), "lush")
+        order = {"город": self.city, "товары": []}
+        for _ in range(2):
+            brain._apply_client_state(order, self.c, self.city)
+            self.assertEqual([i["сумма"] for i in order["товары"]], [7350, 600])
 
     def test_budget_followup(self):
         self.start()
