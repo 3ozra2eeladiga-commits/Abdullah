@@ -14,6 +14,87 @@ def bouquet(i, price):
 
 
 class Photos(unittest.TestCase):
+    def test_unconfirmed_handoff_can_retry_during_pause(self):
+        db.pause(self.c,1)
+        with patch.object(tg,"notify_staff_wait",return_value=[("1",1)]) as staff:
+            self.dialogue("Вы точно передали мой вопрос?")
+            self.dialogue("Да")
+            staff.assert_called_once()
+
+    def test_waiting_with_receipt(self):
+        db.set_setting("await:"+self.c,"123")
+        db.set_setting("awaitmsgs:"+self.c,'[{"c":"1","m":42}]')
+        db.pause(self.c,1)
+        self.assertIn("Вопрос отправлен", self.dialogue("Вы точно передали мой вопрос?"))
+
+    def test_no_pack_for_missing_choice(self):
+        answer=self.dialogue("Нет, флориста не надо. Давайте сами")
+        self.assertNotIn("15",answer)
+        self.assertNotIn(brain.PACK_Q,answer)
+
+    def test_price_only_missing_city(self):
+        self.c+="_new"
+        r=brain.respond(self.c,"Сколько стоит доставка? Только цену, пожалуйста")
+        self.assertIn("город",r.text)
+        self.assertFalse(r.delivery_dest)
+
+    def test_check_before_payment(self):
+        answer=self.dialogue("А вдруг я оплачу, а цветов нет?")
+        self.assertIn("Сначала флорист проверит",answer)
+        self.assertFalse(db.get_pending_order(self.c))
+
+    def test_chat_only(self):
+        db.set_setting("call_before:"+self.c,"1")
+        self.assertIn("только сюда",self.dialogue("Не звоните, я на работе"))
+        self.assertFalse(db.get_setting("call_before:"+self.c))
+        self.assertTrue(db.get_setting("chat_only:"+self.c))
+        brain.start_new_order(self.c)
+        self.assertFalse(db.get_setting("chat_only:"+self.c))
+
+    def test_delivery_price_short(self):
+        db.set_setting("delivery_town:"+self.c,"Юца")
+        r=brain.respond(self.c,"Сколько стоит доставка? Только цену, пожалуйста")
+        self.assertEqual(r.delivery_dest,"Юца")
+        self.assertEqual(r.text,"Уточню у флориста 🌸")
+
+    def test_short_ok_after_offer(self):
+        with patch.object(tg,"notify_staff_wait",return_value=[("1",1)]) as staff:
+            self.dialogue("Вы человек или робот?")
+            self.dialogue("ок")
+            staff.assert_called_once()
+
+    def test_waiting_check_and_reminder(self):
+        db.set_setting("await:"+self.c,"123")
+        db.pause(self.c,1)
+        with patch.object(tg,"notify_staff",return_value=[("1",1)]) as notify:
+            self.assertIn("нет подтверждения", self.dialogue("Вы точно передали мой вопрос?").lower())
+            notify.assert_not_called()
+            self.assertIn("Напомнила", self.dialogue("Есть кто-нибудь? Я всё ещё жду"))
+            self.dialogue("Есть кто-нибудь? Я всё ещё жду")
+            notify.assert_called_once()
+            self.assertTrue(db.is_paused(self.c))
+
+    def test_give_up_after_misunderstanding(self):
+        with patch.object(tg,"notify_staff_wait",return_value=[("1",1)]) as notify:
+            self.dialogue("Да нет же, вы опять не поняли")
+            self.assertIn("флорист", self.dialogue("Ладно, ничего не надо"))
+            notify.assert_called_once()
+
+    def test_selected_shop_hours(self):
+        address,hours=brain._city_shops(self.city)[1]
+        db.set_setting("pickup_shop:"+self.c,brain._shop_full(address))
+        self.assertEqual(self.dialogue("Где забрать и до скольки работаете?"),brain._shop_full(address)+" · "+hours)
+
+    def test_continue_with_actual_quantity(self):
+        self.cc.sections=[(catalog.SOURCES[5][0],self.items)]
+        db.set_setting("chosen:"+self.c,self.items[0]["code"])
+        db.set_setting("roseqty:"+self.c,"21")
+        db.add_message(self.c,"assistant","Хотите позвать флориста?")
+        answer=self.dialogue("Нет, флориста не надо. Давайте сами")
+        self.assertIn("21",answer)
+        self.assertIn(brain._pack_options(21*self.items[0]["price"]),answer)
+        self.assertFalse(db.is_paused(self.c))
+
     def test_correct_roses_then_city(self):
         self.c += "_new"
         self.cc.sections=[(catalog.SOURCES[5][0],self.items)]

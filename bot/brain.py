@@ -1692,7 +1692,7 @@ def _contacts(client):
 ORDER_STATE_KEYS = ("deadline_end", "dot_time","recipient_hours","summary_previous", "summary_display", "self_recipient", "recipient_check", "call_before", "site_preview", "closed_buds", "net_limit", "total_search", "fare_quote", "fare", "delivery_town", "rose_options", "rose_except", "rose_length", "rose_colors", "rose_limit", "summary_sent", "neworder", "activeq", "hoursfix", "winq", "winok", "exacttime", "chosen", "addons", "pack", "cardtext", "cardstep", "nocard", "wantcard", "wantcard_text", "shown",
                     "pickup_shop", "shop_said", "resumeq", "roses", "roseqty", "rosebq", "fl", "discount_ask", "said_chosen", "surprise", "noaddr", "notime", "nightorder", "placeq", "addr_extra", "addr_base",
                     "upsize", "asap", "draft", "lastq", "anyday", "lateask", "florist_note", "replace_note", "photo_item",
-                    "delivq", "delivq_need", "ownref", "availq", "wish", "album_all", "photo_batch", "photo_retry")
+                    "delivq", "delivq_need", "ownref", "availq", "wish", "album_all", "photo_batch", "photo_retry", "chat_only")
 
 
 def start_new_order(client):
@@ -2524,7 +2524,8 @@ def _delivery_inquiry(client, city, incoming):
             reply = Reply(text="Флорист уже уточняет стоимость доставки 🌸 Отвечу здесь.", city=city)
         else:
             db.set_setting(f"delivq:{client}",dest)
-            reply = Reply(text="Уточню стоимость доставки у флориста и напишу вам здесь 🌸",city=city,
+            short = re.search(r"\bтолько (?:цену|стоимость|сумму)\b", incoming, re.I)
+            reply = Reply(text="Уточню у флориста 🌸" if short else "Уточню стоимость доставки у флориста и напишу вам здесь 🌸",city=city,
                           delivery_dest=dest, question=f"Стоимость доставки — {dest}. {incoming}")
     db.add_message(client,"user",incoming)
     db.add_message(client,"assistant",reply.text)
@@ -4397,6 +4398,7 @@ def _delivery_detail(client, city, text):
         if re.search(r"не (?:надо|нужно|звон|позвон|перезвон)|без звонка",text,re.I):
             db.del_setting(f"call_before:{client}")
         else:
+            db.del_setting(f"chat_only:{client}")
             db.set_setting(f"call_before:{client}","1")
     def reply(msg):
         db.add_message(client,"user",text)

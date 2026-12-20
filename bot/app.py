@@ -289,6 +289,8 @@ def _format_order(order_id, client, reply):
     if given(o.get("упаковка")):
         lines.append(f"   🎀 Упаковка: {val(o['упаковка'])}")
     lines.append(f"   💰 Сумма товаров: {val(o.get('сумма_товаров'))} ₽")
+    if o.get("_chat_only"):
+        lines.append("💬 Заказчику не звонить. Связь только в чате.")
     lines.append("")
     if pickup:
         lines.append(f"🏪 Самовывоз — {val(o.get('город'))}, {val(o.get('адрес'))}")
@@ -402,7 +404,7 @@ def _complaint_open(client):
     return bool(t and str(t).isdigit() and time.time() - int(t) < 24 * 3600)
 
 
-def _to_human(client, text, saved=False, *, context=False):
+def _to_human(client, text, saved=False, *, context=False, apologize=False):
     """Клиент просит сотрудника: всё, что он прислал (и фото), — флористу; бот замолкает. Под блокировкой.
     saved — сообщение клиента уже записано в историю."""
     buf = _photo_buf(client)
@@ -417,6 +419,10 @@ def _to_human(client, text, saved=False, *, context=False):
     latest = history[-1] if history else text
     question = next((t for t in reversed(history) if "?" in t), "")
     reason = text if saved else "Клиент просит связаться с сотрудником"
+    if apologize:
+        reason = "Клиент отказался после недопонимания. Заказ автоматически не отменён."
+    if db.get_setting(f"chat_only:{client}"):
+        reason += " Заказчику не звонить, только чат."
     details = f"Причина — {reason}\n\nПоследнее сообщение клиента\n«{latest}»"
     if question and question != latest:
         details += f"\n\nПоследний вопрос клиента\n«{question}»"
@@ -435,6 +441,8 @@ def _to_human(client, text, saved=False, *, context=False):
         else:
             reply = ("Передала ваши сообщения флористу 🌸 Повторять всё заново не нужно."
                      + (f" Вам напишут {brain.opening_text(city)}, когда откроется магазин." if closed else ""))
+            if apologize:
+                reply = "Простите, что не поняла вас 🥹 " + reply
     _send_text(client, reply)
     db.add_message(client, "assistant", reply)
     if not context or sent:
@@ -445,22 +453,73 @@ _IDENTITY = "Я Дана, помощник на основе ИИ. Заявку 
 _OFFER = "Давайте я передам ваши сообщения флористу, чтобы вам не пришлось объяснять всё снова. Подойдёт?"
 _RETRY_STAFF = "Пока не удалось позвать флориста. Попробовать ещё раз?"
 _CITY_HELP = "Если удобнее, могу позвать флориста."
+_UNCONFIRMED = "Пока нет подтверждения отправки. Позвать флориста?"
+
+
+def _waiting_turn(client, text):
+    """Проверяем только зафиксированную отправку. Прочтение сотрудником неизвестно."""
+    t = " ".join(text.casefold().split()).strip(" .!?,…")
+    waiting = db.get_setting(f"await:{client}")
+    if re.fullmatch(r"(?:вы )?(?:точно |уже )?передали (?:мой )?вопрос(?: флористу)?", t):
+        if waiting and json.loads(db.get_setting(f"awaitmsgs:{client}") or "[]"):
+            reply = "Вопрос отправлен флористу. Пока жду ответа 🌸"
+        else:
+            reply = _UNCONFIRMED
+    elif waiting and re.fullmatch(r"(?:есть кто[- ]нибудь[?!., ]+)?я (?:всё|все|до сих пор|ещё|еще)(?: ещ[её])? жду(?: ответа)?", t):
+        key = f"wait_reminder:{client}"
+        if db.get_setting(key) == waiting:
+            reply = "Уже напомнила флористу. Ответ придёт сюда 🌸"
+        elif telegram_bot.notify_staff(client, f"Клиент всё ещё ждёт ответа. Проверьте переписку и ответьте в чате.\n{_label(client)}"):
+            db.set_setting(key, waiting)
+            reply = "Напомнила флористу о вашем вопросе 🌸"
+        else:
+            reply = "Пока не удалось отправить напоминание. Ваш вопрос остаётся в очереди."
+    else:
+        return False
+    db.add_message(client,"user",text)
+    _send_text(client,reply)
+    db.add_message(client,"assistant",reply)
+    return True
 
 
 def _support_turn(client, text):
     t = " ".join(text.casefold().split()).strip(" .!?,…")
     previous = brain._last_bot_text(client, "")
-    offered = previous in (_IDENTITY, _OFFER, _RETRY_STAFF) or previous.endswith(_CITY_HELP)
+    offered = previous in (_IDENTITY, _OFFER, _RETRY_STAFF) or previous.endswith((_CITY_HELP, "Позвать флориста?"))
+    giving_up = previous == _OFFER and re.fullmatch(r"(?:ладно,? )?ничего не (?:надо|нужно)", t)
     if (re.fullmatch(r"(?:можно |хочу )?(?:с кем[- ](?:то|нибудь) из магазина поговорить|поговорить с кем[- ](?:то|нибудь) из магазина|(?:только )?не бот(?:а)?(?:,? пожалуйста)?)", t)
-            or offered and t in ("да", "давайте", "позовите", "да, пожалуйста", "подойдёт", "подойдет", "ага")):
-        _to_human(client, text, context=True)
+            or giving_up or offered and t in ("да", "давайте", "позовите", "да, пожалуйста", "подойдёт", "подойдет", "ага", "ок", "окей", "ok")):
+        _to_human(client, text, context=True, apologize=bool(giving_up))
         return True
     if re.fullmatch(r"(?:вы|ты) (?:человек или (?:ро)?бот|(?:ро)?бот или человек|(?:ро)?бот)", t):
         reply = _IDENTITY
     elif re.fullmatch(r"(?:да )?(?:нет же,? )?(?:вы|ты) (?:опять |снова )?не понял[аи]?(?: меня)?", t):
         reply = _OFFER
-    elif offered and t in ("нет", "не надо", "нет, спасибо"):
+    elif re.fullmatch(r"(?:а )?(?:вдруг |если )?я оплачу,? а цветов (?:нет|не будет)",t):
+        reply = "Сначала флорист проверит наличие цветов и подтвердит заказ 🌸"
+    elif re.fullmatch(r"(?:мне )?не звоните(?:,? пожалуйста)?(?:,? я на работе)?",t):
+        db.del_setting(f"call_before:{client}")
+        db.set_setting(f"chat_only:{client}","1")
+        reply = "Хорошо, вам пишем только сюда 🌿"
+    elif re.fullmatch(r"где (?:забрать|забирать)(?: букет| заказ)? и до скольки (?:вы )?работаете",t):
+        city = db.get_city(client)
+        shop = db.get_setting(f"pickup_shop:{client}")
+        lines = [f"{brain._shop_full(a)} · {hours}" for a,hours in brain._city_shops(city)
+                 if not shop or shop in (a,brain._shop_full(a))]
+        reply = "\n".join(lines) or brain.SHORT_CITY
+    elif (offered and t in ("нет", "не надо", "нет, спасибо")
+          or re.fullmatch(r"(?:нет,? )?флориста не надо(?:[., ]+давайте сами)?", t)):
         reply = "Хорошо, продолжим здесь 🌿 Чем помочь?"
+        city = db.get_city(client)
+        code = db.get_setting(f"chosen:{client}")
+        item = catalog.get(code,city) if city and code else None
+        qty = int(db.get_setting(f"roseqty:{client}") or 0)
+        if (qty and item and brain._is_piece_rose(item,city) and not db.get_pending_order(client)
+                and not db.get_setting(f"pack:{client}")):
+            question = brain._after_stem_choice(client,city,item,qty)
+            if question and question.startswith(brain.PACK_Q):
+                db.set_setting(f"lastq:{client}",question)
+                reply = f"Хорошо, продолжим здесь 🌿 Вы выбрали {item['title']} — {qty} шт.\n{question}"
     else:
         return False
     db.add_message(client,"user",text)
@@ -881,9 +940,12 @@ def deliver(client, text, from_staff=False, quote=""):
                 return
             if re.fullmatch(r"\W*(?:1|один|первое|перв\w*|да|давайте|покажите|покажи)\W*", text or "", re.I):
                 text = "покажите другие похожие варианты букетов"
-        if (not from_staff and not quote and not db.is_paused(client) and not db.get_setting(f"cardstep:{client}")
-                and _support_turn(client, text)):
-            return
+        if not from_staff and not quote and not db.get_setting(f"cardstep:{client}"):
+            if _waiting_turn(client, text):
+                return
+            followup = brain._last_bot_text(client, "") in (_UNCONFIRMED, _RETRY_STAFF)
+            if (not db.is_paused(client) or followup) and _support_turn(client, text):
+                return
         if not from_staff and not db.is_paused(client) and STUCK_RE.search(text or "") \
                 and len(db.history(client, 6)) >= 4 and not _irritated_answer(text):   # недоволен ботом посреди разговора
             _to_human(client, text)
@@ -1039,6 +1101,8 @@ def deliver(client, text, from_staff=False, quote=""):
                 reply = brain.Reply(text=prompt, city=reply.city)
         if reply.order:
             reply.order["_call_before"] = bool(db.get_setting(f"call_before:{client}"))
+            if db.get_setting(f"chat_only:{client}"):
+                reply.order["_chat_only"] = True
             reply.order["_closed_buds"] = bool(db.get_setting(f"closed_buds:{client}"))
         order_id = db.save_order(client, reply.order) if reply.order else None
         if order_id:
