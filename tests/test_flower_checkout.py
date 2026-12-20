@@ -345,6 +345,44 @@ class Checkout(unittest.TestCase):
         self.assertIn("уже отмечен", second)
         self.assertEqual(self.api.call_count, calls)
 
+    def test_review_digit_is_clarified_when_photo_choice_is_open(self):
+        oid = db.save_order(self.c, self.order)
+        db.set_setting("review:" + self.c, oid)
+        db.set_setting("album_all:" + self.c, "aa,bb,cc")
+        db.del_setting("chosen:" + self.c)
+
+        answer = self.say("2")
+
+        self.assertIn("номер фотографии или оценка заказа", answer)
+        self.assertEqual(db.get_setting("review:" + self.c), str(oid))
+        self.assertFalse(db.get_setting(f"rev:{oid}"))
+
+    def test_ambiguous_review_digit_can_be_confirmed_as_rating(self):
+        oid = db.save_order(self.c, self.order)
+        db.set_setting("review:" + self.c, oid)
+        db.set_setting("album_all:" + self.c, "aa,bb,cc")
+        db.del_setting("chosen:" + self.c)
+        self.say("2")
+
+        answer = self.say("это оценка")
+
+        self.assertIn("что было не так", answer)
+        self.assertEqual(json.loads(db.get_setting(f"rev:{oid}"))["s"], 2)
+
+    def test_ambiguous_review_digit_can_be_confirmed_as_photo(self):
+        oid = db.save_order(self.c, self.order)
+        db.set_setting("review:" + self.c, oid)
+        db.set_setting("album_all:" + self.c, "aa,bb,cc")
+        db.del_setting("chosen:" + self.c)
+        self.say("2")
+        self.ai.return_value = "Вы выбрали фото 2 🌸"
+
+        answer = self.say("это фото")
+
+        self.assertIn("Вы выбрали фото 2", answer)
+        self.assertEqual(db.get_setting("review:" + self.c), str(oid))
+        self.assertFalse(db.get_setting(f"rev:{oid}"))
+
     def test_card_removed_before_time(self):
         self.order["товары"].append({"название":"Открытка","сумма":100})
         db.set_pending_order(self.c,self.order)

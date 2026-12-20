@@ -569,6 +569,41 @@ def _review_reply(client, text):
     return True
 
 
+def _review_digit_choice(client, text):
+    """Разводит цифру, когда одновременно ждём оценку и выбор фото.
+
+    Возвращает ``(handled, replacement)``. replacement нужен, когда клиент
+    подтвердил, что прежняя цифра была номером фотографии.
+    """
+    key = f"reviewdigit:{client}"
+    pending = db.get_setting(key)
+    if pending:
+        try:
+            digit = int(pending)
+        except (TypeError, ValueError):
+            db.del_setting(key)
+            return False, text
+        t = (text or "").strip()
+        if re.search(r"\b(?:оценк\w*|звезд\w*|балл\w*)\b", t, re.I):
+            db.del_setting(key)
+            return _review_reply(client, str(digit)), text
+        if re.search(r"\b(?:фото|фотограф\w*|букет\w*|вариант\w*|номер\w*)\b", t, re.I):
+            db.del_setting(key)
+            return False, f"фото {digit}"
+        _send_text(client, f"Уточните, пожалуйста: {digit} — это номер фотографии или оценка заказа? 🌸")
+        return True, text
+
+    m = re.fullmatch(r"\W*([1-5])\W*", text or "")
+    album = [c for c in (db.get_setting(f"album_all:{client}") or "").split(",") if c]
+    if (m and db.get_setting(f"review:{client}") and not db.get_setting(f"chosen:{client}")
+            and int(m.group(1)) <= len(album)):
+        digit = int(m.group(1))
+        db.set_setting(key, digit)
+        _send_text(client, f"Уточните, пожалуйста: {digit} — это номер фотографии или оценка заказа? 🌸")
+        return True, text
+    return False, text
+
+
 def on_delivered(order_id, action):
     """Кнопка «📦 Заказ доставлен»: заказ больше не активный — следующее сообщение клиента начинает новый диалог."""
     row = db.get_order(order_id)
@@ -718,8 +753,15 @@ def deliver(client, text, from_staff=False, quote=""):
         shown = db.get_setting(f"summary_sent:{client}")
         if shown:
             db.del_setting(f"summary_sent:{client}")
-        if not from_staff and _review_reply(client, text):     # оценка после доставки (1–5) и «почему плохо»
-            return
+        skip_review = False
+        if not from_staff:
+            handled, new_text = _review_digit_choice(client, text)
+            if handled:
+                return
+            skip_review = new_text != text
+            text = new_text
+        if not from_staff and not skip_review and _review_reply(client, text):
+            return                                           # оценка после доставки (1–5) и «почему плохо»
         # Ответ на «1 — покажу другие варианты / 2 — флорист подберёт замену» (после «🤖 Вернуть бота»).
         if not from_staff and not db.is_paused(client) and db.get_setting(f"resumeq:{client}"):
             db.del_setting(f"resumeq:{client}")
