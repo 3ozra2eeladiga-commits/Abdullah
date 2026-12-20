@@ -4396,6 +4396,7 @@ def _photo_selection(client, city, incoming, *, net=None):
 CITY_QUESTION = re.compile(r"выберите город\b|како(?:й|м)\s+город(?:е)?\b|подскажите город и дату", re.I)
 MV_CONFIRM = "Вы имеете в виду Минеральные Воды? 🌸 Ответьте «да» или напишите город."
 SHORT_CITY = "В каком городе нужны цветы?"
+PT_CITY = "Вы имели в виду Пятигорск? 🌸 Если да, напишите «да». Если речь про пятницу, подскажите город и дату."
 
 
 def _city_price_notice(client, old, new):
@@ -4736,6 +4737,54 @@ def respond(client, incoming, from_staff=False, quote=""):
     return reply if from_staff else _avoid_repeated_clarification(client, previous, reply)
 
 
+_LATE_PICKUP = "С доставкой сегодня можем уже не успеть 🌸"
+
+
+def _late_pickup_choice(client, city, incoming):
+    last = _last_bot_text(client, db.get_setting(f"lastq:{client}"))
+    choosing = last.startswith(_LATE_PICKUP)
+    answer = incoming.strip(" .!?").lower()
+    if not choosing and not ("на какую дату нужен букет" in last.lower() and answer == "сегодня"):
+        return
+    if db.get_pending_order(client) or db.get_setting(f"editorder:{client}") or db.get_setting(f"ocheck:{client}"):
+        return
+    now = datetime.datetime.now(_MSK)
+    minute = now.hour*60 + now.minute
+    shops = _city_shops(city)
+    if not shops or (not choosing and (not 0 < _shop_hours(city)[1]*60-minute < 30 or _is_pickup(client))):
+        return
+    available = {}
+    for i,(addr,hours) in enumerate(shops,1):
+        start,end = _fulfillment_hours(city,True,addr)
+        if start*60 <= minute < end*60:
+            available[str(i)] = (addr,hours,end)
+    if not available:
+        if not choosing:
+            return
+        text = "Сегодня магазин уже закрыт 🌸 На какую дату нужен букет?"
+    elif choosing:
+        pick = available.get(answer)
+        if not pick:
+            match = _shop_in(incoming,shops) if not re.search(r"нет|не |вместо|завтра|достав",answer) else None
+            pick = next((v for v in available.values() if v[:2]==match),None)
+        if pick:
+            db.set_setting(f"pickup_shop:{client}",_shop_full(pick[0]))
+            incoming = "Самовывоз сегодня"
+            text = f"Выбрали {_shop_full(pick[0])} 🌸 До {_hm(pick[2])} осталось немного времени. Когда сможете приехать? Флорист уточнит, успеем ли собрать букет."
+        elif re.fullmatch(r"(?:я )?(?:сам[а]? )?заберу(?: осталось \d+ минут)?|самовывоз|да",answer):
+            text = _LATE_PICKUP+"\n"+PICKUP_Q_HEAD+"\n"+last.split(PICKUP_Q_HEAD+"\n")[-1]
+        else:
+            return
+    else:
+        options = "\n".join(f"{i} — {_shop_label(a,h)}" for i,(a,h,_) in available.items())
+        text = (f"{_LATE_PICKUP} Можно попробовать самовывоз до {_hm(max(v[2] for v in available.values()))}. "
+                f"Флорист уточнит, успеем ли собрать букет.\n\n{PICKUP_Q_HEAD}\n{options}\nОтветьте цифрой 🌸")
+    db.add_message(client,"user",incoming)
+    db.add_message(client,"assistant",text)
+    db.set_setting(f"lastq:{client}",text)
+    return Reply(text=text,city=city)
+
+
 def _respond_flow(client, incoming, from_staff=False, quote=""):
     if from_staff:
         return _respond(client, incoming, from_staff, quote)
@@ -4752,6 +4801,10 @@ def _respond_flow(client, incoming, from_staff=False, quote=""):
         db.add_message(client,"assistant",text)
         return Reply(text=text,city=old)
     if not quote and not db.get_setting(f"cardstep:{client}"):
+        if old:
+            pickup_choice = _late_pickup_choice(client,old,incoming)
+            if pickup_choice:
+                return pickup_choice
         if (old and re.fullmatch(r"(?:не хочу,? чтобы (?:кто-то )?узнал[иа]? мо[её] имя|не говорите(?: никому)? мо[её] имя|не раскрывайте мо[её] имя|получатель узнает,? кто отправил)[.!? ]*",incoming.strip(),re.I)
                 and _is_pickup(client)):
             text = "Вы выбрали самовывоз 🌸 Букет вы забираете сами. Имя нужно только для выдачи заказа в магазине."
@@ -4849,6 +4902,16 @@ def _respond_flow(client, incoming, from_staff=False, quote=""):
                            if typed != name.lower() and difflib.SequenceMatcher(None,typed,name.lower()).ratio() >= .87]
                 if len(matches)==1:
                     question = f"Вы имели в виду {matches[0]}? Напишите «да» или укажите город 🌸"
+        if CITY_QUESTION.search(previous) and re.fullmatch(r"пт",incoming.strip(" .!?"),re.I):
+            question = PT_CITY
+        elif previous == PT_CITY:
+            if re.fullmatch(r"(?:да|верно|точно|ага|правильно)",incoming.strip(" .!?"),re.I):
+                incoming = "Пятигорск"
+            elif re.fullmatch(r"(?:нет,? )?(?:(?:в|на) )?пятниц[ау]",incoming.strip(" .!?"),re.I):
+                incoming = "в пятницу"
+                question = SHORT_CITY
+            elif incoming.strip(" .!?").lower() == "нет":
+                question = SHORT_CITY
         if previous == MV_CONFIRM:
             if re.fullmatch(r"\W*(?:да|верно|точно|правильно|ага|давайте)\W*", incoming, re.I):
                 incoming = "Минеральные Воды"
@@ -7273,7 +7336,10 @@ def _respond(client, incoming, from_staff=False, quote=""):
             db.set_setting(f"lateask:{client}", "1")
     if closed or late:
         reply.text = closed or late
-        reply.photos, reply.order, reply.order_raw, reply.question, reply.handoff = [], None, "", "", False
+        # При подборе можно показать варианты вместе с предупреждением о сроках.
+        if closed or not urgent_album:
+            reply.photos = []
+        reply.order, reply.order_raw, reply.question, reply.handoff = None, "", "", False
     if not from_staff and (reply.text or "").startswith("Сегодня, к сожалению, уже не успеем"):
         db.set_setting(f"lateask:{client}", "1")      # уже сказали «не успеем» — на повтор не спорим, а флористу
     # Клиент назвал СЕГОДНЯШНЕЕ время, которое уже прошло («сегодня утром» вечером) — сразу честно уточняем.

@@ -23,6 +23,33 @@ class DeliveryDate(unittest.TestCase):
         db.add_message(self.c, "user", delivery)
         db.add_message(self.c, "assistant", "На какой интервал времени вам нужна доставка?")
 
+    def test_late_today_shops(self):
+        b.datetime.datetime.now.return_value = b.datetime.datetime(2026,12,20,21,37,tzinfo=b._MSK)
+        db.set_city(self.c,"Пятигорск")
+        db.add_message(self.c,"assistant","Отлично, Пятигорск 🌸 "+b.DATE_ONLY_Q)
+        db.set_setting("lastq:"+self.c,b.DATE_ONLY_Q)
+        result = self.say("Сегодня")
+        for word in ("не успеть","22:00","Орджоникидзе","Украинская"):
+            self.assertIn(word,result)
+        self.assertFalse(b._is_pickup(self.c))
+        self.assertIn("флорист",self.say("2").lower())
+        self.assertTrue(b._is_pickup(self.c))
+        self.assertIn("Украинская",db.get_setting("pickup_shop:"+self.c))
+
+    def test_pt_city(self):
+        db.add_message(self.c,"assistant","Подскажите город и дату, я сразу пришлю варианты ❤️\n1 — Пятигорск")
+        self.assertIn("Пятигорск", self.say("Пт"))
+        self.assertIn("пятницу", b._last_bot_text(self.c,""))
+        self.assertFalse(db.get_city(self.c))
+        self.say("Да")
+        self.assertEqual(db.get_city(self.c),"Пятигорск")
+
+    def test_pt_day(self):
+        db.add_message(self.c,"assistant",b.SHORT_CITY)
+        self.assertIn("пятницу", self.say("ПТ."))
+        self.assertIn("город",self.say("Пятницу"))
+        self.assertFalse(db.get_city(self.c))
+
     def test_greeting(self):
         db.add_message(self.c, "assistant", b.SHORT_CITY)
         self.assertIn("Шалом!", self.say("Шалом"))

@@ -383,6 +383,12 @@ class Photos(unittest.TestCase):
     def test_urgent_date_album_without_ai(self):
         self._urgent_album()
 
+    def test_urgent_album_keeps_timing_warning(self):
+        warning = "Сегодня мало времени для срочного заказа"
+        with patch.object(brain, "_too_late_today_msg", side_effect=lambda t,*args: warning if "как можно скорее" in t else ""):
+            self._urgent_album()
+        self.assertTrue(any(warning in v.get("text","") for k,v in self.events))
+
     def test_urgent_date_ignores_old_roses(self):
         self._urgent_album(previous=True)
 
