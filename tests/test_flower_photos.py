@@ -189,6 +189,23 @@ class Photos(unittest.TestCase):
             self.assertIn("не удалось",self.dialogue("Только не бот, пожалуйста").lower())
             self.assertFalse(db.is_paused(self.c))
 
+    def test_direct_operator_handoff_requires_receipt_and_can_retry(self):
+        for phrase in ("Позовите оператора", "Хочу поговорить с человеком"):
+            for confirmed in (False, True):
+                with self.subTest(phrase=phrase, confirmed=confirmed):
+                    self.c += "_retry"
+                    with patch.object(tg, "notify_staff_wait", return_value=[]) as staff:
+                        answer = self.dialogue(phrase)
+                        self.assertIn("не удалось", answer.lower())
+                        self.assertFalse(db.is_paused(self.c))
+                        self.assertEqual(staff.call_count, 1)
+                        self.assertNotIn("передала флористу", answer.lower())
+                        staff.return_value = [("1", 1)] if confirmed else []
+                        answer = self.dialogue("Да")
+                        self.assertEqual(staff.call_count, 2)
+                        self.assertEqual(db.is_paused(self.c), confirmed)
+                        self.assertEqual("не удалось" in answer.lower(), not confirmed)
+
     def test_dana_repeat_city(self):
         answer=self.dialogue("Я же уже сказал, Пятигорск!")
         self.assertIn("Извините за повтор",answer)

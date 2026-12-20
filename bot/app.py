@@ -440,17 +440,17 @@ def _to_human(client, text, saved=False, *, context=False, apologize=False):
              + (f"{brain.opening_text(city)}, когда откроется магазин." if closed else "в ближайшее время.")
              + (" Если номер ещё не писали — пришлите его, пожалуйста 📞" if call and not brain.PHONE_RE.search(
                  " ".join(m["content"] for m in db.history(client, 30) if m["role"] == "user") + " " + (text or "")) else ""))
-    if context:
-        if not sent:
-            reply = _RETRY_STAFF
-        else:
-            reply = ("Передала ваши сообщения флористу 🌸 Повторять всё заново не нужно."
-                     + (f" Вам напишут {brain.opening_text(city)}, когда откроется магазин." if closed else ""))
-            if apologize:
-                reply = "Простите, что не поняла вас 🥹 " + reply
+    # Без подтверждения отправки не обещаем ответ сотрудника и не оставляем клиента без бота.
+    if not sent:
+        reply = _RETRY_STAFF
+    elif context:
+        reply = ("Передала ваши сообщения флористу 🌸 Повторять всё заново не нужно."
+                 + (f" Вам напишут {brain.opening_text(city)}, когда откроется магазин." if closed else ""))
+        if apologize:
+            reply = "Простите, что не поняла вас 🥹 " + reply
     _send_text(client, reply)
     db.add_message(client, "assistant", reply)
-    if not context or sent:
+    if sent:
         db.pause(client, config.HUMAN_PAUSE_HOURS)
 
 
