@@ -13,6 +13,7 @@ import json
 import logging
 import math
 import random
+import sqlite3
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -2474,7 +2475,7 @@ def _total_budget_question(client, city, incoming):
             state["waiting"] = dest
             draft = _draft(client)
             draft["адрес"] = state["address"]
-            db.set_setting(f"draft:{client}",json.dumps(draft,ensure_ascii=False))
+            _save_draft(client, draft)
             db.set_setting(key,json.dumps(state,ensure_ascii=False))
             db.set_setting(f"delivq:{client}",dest)
             text = "Уточню стоимость доставки у флориста и подберу цветы на оставшуюся сумму 🌸"
@@ -3096,6 +3097,17 @@ def _meaningful(v):
     return v not in ("", "—", "-", "...", "…", "нет данных") and bool(re.sub(r"[\W_]+", "", v))
 
 
+class DraftWriteError(RuntimeError):
+    """Не удалось записать последний шаг черновика."""
+
+
+def _save_draft(client, draft):
+    try:
+        db.set_setting(f"draft:{client}", json.dumps(draft, ensure_ascii=False))
+    except sqlite3.Error as exc:
+        raise DraftWriteError from exc
+
+
 def _draft(client):
     try:
         return json.loads(db.get_setting(f"draft:{client}") or "{}")
@@ -3176,7 +3188,7 @@ def _update_draft(client, city, incoming, client_text):
         if k == "адрес" and o.get("получение") == "самовывоз":
             continue
         d[k] = v
-    db.set_setting(f"draft:{client}", json.dumps(d, ensure_ascii=False))
+    _save_draft(client, d)
 
 
 def _drop_prev_items(order, client):
@@ -3213,7 +3225,7 @@ def _remember_sent_items(order, client):
     d = _draft(client)                         # имена/адрес оставляем для следующего заказа, а дату — нет
     for k in ("дата", "время", "комментарий"):
         d.pop(k, None)
-    db.set_setting(f"draft:{client}", json.dumps(d, ensure_ascii=False))
+    _save_draft(client, d)
 
 
 ASK_START_RE = re.compile(r"\W*(?:уточните|подскажите|напишите|пришлите|укажите|сообщите)\b", re.I)
@@ -4399,7 +4411,7 @@ def _delivery_detail(client, city, text):
                 db.set_setting(f"contacts:{client}",json.dumps(st,ensure_ascii=False))
                 d = _draft(client)
                 d["получатель"] = f"{st['me_name']}, {st['me_phone']}"
-                db.set_setting(f"draft:{client}",json.dumps(d,ensure_ascii=False))
+                _save_draft(client, d)
                 db.clear_pending_order(client)
                 nxt = _next_question([m["content"] for m in db.history(client,60) if m["role"]=="user"],city,_known_order(client))
                 return reply("Для курьера указала ваши данные 🌸\n"+(nxt or ALMOST_DONE_Q))
@@ -4437,7 +4449,7 @@ def _delivery_detail(client, city, text):
         d = _draft(client)
         for k,role in (("заказчик","me"),("получатель","to")):
             d[k] = ", ".join(filter(None,[roles[role+"_name"],roles[role+"_phone"]]))
-        db.set_setting(f"draft:{client}",json.dumps(d,ensure_ascii=False))
+        _save_draft(client, d)
         nxt = _next_question([m["content"] for m in db.history(client,60) if m["role"]=="user"],city,_known_order(client))
         return reply("Получатель — " + (roles["to_name"] or "номер …"+roles["to_phone"][-4:]) + " 🌸\n" + (nxt or ALMOST_DONE_Q))
     digits = re.sub(r"[\s()+-]", "", text)
@@ -4454,7 +4466,7 @@ def _delivery_detail(client, city, text):
         d = _draft(client)
         warning = _address_warning(d.get("адрес"), text)
         d.update({"адрес":text,"получение":"доставка"})
-        db.set_setting(f"draft:{client}",json.dumps(d,ensure_ascii=False))
+        _save_draft(client, d)
         db.set_setting(f"addr_base:{client}",text)
         db.clear_pending_order(client)
         msgs = [m["content"] for m in db.history(client,60) if m["role"]=="user"]+[text]
@@ -4503,6 +4515,14 @@ def _clarify_checkout(client,city,t):
         db.add_message(client,"user",t)
         return ask(start_q)
     if db.get_pending_order(client) and not db.get_setting(f"ocheck:{client}"):
+        if re.fullmatch(r"да,?\s+но\s+(?:по)?позже",answer):
+            db.add_message(client,"user",t)
+            if db.get_pending_order(client).get("получение")=="самовывоз":
+                return ask("На какое время перенести самовывоз? 🌸")
+            return ask("На какой день и интервал перенести доставку? 🌸", TIME_Q)
+        if re.fullmatch(r"нет,?\s+кроме открытки",answer):
+            db.add_message(client,"user",t)
+            return ask("Оставляем только открытку или убираем её?")
         if last == _CANCEL_DRAFT:
             if answer in ("отменить всё","отменить все","весь черновик","всё","все"):
                 db.clear_pending_order(client)
@@ -4598,7 +4618,25 @@ def _respond_flow(client, incoming, from_staff=False, quote=""):
     if from_staff:
         return _respond(client, incoming, from_staff, quote)
     old = db.get_city(client)
+    if (not quote and db.get_setting(f"cardstep:{client}")=="ask"
+            and re.search(r"\bотмен\w*",incoming,re.I) and not NO_CARD_AT_ALL_RE.search(incoming)):
+        # Уточняем надпись до обработки команд отмены заказа.
+        inscription = CARD_TEXT_PREFIX_RE.search(incoming.strip())
+        caption = (inscription.group(1) if inscription else incoming).strip()
+        text = CARD_TEXT_CONFIRM_Q.format(text=caption)
+        db.add_message(client,"user","Текст открытки: "+caption)
+        db.set_setting(f"cardstep:{client}","confirm:"+caption)
+        db.set_setting(f"lastq:{client}",text)
+        db.add_message(client,"assistant",text)
+        return Reply(text=text,city=old)
     if not quote and not db.get_setting(f"cardstep:{client}"):
+        if (old and db.get_setting(f"album_all:{client}") and not db.get_setting(f"chosen:{client}")
+                and not db.get_pending_order(client)
+                and re.fullmatch(r"(?:эту|этот|вот эту|вот этот|[❤♥😍🥰🌸🌹👍💕💐💖💗]+\ufe0f*)[.! ]*", incoming.strip(),re.I)):
+            text = "Какой вариант вам понравился? Напишите номер фото 🌸"
+            db.add_message(client,"user",incoming)
+            db.add_message(client,"assistant",text)
+            return Reply(text=text,city=old)
         if not old and re.fullmatch(r"\W*(?:шалом|shalom)\W*", incoming, re.I):
             text = _anketa("Шалом", None)
             db.add_message(client, "user", incoming)
@@ -4653,6 +4691,19 @@ def _respond_flow(client, incoming, from_staff=False, quote=""):
     if not quote and not old and not db.get_setting(f"cardstep:{client}"):
         previous = _last_bot_text(client, "")
         question = ""
+        suggestion = next((name for name in catalog.city_names if previous == f"Вы имели в виду {name}? Напишите «да» или укажите город 🌸"), None)
+        if suggestion and re.fullmatch(r"\W*(?:да|верно|точно|правильно|ага)\W*",incoming,re.I):
+            incoming = suggestion
+        elif suggestion and re.fullmatch(r"\W*(?:нет|неа)\W*",incoming,re.I):
+            question = SHORT_CITY
+        elif CITY_QUESTION.search(previous) or suggestion:
+            typed = incoming.strip(" .!?").lower()
+            if (re.fullmatch(r"[а-яё]{7,}(?: [а-яё]+)?",typed)
+                    and not re.fullmatch(r"пятигорск(?:а|е|у|ом)?|минеральны[ехм] вод[ыаехм]+",typed)):
+                matches = [name for name in catalog.city_names
+                           if typed != name.lower() and difflib.SequenceMatcher(None,typed,name.lower()).ratio() >= .87]
+                if len(matches)==1:
+                    question = f"Вы имели в виду {matches[0]}? Напишите «да» или укажите город 🌸"
         if previous == MV_CONFIRM:
             if re.fullmatch(r"\W*(?:да|верно|точно|правильно|ага|давайте)\W*", incoming, re.I):
                 incoming = "Минеральные Воды"
@@ -4683,7 +4734,7 @@ def _respond_flow(client, incoming, from_staff=False, quote=""):
             known = _known_order(client)
             draft = {k:known[k] for k in DRAFT_KEYS if k in known and k not in ("адрес","получение")}
             draft["город"] = target
-            db.set_setting(f"draft:{client}", json.dumps(draft,ensure_ascii=False))
+            _save_draft(client, draft)
             db.clear_pending_order(client)
             for k in ("summary_sent","fare_quote","fare","delivery_town","pickup_shop","shop_said",
                       "addr_base","addr_extra","winq","winok","exacttime","hoursfix","upsize","availq"):
@@ -4733,6 +4784,16 @@ def _site_preview(client, city, incoming, quote):
         db.add_message(client,"user",incoming)
         db.add_message(client,"assistant",text)
         return Reply(text=text,city=city,**kwargs)
+    if city and not quote and not db.get_pending_order(client) and not db.get_setting(f"chosen:{client}"):
+        url = incoming.strip()
+        prefix = config.cities().get(city,"").rstrip("/") + "/item?"
+        if url.startswith(prefix) and SITE_ITEM_RE.fullmatch(url[len(prefix):]):
+            uid = SITE_ITEM_RE.fullmatch(url[len(prefix):])[1]
+            item = catalog.find_by_id(uid,city)
+            if (not item or item["id"].lower().replace("-","") != uid.lower().replace("-","")
+                    or not item.get("images")):
+                db.del_setting(key)
+                return say("Не нашла этот товар с фото в каталоге выбранного города. Пришлите, пожалуйста, скриншот карточки 🌸")
     if pending and pending.isdigit() and city:
         incoming_ref = "букет " + pending
     else:

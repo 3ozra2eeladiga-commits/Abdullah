@@ -957,7 +957,9 @@ def _voice_delivery_review(text):
         return ""
     rest = t.replace(address[0], " ")
     when = brain._latest_time([rest]) if re.search(r"\d:\d\d|\b[скв]\s+\d", rest, re.I) else ""
-    return f"🎤 Проверьте, пожалуйста, адрес и время — {address[0]} · {when}" if when else ""
+    if when:
+        return f"🎤 Проверьте, пожалуйста, адрес и время — {address[0]} · {when}"
+    return f"🎤 Проверьте, пожалуйста, адрес — {address[0]}. Если что-то не так, напишите текстом."
 
 
 def _handle_business(update, deliver):

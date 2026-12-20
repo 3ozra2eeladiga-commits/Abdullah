@@ -11,6 +11,64 @@ CITY = "Пятигорск"
 
 
 class Checkout(unittest.TestCase):
+    def test_draft_write_failure_asks_to_repeat(self):
+        import sqlite3
+        original=db.set_setting
+        def fail_write(key,value):
+            if key=="draft:"+self.c:
+                raise sqlite3.OperationalError("test draft failure")
+            return original(key,value)
+        with patch.object(db,"set_setting",side_effect=fail_write),patch.object(app,"_send_text") as send,patch.object(app.telegram_bot,"notify_staff"):
+            app.deliver(self.c,"ул. Весенняя, 15")
+        self.assertIn("не сохрани",send.call_args.args[1].lower())
+        self.assertIn("повторите",send.call_args.args[1].lower())
+        self.staff.assert_not_called()
+        self.assertFalse(db.get_setting("addr_base:"+self.c))
+
+    def test_later_is_not_confirmation(self):
+        self.order["время"]="с 14:00 до 15:00"
+        db.add_message(self.c,"user","Завтра с 14 до 15")
+        db.set_setting("lastq:"+self.c,b._order_summary(self.order))
+        db.set_pending_order(self.c,self.order)
+        db.add_message(self.c,"assistant",b._order_summary(self.order))
+        r=b.respond(self.c,"Да, но позже")
+        self.assertFalse(r.order)
+        self.assertRegex(r.text.lower(),"время|интервал|во сколько")
+        self.assertEqual(db.get_pending_order(self.c),self.order)
+
+    def test_card_exception_needs_clarification(self):
+        self.order["время"]="с 14:00 до 15:00"
+        db.add_message(self.c,"user","Завтра с 14 до 15")
+        db.del_setting("nocard:"+self.c)
+        self.order["товары"].append({"название":"Открытка","сумма":100,"кол-во":1})
+        self.order.update(открытка="Поздравляю",сумма_товаров=2100)
+        db.set_setting("cardtext:"+self.c,"Поздравляю")
+        db.set_setting("lastq:"+self.c,b._order_summary(self.order))
+        db.set_pending_order(self.c,self.order)
+        db.add_message(self.c,"assistant",b._order_summary(self.order))
+        r=b.respond(self.c,"Нет, кроме открытки")
+        self.assertIn("Оставляем только открытку или убираем её?",r.text)
+        self.assertEqual(db.get_pending_order(self.c),self.order)
+        self.assertFalse(r.order)
+
+    def test_cancel_word_in_card(self):
+        db.set_pending_order(self.c,self.order)
+        db.set_setting("cardstep:"+self.c,"ask")
+        t="Давай отменим все планы и улетим ❤️"
+        r=b.respond(self.c,t)
+        self.assertIn(t,r.text)
+        self.assertEqual(db.get_setting("cardstep:"+self.c),"confirm:"+t)
+        self.assertEqual(db.get_pending_order(self.c),self.order)
+        self.assertFalse(r.order)
+        self.assertFalse(r.staff_note)
+
+    def test_timeout_offers_florist(self):
+        with patch.object(b,"respond",side_effect=TimeoutError),patch.object(app,"_send_text") as send,patch.object(app.telegram_bot,"notify_staff"):
+            app.deliver(self.c,"Можно уточнить?")
+        self.assertIn("флорист",send.call_args.args[1].lower())
+        self.assertEqual(db.get_setting("lastq:"+self.c),b.TIME_Q)
+
+
     def setUp(self):
         self.c = "tgb:" + self._testMethodName
         db.set_city(self.c, CITY)

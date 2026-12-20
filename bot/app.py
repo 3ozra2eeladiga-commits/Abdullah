@@ -42,7 +42,7 @@ _client_locks = defaultdict(threading.Lock)
 # Клиент спрашивает о судьбе заказа: «получили?», «когда привезут?», «где заказ?», «доставили?»
 STATUS_RE = re.compile(r"получил|доставил|доставлен|привез|привёз|когда\s+(?:будет|привез|достав|приед)|где\s+(?:заказ|букет|курьер)|"
                        r"статус|заказ\s+(?:принят|оформлен|готов)|курьер|едет|в\s+пути|оплат", re.I)
-SORRY = "Извините, у нас небольшая техническая заминка 🙏 Сотрудник скоро ответит вам."
+SORRY = "Извините, сейчас не получается ответить 🙏 Можно продолжить с флористом в этом чате."
 
 
 # ---------- Куда отправлять ответ клиенту ----------
@@ -69,11 +69,11 @@ AVAIL_NOTE = ("Это примеры наших работ 🌸 Любой бу�
               "Когда выберете, флорист уточнит, все ли цветы из состава сейчас в наличии.")
 
 
-def _send_album(client, items):
+def _send_album(client, items, *, continuation=False):
     """Альбом букетов с номерами, которые ПРОДОЛЖАЮТСЯ в разговоре (1–10, потом 11–20…): «10» всегда однозначно
     (Абдулла). Все показанные по порядку — в album_all:{client}."""
     prev = [c for c in (db.get_setting(f"album_all:{client}") or "").split(",") if c]
-    if len(prev) >= 90:
+    if len(prev) >= 90 and not continuation:
         prev = []                                       # очень длинный разговор — начинаем нумерацию заново
     sent = telegram_bot.send_client_album(client, items, start=len(prev)) or []
     if sent:
@@ -99,14 +99,15 @@ def _send_selection(client, photos, before):
     except Exception as exc:
         log.warning("Не удалось отправить подборку: %s", type(exc).__name__)
         sent = []
-    if (len(sent) < len(photos) and db.get_setting(f"roses:{client}") == "роза"
-            and all(brain._is_piece_rose(it, db.get_city(client)) for it in photos)):
+    if len(sent) < len(photos) and (sent or (
+            db.get_setting(f"roses:{client}") == "роза"
+            and all(brain._is_piece_rose(it, db.get_city(client)) for it in photos))):
         # Повторяем только недоставленные позиции. Уже отправленные номера сохраняются.
         retry = [it for it in photos if it["code"] not in sent]
         try:
-            sent = sent + _send_album(client, retry)
+            sent = sent + _send_album(client, retry, continuation=bool(sent))
         except Exception as exc:
-            log.warning("Повтор фото роз: %s", type(exc).__name__)
+            log.warning("Повтор фото: %s", type(exc).__name__)
     missing = [it["code"] for it in photos if it["code"] not in sent]
     if missing:
         db.set_setting(f"photo_retry:{client}", ",".join(missing))
@@ -169,6 +170,11 @@ def _photo_problem(client, partial=False):
         sections = {cc.section_of(code) for code in (db.get_setting(f"photo_retry:{client}") or "").split(",") if code}
         paths = ("bouquets", "pop", "dofamin", "comp", "wedding", "roses", "gift", "rvg", "decor")
         links = [f"{base}/{path}" for (name, _, _), path in zip(SOURCES, paths) if name in sections]
+        if partial:
+            for code in (db.get_setting(f"photo_retry:{client}") or "").split(","):
+                uid = (cc.get(code) or {}).get("id")
+                if uid and brain.SITE_ITEM_RE.fullmatch(f"bukid=item-{uid}"):
+                    links.append(f"{base}/item?bukid=item-{uid}")
         text += f"\nПосмотреть на сайте · {city}\n" + "\n".join(links or [f"{base}/bouquets"])
         text += "\nЕсли не получится открыть фото, напишите — помогу подобрать."
     db.add_message(client, "assistant", text)
@@ -898,9 +904,10 @@ def deliver(client, text, from_staff=False, quote=""):
             if not from_staff:
                 _to_human(client, f"(у бота закончился дневной лимит на ИИ — ответьте клиенту сами) {text}", saved=True)
             return
-        except Exception:
-            log.exception("Ошибка ИИ для %s", client)
-            _send_text(client, SORRY)
+        except Exception as exc:
+            log.exception("Ошибка ответа для %s", client)
+            _send_text(client, "Последние данные не сохранились. Повторите, пожалуйста, последний шаг 🌸"
+                       if isinstance(exc, brain.DraftWriteError) else SORRY)
             telegram_bot.notify_staff(client, f"⚠️ Бот не смог ответить ({_label(client)}).\n"
                                               f"Сообщение клиента: {text}\nОтветьте на это сообщение, чтобы написать клиенту.")
             return

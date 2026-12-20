@@ -14,6 +14,55 @@ def bouquet(i, price):
 
 
 class Photos(unittest.TestCase):
+    def test_partial_album_retries_only_missing_with_continuous_numbers(self):
+        a,b,c=self.items[:3]
+        with patch.object(tg,"send_client_album",side_effect=[[a["code"],b["code"]],[c["code"]]]) as album:
+            sent=app._send_selection(self.c,[a,b,c],{"seen":self.old,"shown":self.old})
+        self.assertEqual(sent,[a["code"],b["code"],c["code"]])
+        self.assertEqual(album.call_args.args[1],[c])
+        self.assertEqual(album.call_args.kwargs["start"],12)
+        self.assertEqual(db.get_setting("album_all:"+self.c),self.old+","+",".join(sent))
+
+    def test_missing_product_link(self):
+        item=self.items[0]
+        item["id"]="12345678-1234-1234-1234-123456789abc"
+        db.set_setting("photo_retry:"+self.c,item["code"])
+        self.assertIn("https://naromashke.ru/item?bukid=item-"+item["id"],app._photo_problem(self.c,True))
+
+    def test_unlinked_album_reactions(self):
+        for t in ("Эту","❤️","😍"):
+            with self.subTest(t=t):
+                client=self.c+t
+                db.set_city(client,self.city)
+                db.set_setting("album_all:"+client,self.old)
+                reply=brain.respond(client,t)
+                self.assertIn("номер фото",reply.text.lower())
+                self.assertFalse(db.get_setting("chosen:"+client))
+                self.assertFalse(reply.order)
+
+    def test_unknown_shop_item_requests_screenshot(self):
+        r=brain.respond(self.c,"https://naromashke.ru/item?bukid=item-12345678-1234-1234-1234-123456789abc")
+        self.assertIn("скриншот",r.text)
+        self.assertFalse(r.photos)
+        self.assertFalse(db.get_setting("chosen:"+self.c))
+
+    def test_voice_address_without_time(self):
+        review=tg._voice_delivery_review("Доставка на улицу Весенняя, дом 15, телефон 89000000000")
+        self.assertIn("Весенняя",review)
+        self.assertIn("15",review)
+        self.assertNotIn("89000000000",review)
+        self.assertNotIn("время",review)
+
+    def test_typo_asks_before_setting_city(self):
+        client=self.c+"_new"
+        db.add_message(client,"assistant",brain.SHORT_CITY)
+        r=brain.respond(client,"Пятигорк")
+        self.assertIn("Пятигорск?",r.text)
+        self.assertFalse(db.get_city(client))
+        brain.respond(client,"Да")
+        self.assertEqual(db.get_city(client),self.city)
+
+
     def setUp(self):
         stack = ExitStack()
         self.addCleanup(stack.close)
