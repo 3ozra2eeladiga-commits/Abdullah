@@ -4289,7 +4289,7 @@ def _photo_selection(client, city, incoming, *, net=None):
     return Reply(text=text, photos=photos, city=city)
 
 
-CITY_QUESTION = re.compile(r"како(?:й|м)\s+город(?:е)?\b", re.I)
+CITY_QUESTION = re.compile(r"выберите город\b|како(?:й|м)\s+город(?:е)?\b", re.I)
 MV_CONFIRM = "Вы имеете в виду Минеральные Воды? 🌸 Ответьте «да» или напишите город."
 SHORT_CITY = "В каком городе нужны цветы?"
 
@@ -4524,6 +4524,11 @@ def respond(client, incoming, from_staff=False, quote=""):
         return _respond(client, incoming, from_staff, quote)
     old = db.get_city(client)
     if not quote and not db.get_setting(f"cardstep:{client}"):
+        if not old and re.fullmatch(r"\W*(?:шалом|shalom)\W*", incoming, re.I):
+            text = _anketa("Шалом", None)
+            db.add_message(client, "user", incoming)
+            db.add_message(client, "assistant", text)
+            return Reply(text=text, city=None)
         if (not db.get_pending_order(client) and not db.get_setting(f"chosen:{client}")
                 and re.fullmatch(r"\W*(?:(?:здравствуйте|добрый день|добрый вечер|привет)\W+)?"
                                  r"(?:мне )?(?:нужно|надо|хочу|можно|нужны) (?:оформить |сделать )?"
@@ -5094,6 +5099,35 @@ def _respond(client, incoming, from_staff=False, quote=""):
         legacy = db.get_setting(f"hoursfix:{client}") or ""
         if legacy and prior.startswith("Мы доставляем с"):
             pending = legacy.split("|")[-1]
+        delivery = re.search(r"достав|привез", " ".join(users), re.I)
+        tm = _latest_time([incoming])
+        date_prompt = "На какую дату нужна доставка"
+        now = datetime.datetime.now(_MSK)
+        today = _resolve_date(day) == now.date()
+
+        def ask_delivery(text):
+            for key in ("winok", "winq", "hoursfix"):
+                db.del_setting(f"{key}:{client}")
+            db.set_setting(f"lastq:{client}", text)
+            db.add_message(client, "assistant", text)
+            return Reply(text=text, city=city)
+
+        if city and delivery and not picked and not addons:
+            if not day and re.fullmatch(r"\W*(?:для )?доставк[аиу]\W*", incoming, re.I) and re.search(
+                    r"самовывоз|заедете|самостоятельно", prior, re.I):
+                return ask_delivery(DATE_Q)
+            # Время без даты — только пожелание. Возвращаемся к нему при ответе на этот вопрос.
+            if date_prompt in prior and day and not tm and not SOON_RE.search(incoming):
+                tm = _latest_time(users[-2:-1])
+                span = _time_span(tm)
+            if not day and tm and not SOON_RE.search(incoming):
+                when = tm if span else f"к {tm}"
+                if _time_already_passed("сегодня", tm):
+                    past = f"Интервал {tm} сегодня уже прошёл" if span else f"Сегодня {tm} уже прошло"
+                    return ask_delivery(f"{past} 🌸 {date_prompt} {when}?")
+                return ask_delivery(f"{date_prompt} {when}? 🌸")
+            if today and tm and not span and not SOON_RE.search(incoming) and _time_already_passed("сегодня", tm):
+                return ask_delivery(f"Сегодня {tm} уже прошло 🌸 Выберите более позднее время, пожалуйста. Во сколько доставить?")
         if pending and prior.startswith("Постараемся доставить как можно раньше"):
             choice = (incoming or "").strip(" .!?,").lower()
             if choice in ("1", "один", "да", "ок", "хорошо", "давайте"):
@@ -5115,7 +5149,11 @@ def _respond(client, incoming, from_staff=False, quote=""):
                 db.add_message(client, "assistant", text)
                 return Reply(text=text, city=city)
             if choice in ("1", "один", "первое", "да", "ок", "подойдёт", "подойдет", "хорошо", "давай", "устраивает"):
+                if not day:
+                    return ask_delivery(DATE_Q)
                 span = _time_span(proposed)
+                if today and span and span[0] < now.hour * 60 + now.minute:
+                    return ask_delivery("Начало интервала уже прошло 🌸 Какой более поздний интервал вам удобен?")
                 db.add_message(client, "user", f"Доставка {proposed}")
                 users.append(f"Доставка {proposed}")
             elif choice in ("2", "два", "второе", "второй", "нет", "другое время", "другой интервал"):
@@ -5138,7 +5176,10 @@ def _respond(client, incoming, from_staff=False, quote=""):
                 db.add_message(client, "assistant", TIME_Q)
                 return Reply(text=TIME_Q, city=city)
         timed = re.search(r"врем|час|когда|дат|интервал|Доставим с|Мы доставляем с|Предлагаю доставку", prior, re.I)
-        delivery = re.search(r"достав|привез", " ".join(users), re.I)
+
+        def started(window):
+            return today and window and window[0] < now.hour * 60 + now.minute
+
         offer = ""
         if span and city:
             error = _span_error(span, city)
@@ -5150,8 +5191,8 @@ def _respond(client, incoming, from_staff=False, quote=""):
             elif error and span[1] > span[0]:
                 center = min(z*60, max(a*60, (span[0]+span[1])//2))
                 offer = _delivery_window(day, _hm(center/60), city)
-            elif not error and _time_already_passed(day, _span_text(span)):
-                error = "Этот интервал сегодня уже прошёл 🌸 В какое другое время доставить?"
+            elif not error and started(span):
+                return ask_delivery("Начало интервала уже прошло 🌸 Какой более поздний интервал вам удобен?")
             if error and not offer:
                 db.set_setting(f"lastq:{client}", error)
                 db.add_message(client, "assistant", error)
@@ -5180,15 +5221,15 @@ def _respond(client, incoming, from_staff=False, quote=""):
                         db.add_message(client, "assistant", text)
                         return Reply(text=text, city=city)
         elif not span and delivery and city:
-            tm = _latest_time([incoming])
             if tm and not db.get_setting(f"editorder:{client}") and not SOON_RE.search(incoming or ""):
                 offer = _delivery_window(day, tm, city)
         if offer:
-            if _time_already_passed(day, offer):
-                text = "Этот интервал сегодня уже прошёл 🌸 Какой другой интервал вам удобен?"
-            else:
-                db.set_setting(f"winq:{client}", offer)
-                text = f"Предлагаю доставку {offer} 🌸 Подойдёт?\n1 — да\n2 — другой интервал"
+            if not day:
+                return ask_delivery(DATE_Q)
+            if started(_time_span(offer)):
+                return ask_delivery("Начало интервала уже прошло 🌸 Какой более поздний интервал вам удобен?")
+            db.set_setting(f"winq:{client}", offer)
+            text = f"Предлагаю доставку {day} {offer} 🌸 Подойдёт?\n1 — да\n2 — другой интервал"
             db.set_setting(f"lastq:{client}", text)
             db.add_message(client, "assistant", text)
             return Reply(text=text, city=city)
