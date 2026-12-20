@@ -689,6 +689,9 @@ def _num_words_to_digits(t):
                   lambda m: str(_NUM_WORDS[m.group(1).lower()]), t or "", flags=re.I)
 
 
+_PHOTO_AND_COUNT = re.compile(r"\W*(?:фото\s*)?([1-9]\d?)\s*[,—-]\s*(\d{1,3})\s*(?:шт\w*|роз\w*)\W*", re.I)
+
+
 def _picked_by_digit(client, incoming, city):
     """«2» сразу после альбома с номерами на фото — это букет №2 из показанных (а не номер в каталоге).
     «Можно как 3, но на 3000» — тоже букет №3 (номер в тексте), даже если бот спрашивал что-то другое."""
@@ -699,7 +702,7 @@ def _picked_by_digit(client, incoming, city):
     after_album = bool(re.search(r"нравится|номер фото|вариант", _last_bot_text(client, ""))) or (
         bool(db.get_setting(f"album_all:{client}")) and not db.get_setting(f"lastq:{client}"))
     if not m and after_album and db.get_setting(f"roses:{client}") == "роза":
-        m = re.fullmatch(r"\W*(?:фото\s*)?([1-9]\d?)\s*[,—-]\s*\d{1,3}\s*(?:шт\w*|роз\w*)\W*", incoming or "", re.I)
+        m = _PHOTO_AND_COUNT.fullmatch(incoming or "")
     if not m and after_album:
         m = re.match(r"\W*([1-9]\d?)\s*[,.:—-]\s+(?=[^\d\s])", incoming or "")   # «3, в зелёной упаковке» сразу после фото
     # «11» после «Выберите открытку» (альбом открыток — нумерация продолжается: 11, 12…) — это выбор открытки.
@@ -4232,7 +4235,7 @@ def _rose_menu(client, city, incoming, city_new, *, promised=False, net=None, or
         re.fullmatch(r"\s*[12]\s*", incoming) and db.get_setting(f"photo_retry:{client}")
         and not db.get_setting(f"album_all:{client}")))
     more = mode and (promised or _rose_followup(incoming) or _rose_photos_requested(incoming))
-    if mode and re.fullmatch(r"\W*(?:фото\s*)?[1-9]\d?\s*[,—-]\s*\d{1,3}\s*(?:шт\w*|роз\w*)\W*", incoming, re.I):
+    if mode and _PHOTO_AND_COUNT.fullmatch(incoming):
         return
     request = incoming
     if city_new and not _rose_request(request) and not re.search(r"букет|коробк|корзин", incoming, re.I):
@@ -4709,7 +4712,7 @@ def _clarify_checkout(client,city,t):
                 db.add_message(client, "user", f"Буду сегодня в {dt:%H:%M}")
                 options = "\n".join(f"{i} — {_shop_label(a, h)}" for i, (a, h) in enumerate(shops, 1))
                 return ask(f"{PICKUP_Q_HEAD}\n{options}\nОтветьте цифрой 🌸")
-        revised = re.fullmatch(r"(?:в |к )?\d{1,2}:\d\d\s+нет,? (?:в |к )?((?:[01]?\d|2[0-3]):[0-5]\d)", answer)
+        revised = re.fullmatch(r"(?:в |к )?\d{1,2}:\d\d\s+(?:нет|ой|лучше),? (?:в |к )?((?:[01]?\d|2[0-3]):[0-5]\d)", answer)
         if revised:
             return f"в {revised[1]}"
     correction = re.fullmatch(r"(завтра|сегодня) в \d{1,2}(?::\d\d)?\s+нет,? в ((?:[01]?\d|2[0-3])(?::[0-5]\d)?)",answer)
@@ -6749,8 +6752,13 @@ def _respond(client, incoming, from_staff=False, quote=""):
         # 1) Выбрали цветок поштучно с фото (номер / «эту») — нужно количество.
         if picked and _is_piece_flower(picked[0], city) and (piece_mode or qty):
             it = picked[0]
+            # В «фото 7, 7 шт» вторая семёрка — явно указанное количество.
+            pair = _PHOTO_AND_COUNT.fullmatch(_num_words_to_digits(incoming))
             m_q = re.search(r"(\d{1,3})\s*(?:шт|штук|[а-яё]{3,})", incoming or "")
-            if m_q and int(m_q.group(1)) != int(re.sub(r"\D", "", (incoming or "").split(",")[0]) or 0):
+            if pair and int(pair[2]) > 0:
+                qty = int(pair[2])
+                db.set_setting(f"roseqty:{client}", qty)
+            elif m_q and int(m_q.group(1)) != int(re.sub(r"\D", "", (incoming or "").split(",")[0]) or 0):
                 qty = int(m_q.group(1))
                 db.set_setting(f"roseqty:{client}", qty)
             db.set_setting(f"chosen:{client}", it["code"])

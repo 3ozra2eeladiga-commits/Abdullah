@@ -114,7 +114,11 @@ def worker(mode: str, pattern: str, user_site: str):
         suite = unittest.defaultTestLoader.discover(str(ROOT / "tests"), pattern="test_*.py")
     else:
         from lab import scenarios
-        suite = scenarios.suite(pattern)
+        filt, batch, replay = json.loads(pattern)
+        suite = scenarios.suite(filt)
+        if not filt:
+            from lab import explore
+            suite.addTests(explore.suite(batch, replay))
     result = unittest.TextTestRunner(verbosity=1, resultclass=RecordResult).run(suite)
     report = {"mode": mode, "executed": result.testsRun,
               "passed": sum(x["status"] == "pass" for x in result.records),
@@ -133,7 +137,12 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--report", type=Path, help="Optional JSON report path")
     parser.add_argument("--scenario", default="", help="Only virtual scenarios containing this ID; regression tests still run")
+    parser.add_argument("--batch", type=int, default=0, help="Reproducible generated batch number")
+    parser.add_argument("--replay", action="append", default=[], help="Also run this saved synthetic ID")
     args = parser.parse_args()
+    if args.scenario and (args.replay or args.batch):
+        parser.error("Use --batch or --replay only for a full run")
+    selection = json.dumps([args.scenario, args.batch, args.replay])
     reports = []
     with tempfile.TemporaryDirectory(prefix="dana-lab-") as dirname:
         folder = Path(dirname)
@@ -147,7 +156,7 @@ def main():
             result_path.unlink(missing_ok=True)
             try:
                 run = subprocess.run([sys.executable, "-I", "-B", str(folder / "lab/run.py"),
-                                      "--worker", mode, args.scenario, site.getusersitepackages()],
+                                      "--worker", mode, selection, site.getusersitepackages()],
                                      cwd=folder, env=env, timeout=180, check=False)
                 if result_path.is_file():
                     report = json.loads(result_path.read_text(encoding="utf-8"))
@@ -160,6 +169,7 @@ def main():
             reports.append(report)
     ok = not args.scenario and all(r.get("ok") for r in reports)
     combined = {"schema": 1, "source_sha256": digest, "ok": ok,
+                "batch": None if args.scenario else args.batch, "replay": args.replay,
                 "mode": "offline, synthetic only", "reports": reports}
     if args.report:
         args.report.write_text(json.dumps(combined, ensure_ascii=False, indent=2), encoding="utf-8")

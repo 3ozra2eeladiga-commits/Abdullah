@@ -133,6 +133,19 @@ class Roses(unittest.TestCase):
         self.assertEqual(db.get_setting("chosen:"+self.c),codes[2])
         self.assertEqual(db.get_setting("roseqty:"+self.c),"15")
 
+    def test_photo_number_can_equal_quantity(self):
+        for city_index, number, phrase in ((1, 7, "фото 7, 7 шт"), (2, 3, "3, 3 шт")):
+            with self.subTest(phrase=phrase):
+                self.c = f"tgb:equal_photo_{city_index}"
+                self.start()
+                self.deliver(str(city_index))
+                code = db.get_setting("album_all:"+self.c).split(",")[number - 1]
+                text = self.deliver(phrase)[0][1]["text"]
+                self.assertEqual(db.get_setting("chosen:"+self.c), code)
+                self.assertEqual(db.get_setting("roseqty:"+self.c), str(number))
+                self.assertIn(brain.PACK_Q, text)
+                self.assertNotIn("Сколько штук", text)
+
     def test_pack_before_delivery_form(self):
         db.set_city(self.c, self.city)
         self.deliver("Нужны розы сегодня с доставкой")

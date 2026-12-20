@@ -620,7 +620,8 @@ def _active_order_guard(client, text):
             db.del_setting(f"activeq:{client}")
             sent = telegram_bot.notify_staff_wait(client, _staff_order_question(client, aq) +
                                                   "\nОтветьте клиенту в чате магазина.")
-            db.pause(client, config.HUMAN_PAUSE_HOURS)
+            if sent:
+                db.pause(client, config.HUMAN_PAUSE_HOURS)
             reply = "Передала флористу 🌸 Ответит вам здесь в ближайшее время."
             if not sent:
                 reply = "Не удалось подтвердить передачу вопроса. Пожалуйста, свяжитесь с магазином напрямую."

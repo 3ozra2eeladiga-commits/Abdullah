@@ -150,6 +150,19 @@ class PickupChanges(unittest.TestCase):
         app.deliver(self.c, "Да, пожалуйста")
         self.staff.assert_called_once()
         self.assertIn("не удалось", self.send.call_args.args[1].lower())
+        self.assertFalse(db.is_paused(self.c))
+
+    def test_question_after_failed_transfer_gets_an_answer(self):
+        self.c = "tgb:delivery_question_retry"
+        db.set_city(self.c, self.city)
+        self.active(False)
+        self.staff.return_value = []
+        app.deliver(self.c, "Покажите фото моего букета перед отправкой")
+        app.deliver(self.c, "1")
+        self.assertIn("не удалось", self.send.call_args.args[1].lower())
+        self.send.reset_mock()
+        app.deliver(self.c, "Уточните, когда будет готов букет?")
+        self.send.assert_called_once_with(self.c, app.ACTIVE_Q)
 
     def test_ambiguous_store_not_changed(self):
         self.draft()

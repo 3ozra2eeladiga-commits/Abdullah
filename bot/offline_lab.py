@@ -10,6 +10,7 @@ import sys
 import tempfile
 import time
 
+from . import lab_plan
 
 _RUNNER = Path(__file__).resolve().parents[1] / "lab" / "run.py"
 _MSK = datetime.timezone(datetime.timedelta(hours=3))
@@ -37,13 +38,16 @@ def _check_report(data):
     return sum(g["executed"] for g in groups)
 
 
-def _run_once():
+def _run_once(plan):
     with tempfile.TemporaryDirectory(prefix="flowerbot-check-") as work:
         report = Path(work) / "report.json"
         # Do not pass .env, Telegram, model credentials, proxy or the live database.
         env = {"HOME": work, "TMPDIR": work, "PATH": os.defpath, "LANG": "C.UTF-8",
                "DB_PATH": ":memory:", "PYTHON_DOTENV_DISABLED": "1", "TZ": "Europe/Moscow"}
-        cmd = [sys.executable, "-I", "-B", str(_RUNNER), "--report", str(report)]
+        cmd = [sys.executable, "-I", "-B", str(_RUNNER), "--report", str(report),
+               "--batch", str(plan.batch)]
+        for ident in plan.replay:
+            cmd.extend(["--replay", ident])
         if Path("/usr/bin/nice").is_file():
             cmd = ["/usr/bin/nice", "-n", "10", *cmd]
         with subprocess.Popen(cmd, cwd=work, env=env, start_new_session=True,
@@ -64,6 +68,9 @@ def _run_once():
             failed = [case["id"] for group in data.get("reports", [])
                       for case in group.get("cases", []) if case.get("status") != "pass"]
             _log.warning("Offline lab exit=%d, failed IDs: %r", code, failed[:8])
+        # Record failed synthetic cases before propagating a failed run.
+        plan.record(data)
+        if code:
             raise ValueError("Lab failed")
         return _check_report(data)
 
@@ -76,9 +83,11 @@ def run_hourly():
         started = time.monotonic()
         _status = "идёт проверка"
         try:
-            count = _run_once()
-            result = f"пройдено {count}/{count}"
-            _log.info("Offline lab passed: %d", count)
+            plan = lab_plan.Rotation()
+            count = _run_once(plan)
+            result = (f"пройдено {count}/{count} · серия {plan.batch + 1} · "
+                      f"вариаций {len(plan.fresh)} · повторов {len(plan.replay)}")
+            _log.info("Offline lab passed: %d, batch=%d", count, plan.batch)
         except Exception as exc:
             result = "проверка не пройдена"
             _log.error("Offline lab could not complete: %s", type(exc).__name__)

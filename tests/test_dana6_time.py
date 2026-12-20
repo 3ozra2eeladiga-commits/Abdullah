@@ -114,6 +114,17 @@ class PickupHours(unittest.TestCase):
         order = b._apply_client_state({"получение": "самовывоз"}, self.c, self.city)
         self.assertEqual(order["время"], "21:50")
 
+    def test_colloquial_correction_near_closing(self):
+        self.branch()
+        db.add_message(self.c, "user", "Сегодня")
+        for correction in ("Ой, в 21:51", "Лучше в 21:51"):
+            with self.subTest(correction=correction):
+                self.prompt(b.PICKUP_TIME_Q)
+                text = self.ask("В 21:27\n" + correction)
+                self.assertIn("21:51", text)
+                self.assertIn("до 22:00", text)
+                self.assertNotIn("21:27", text)
+
     def test_corrected_time_without_date(self):
         self.branch()
         self.prompt(b.PICKUP_TIME_Q)
