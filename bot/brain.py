@@ -2348,7 +2348,7 @@ PACK_Q = "Упаковка:"
 def _pack_options(total):
     price = _lush_price(total)
     return (f"{PACK_Q} вместе с цветами 🎀\n"
-            f"Простая ({_pack_free()}) — {_rub(total)}\n"
+            f"Простая ({_pack_free()}) — 0 ₽, с цветами {_rub(total)}\n"
             f"Пышная (+{_rub(price)}) — {_rub(total + price)}\n"
             "Какая подойдёт — простая или пышная?")
 
@@ -3503,14 +3503,24 @@ def _rub(n):
 def _order_summary(o):
     """Итог для клиента. Один товар — одна строка, блоки разделены пустой строкой."""
     items = []
-    for it in o.get("товары") or []:
+    goods = o.get("товары") or []
+    for pos, it in enumerate(goods):
         name = str(it.get("название") or "").strip()
+        # Объединяем только две полностью одинаковые позиции в отображении.
+        if (name and it.get("код") and it.get("кол-во") == 1
+                and type(it.get("сумма")) is int and it["сумма"] > 0
+                and it.get("цена_за_шт") == it["сумма"] and goods.count(it) == 2):
+            if goods.index(it) == pos:
+                items.append(f"✦ {name} × 2 — {_rub(2 * it['сумма'])}")
+            continue
         qty = it.get("кол-во") or 1
         try:
             q = f" × {qty}" if int(qty) > 1 else ""
         except (TypeError, ValueError):
             q = ""
         items.append(f"✦ {name}{q}")
+    if o.get("_упаковка_выбрана") and o.get("упаковка") == f"бесплатная ({_pack_free()})":
+        items.append(f"Упаковка ({_pack_free()}) — 0 ₽")
     try:
         extra = int(o.get("доплата") or 0)
     except (TypeError, ValueError):
@@ -4533,7 +4543,9 @@ def _clarify_checkout(client,city,t):
             return "на "+dot
     if re.fullmatch(r"(?:0?[1-9]|1\d|2[0-3])\.(?:0[1-9]|1[0-2])",answer):
         db.set_setting(f"dot_time:{client}",answer)
-        return ask(f"Уточните, это дата {answer} или время {answer.replace('.',':')}? Напишите «дата» или «время».")
+        day, month = map(int, answer.split("."))
+        months = "января февраля марта апреля мая июня июля августа сентября октября ноября декабря".split()
+        return ask(f"Уточните, это дата {day} {months[month-1]} или время {answer.replace('.',':')}? Напишите «дата» или «время».")
     if re.fullmatch(r"(?:в |на )?следующую пятницу",answer):
         today = datetime.datetime.now(_MSK).date()
         day = today + datetime.timedelta(days=(4-today.weekday())%7 or 7)

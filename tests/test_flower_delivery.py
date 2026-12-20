@@ -112,6 +112,29 @@ class Delivery(unittest.TestCase):
             for t in ("букет 891 ₽","букет 891 роза","букет на 891", "букет 3"):
                 self.assertFalse(b._picked_by_number(t,PYT,c))
 
+    def test_two_matching_bouquets_in_summary(self):
+        item = {"код":"abc123","название":"Букет роз","кол-во":1,"цена_за_шт":1500,"сумма":1500}
+        order = {"товары":[item,item.copy()],"сумма_товаров":3000}
+        text = b._order_summary(order)
+        self.assertIn("✦ Букет роз × 2 — 3 000 ₽", text)
+        self.assertEqual(text.count("✦"),1)
+        self.assertEqual(len(order["товары"]),2)
+        order["товары"][1]["код"]="abc124"
+        self.assertEqual(b._order_summary(order).count("✦"),2)
+
+    def test_free_wrap_visible(self):
+        self.assertIn("— 0 ₽, с цветами 1 500 ₽", b._pack_options(1500).splitlines()[1])
+        order = {"товары":[], "упаковка":"бесплатная ("+b._pack_free()+")", "_упаковка_выбрана":True}
+        self.assertIn("— 0 ₽", b._order_summary(order))
+        order["упаковка"]="пышная"
+        self.assertNotIn("— 0 ₽", b._order_summary(order))
+
+    def test_ambiguous_dot_names_month(self):
+        reply = b.respond(self.client,"15.10")
+        self.assertIn("15 октября", reply.text)
+        self.assertIn("15:10", reply.text)
+        self.assertFalse(db.get_setting("winok:"+self.client))
+
     def test_cart(self):
         o = {"товары":[{"название":"Антуриум, роза, нобилис и др."},{"название":"Открытка «Поздравляю»"}],
              "получение":"доставка", "дата":"сегодня", "время":"с 20:00 до 22:00", "адрес":"ул. Примерная, 1",
