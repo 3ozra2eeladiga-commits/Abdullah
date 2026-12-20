@@ -19,7 +19,7 @@ from waitress import serve
 
 from . import brain, config, db, images, instagram, llm, payments, telegram_bot
 from .catalog import SOURCES, catalog
-from . import delivery_quote
+from . import delivery_quote, offline_lab
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 log = logging.getLogger("flowerbot")
@@ -3052,7 +3052,8 @@ def health():
         f"{city} {sum(bool(images.cached_rose(it)) for it in items)}/{len(items)}"
         for city in catalog.city_names for items in [_rose_items(city)])
     diag = "".join(f"\n{k}: {v}" for k, v in llm.DIAG.items())
-    return f"Бот работает. Версия: {VERSION}\nТоваров в каталоге — {by_city}{diag}"
+    lab = f"\nЛаборатория Даны без ИИ: {offline_lab.status()}" if sys.platform == "linux" else ""
+    return f"Бот работает. Версия: {VERSION}\nТоваров в каталоге — {by_city}{diag}{lab}"
 
 
 def _disable_windows_quick_edit():
@@ -3181,6 +3182,8 @@ def main():
     threading.Thread(target=_daily_loop, daemon=True).start()
     threading.Thread(target=_catalog_watch_loop, daemon=True).start()
     threading.Thread(target=qa_resume_after_restart, daemon=True).start()
+    if sys.platform == "linux":
+        threading.Thread(target=offline_lab.run_hourly, name="offline-lab", daemon=True).start()
     telegram_bot.start(deliver_debounced, on_check, on_photo=on_client_photo, on_photo_button=on_photo_button, on_more=on_more,
                        on_pay=on_pay, on_report=on_report, on_show=on_show, on_cards=on_cards, counts=staff_counts, on_delivered=on_delivered,
                        on_fare=lambda cq: delivery_quote.handle(cq, _client_locks, _send_text, _resume_total_search),
