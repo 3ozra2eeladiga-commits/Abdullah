@@ -1494,6 +1494,12 @@ def _fix_time_answer(client, text, last_q=""):
         t = re.sub(r"(?:сегодня\s+)?через\s+(?:(?:\d+|" + "|".join(_REL_NUM) + r")\s*)?(?:час\w*|минут\w*|полчаса)",
                    f"{word}к {rel:%H:%M}", t, count=1, flags=re.I)
         return t
+    # «В 9 вечера» не должно превратиться в «в 09:00 вечера» при подстановке минут.
+    if not _time_span(t) and not db.get_setting(f"cardstep:{client}"):
+        t = re.sub(r"(?<![:.])\b(0?[1-9]|1[01])(?:[:.]([0-5]\d))?\s+вечера\b",
+                   lambda m: f"{int(m[1])+12}:{m[2] or '00'}", t, flags=re.I)
+        if t != (text or "").strip():
+            return t
     hist = db.history(client, 6)
     last_bot = last_q or next((m["content"] for m in reversed(hist) if m["role"] == "assistant"), "")
     # «к 14» — это 14:00 (не переспрашиваем «14:00 или 14:30?»)
@@ -1838,7 +1844,7 @@ def _has_client_time(messages, city, order, pickup=False):
         return True
     if order.get("_ждём_интервал") and not pickup:
         return False
-    value = _latest_time(messages)
+    value = _pickup_time(messages) if pickup else _latest_time(messages)
     span = _time_span(value)
     return bool(value) if pickup else bool(span and not _span_error(span, city))
 
@@ -2126,6 +2132,41 @@ def _phone_digits(s):
 
 
 _MSK = datetime.timezone(datetime.timedelta(hours=3))
+
+
+def _pickup_time(users):
+    """После смены доставки на самовывоз время курьера больше не подходит."""
+    start = 0
+    delivery = False
+    for i, t in enumerate(users):
+        if _pickup_from_messages([t]):
+            if delivery:
+                start = i
+            delivery = False
+        elif re.search(r"доставк[ауи]|привезти", t, re.I):
+            delivery = True
+    return _latest_time(users[start:])
+
+
+def _pickup_schedule_question(client, city, incoming, selecting=False):
+    """Проверяем самовывоз до перехода к открытке и контактам."""
+    users = [m["content"] for m in db.history(client, 1000) if m["role"] == "user"]
+    day = _latest_date(users)
+    tm = _latest_time([incoming])
+    if not tm and not selecting and (not _latest_date([incoming]) or "?" in incoming):
+        return ""
+    if not tm:
+        tm = _pickup_time(users)
+    if not tm:
+        return PICKUP_TIME_Q if day else "На какую дату и к какому времени подготовить букет для самовывоза? 🌸"
+    passed = _time_already_passed("сегодня", tm)
+    if not day:
+        note = f"Сегодня {tm} уже прошло 🌸 " if passed else ""
+        return f"{note}На какую дату подготовить букет для самовывоза к {tm}?"
+    if passed and _resolve_date(day) == datetime.datetime.now(_MSK).date():
+        return f"Сегодня {tm} уже прошло 🌸 Выберите более позднее время или другую дату. Во сколько заберёте букет?"
+    shop = db.get_setting(f"pickup_shop:{client}") or ""
+    return _closed_hours_msg(_hour_from_text(tm), city, tm, True, shop)
 
 
 def _time_already_passed(date_s, time_s):
@@ -2593,7 +2634,7 @@ def _order_missing(o, client_text):
         return "На какую дату нужен букет? 📅"
     pickup = o["получение"] == "самовывоз"
     tm = str(o.get("время") or "")
-    stated = _latest_time(cl.splitlines())
+    stated = _pickup_time(cl.splitlines()) if pickup else _latest_time(cl.splitlines())
     delegated = not pickup and (o.get("_время_у_получателя") or o.get("_время_уточнит_флорист"))
     if not _meaningful(tm):
         return PICKUP_TIME_Q if pickup else TIME_Q
@@ -2884,7 +2925,7 @@ def _apply_client_state(order, client, city):
         order["дата"] = "сегодня"
         order["время"] = "как можно скорее" if order.get("получение") == "самовывоз" else URGENT_TIME
     elif order.get("получение") == "самовывоз":
-        order["время"] = latest_t
+        order["время"] = _pickup_time(user_msgs)
     else:
         order["время"] = latest_t if _time_span(latest_t) and not order.get("_ждём_интервал") else ""
     ct_ = _contacts(client)
@@ -5088,6 +5129,14 @@ def _respond(client, incoming, from_staff=False, quote=""):
     if not from_staff and not db.get_setting(f"cardstep:{client}") and _latest_time([incoming]) \
             and not SOON_RE.search(incoming or "") and not re.search(r"как можно|срочно|скорее|быстрее", incoming or "", re.I):
         db.del_setting(f"asap:{client}")
+    if (not from_staff and city and not picked and not addons and not db.get_setting(f"cardstep:{client}")
+            and not db.get_setting(f"asap:{client}") and _is_pickup(client)
+            and not _last_bot_text(client, last_q).startswith(PICKUP_Q_HEAD)):
+        question = _pickup_schedule_question(client, city, incoming)
+        if question:
+            db.set_setting(f"lastq:{client}", question)
+            db.add_message(client, "assistant", question)
+            return Reply(text=question, city=city)
     # Вариант 1 подтверждает только интервал. Поддерживаем и старые кнопки открытого диалога.
     span = None
     if not from_staff and not _is_pickup(client) and not db.get_setting(f"cardstep:{client}"):
@@ -5792,6 +5841,7 @@ def _respond(client, incoming, from_staff=False, quote=""):
     # Ответ на «Из какого магазина заберёте? 1 — … 2 — …»: цифра или улица.
     lbt = _last_bot_text(client, last_q)
     shops_all = _pickup_shops(city) if not from_staff and _is_pickup(client) and not db.get_setting(f"pickup_shop:{client}") else []
+    pickup_pending = db.get_pending_order(client) if shops_all else None
     # «Ближайший — Украинская, 47. Верно?» → «Да» — это выбор магазина (иначе бот снова спросит магазин).
     if shops_all and not lbt.startswith(PICKUP_Q_HEAD) and CONFIRM_YES_RE.search(incoming or "") \
             and not CORRECTION_RE.search(incoming or "") and _shop_in(lbt, shops_all):
@@ -5819,6 +5869,15 @@ def _respond(client, incoming, from_staff=False, quote=""):
             db.clear_pending_order(client)
             incoming = "Магазин для самовывоза выбран, продолжаем оформление."
             card_done = True
+    if (shops_all and db.get_setting(f"pickup_shop:{client}") and not db.get_setting(f"asap:{client}")):
+        question = _pickup_schedule_question(client, city, original_incoming, selecting=True)
+        if question:
+            if pickup_pending:
+                pickup_pending.update(адрес=db.get_setting(f"pickup_shop:{client}"), _магазин_выбран=True)
+                db.set_pending_order(client, pickup_pending)
+            db.set_setting(f"lastq:{client}", question)
+            db.add_message(client, "assistant", question)
+            return Reply(text=question, city=city)
     # Ответ на вопрос об упаковке («обычная» / «пышная») — запоминаем и сразу дальше: итог или недостающее.
     if not from_staff and not card_done and last_q.startswith(PACK_Q):
         lush = re.search(r"пышн|красив|нарядн|\bда\b|дорог|интересн|поинтерес|покрасив|получше", incoming or "", re.I)

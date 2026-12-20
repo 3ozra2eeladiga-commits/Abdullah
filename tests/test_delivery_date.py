@@ -92,3 +92,125 @@ class DeliveryDate(unittest.TestCase):
         self.assertIn("прошло", self.say("да"))
         self.assertFalse(db.get_setting("winok:"+self.c))
         self.assertNotIn("Доставка с 08:59 до 09:59", [m["content"] for m in db.history(self.c, 10)])
+
+
+class PickupDate(unittest.TestCase):
+    def setUp(self):
+        self.c = "tg:pickup_" + self._testMethodName
+        now = b.datetime.datetime(2026, 12, 20, 18, 15, tzinfo=b._MSK)
+        clock = self.enterContext(patch.object(b.datetime, "datetime", wraps=b.datetime.datetime))
+        clock.now.return_value = now
+        self.enterContext(patch.object(b.llm, "complete", return_value="Открытку добавим?"))
+        db.set_city(self.c, "Пятигорск")
+        db.add_message(self.c, "user", "Самовывоз")
+        db.add_message(self.c, "assistant", b.PICKUP_Q_HEAD)
+        db.set_setting("lastq:"+self.c, b.PICKUP_Q_HEAD)
+
+    def say(self, text):
+        return b.respond(self.c, text).text
+
+    def test_shop_first(self):
+        reply = self.say("1")
+        self.assertIn("Орджоникидзе", db.get_setting("pickup_shop:"+self.c))
+        self.assertIn("дату", reply)
+        self.assertIn("времени", reply)
+
+    def test_past_without_date(self):
+        self.say("1")
+        reply = self.say("9:30")
+        self.assertIn("09:30 уже прошло", reply)
+        self.assertIn("дату", reply)
+        self.assertNotIn("открытку", reply.lower())
+        self.assertIn("позднее", self.say("сегодня"))
+        self.assertNotIn("прошло", self.say("19:30"))
+
+    def test_future_without_date(self):
+        self.say("2")
+        reply = self.say("19:30")
+        self.assertIn("дату", reply)
+        self.assertNotIn("прошло", reply)
+
+    def test_tomorrow(self):
+        self.say("1")
+        reply = self.say("завтра в 9:30")
+        self.assertNotIn("прошло", reply)
+        self.assertNotIn("дату", reply)
+        self.assertNotIn("интервал", reply)
+
+    def test_followup_date_and_summary(self):
+        self.say("1")
+        self.say("9:30")
+        self.assertIn("прошло", self.say("9:30"))
+        self.assertNotIn("прошло", self.say("завтра"))
+        order = b._apply_client_state({"получение": "самовывоз"}, self.c, "Пятигорск")
+        self.assertEqual(order["дата"], "завтра")
+        self.assertEqual(order["время"], "09:30")
+        self.assertIn("Орджоникидзе", order["адрес"])
+
+    def test_shop_hours(self):
+        self.say("2")
+        self.assertIn("08:00", self.say("завтра в 07:30"))
+        self.assertNotIn("доступен с", self.say("08:00"))
+
+    def test_first_shop_opens_earlier(self):
+        self.say("1")
+        self.assertNotIn("доступен с", self.say("завтра в 07:30"))
+
+    def test_date_changed(self):
+        self.say("2")
+        self.say("завтра в 09:30")
+        self.assertIn("прошло", self.say("нет, сегодня"))
+        self.say("19:30")
+        order = b._apply_client_state({"получение": "самовывоз"}, self.c, "Пятигорск")
+        self.assertEqual((order["дата"], order["время"]), ("сегодня", "19:30"))
+
+    def test_evening(self):
+        self.say("1")
+        reply = self.say("сегодня в 9 вечера")
+        self.assertNotIn("прошло", reply)
+        order = b._apply_client_state({"получение": "самовывоз"}, self.c, "Пятигорск")
+        self.assertEqual(order["время"], "21:00")
+
+    def test_switch_from_delivery(self):
+        db.add_message(self.c, "user", "Доставка завтра с 12 до 13")
+        db.add_message(self.c, "user", "Нет, самовывоз")
+        self.assertIn("времени", self.say("1"))
+        order = b._apply_client_state({"получение": "самовывоз"}, self.c, "Пятигорск")
+        self.assertFalse(order.get("время"))
+
+    def test_both_modes_in_both_cities(self):
+        for city in ("Пятигорск", "Минеральные Воды"):
+            for mode in ("самовывоз", "доставка"):
+                for day in ("", "сегодня", "завтра"):
+                    for clock in ("9:30", "в 9", "в 9 утра", "в 9 вечера", "в 9:30 вечера"):
+                        with self.subTest(city=city, mode=mode, day=day, clock=clock):
+                            c = f"tg:matrix_{city}_{mode}_{day}_{clock}"
+                            db.set_city(c, city)
+                            db.add_message(c, "user", mode)
+                            db.add_message(c, "assistant", b.PICKUP_TIME_Q if mode == "самовывоз" else b.TIME_Q)
+                            reply = b.respond(c, (day + " " + clock).strip())
+                            text = reply.text.lower()
+                            evening = "вечера" in clock
+                            if not day:
+                                self.assertIn("дату", text)
+                            if day != "завтра" and not evening:
+                                self.assertIn("прошло", text)
+                            else:
+                                self.assertNotIn("прошло", text)
+                            if not day or (day == "сегодня" and not evening):
+                                self.assertNotIn("открытку", text)
+                                self.assertFalse(reply.order)
+                                self.assertFalse(db.get_setting("winq:"+c))
+                            elif mode == "доставка":
+                                self.assertIn("предлагаю доставку", text)
+                            else:
+                                self.assertNotIn("интервал", text)
+
+    def test_pending_order_survives_shop_choice(self):
+        db.set_pending_order(self.c, {"получение": "самовывоз", "город": "Пятигорск",
+                                      "товары": [{"название": "Роза", "кол-во": 40}]})
+        self.assertIn("дату", self.say("2"))
+        order = db.get_pending_order(self.c)
+        self.assertEqual(order["товары"][0]["кол-во"], 40)
+        self.assertIn("Украинская", order["адрес"])
+        self.assertIn("прошло", self.say("9:30"))
