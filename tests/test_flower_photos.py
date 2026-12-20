@@ -49,6 +49,37 @@ class Photos(unittest.TestCase):
         app.deliver(self.c,text)
         return self.events
 
+    def _urgent_album(self, previous=False, greeting="Привет"):
+        self.c += "_fresh"
+        if previous:
+            db.set_setting(f"roseqty:{self.c}", "25")
+            db.set_setting(f"fl:{self.c}", "роза")
+        with patch.object(brain, "_closed_now_note", return_value=""), \
+                patch.object(brain.llm, "complete", return_value="") as ai:
+            self.deliver(greeting)
+            self.deliver("Энергетик")
+            self.assertEqual(db.get_setting(f"lastq:{self.c}"), brain.DATE_ONLY_Q)
+            ai.reset_mock()
+            events = self.deliver("В ближайшее время")
+            self.assertEqual([k for k, _ in events].count("sendMediaGroup"), 1)
+            self.assertNotIn("25 роз", " ".join(v.get("text", "") for _, v in events))
+            self.assertFalse(db.get_setting(f"roseqty:{self.c}"))
+            self.assertTrue(db.get_setting(f"asap:{self.c}"))
+            ai.assert_not_called()
+
+    def test_urgent_date_keeps_current_budget(self):
+        self._urgent_album(greeting="Привет, нужен букет до 2000 рублей")
+        media = next(v["media"] for k, v in self.events if k == "sendMediaGroup")
+        allowed = {it["images"][0] for it in self.items if it["price"] <= 2000}
+        self.assertTrue(media)
+        self.assertTrue(all(x["media"] in allowed for x in media))
+
+    def test_urgent_date_album_without_ai(self):
+        self._urgent_album()
+
+    def test_urgent_date_ignores_old_roses(self):
+        self._urgent_album(previous=True)
+
     def test_screenshot(self):
         events = self.deliver("На 2000р что-то есть?")
         self.assertEqual([e[0] for e in events],["sendMediaGroup","sendMessage"])

@@ -4720,7 +4720,7 @@ def _respond(client, incoming, from_staff=False, quote=""):
             db.set_setting(f"delivery_town:{client}", catalog.nearby_town(incoming, city))
             if menu:
                 # Номера старого альбома не относятся к новому меню городов.
-                for k in ("album_all", "shown", "photo_batch", "photo_retry", "cards_shown", "roses", "rosebq", "rose_limit", "rose_colors", "rose_length", "rose_except", "rose_options"):
+                for k in ("album_all", "shown", "photo_batch", "photo_retry", "cards_shown", "roses", "roseqty", "fl", "rosebq", "rose_limit", "rose_colors", "rose_length", "rose_except", "rose_options"):
                     db.del_setting(f"{k}:{client}")
                 if re.fullmatch(r"\W*(?:[12]|один|одна|два|первый|второй)\W*", incoming, re.I):
                     content = detect = incoming = city
@@ -5578,8 +5578,14 @@ def _respond(client, incoming, from_staff=False, quote=""):
                         db.del_setting(f"lastq:{client}")
                     db.add_message(client, "assistant", text)
                     return Reply(text=text, city=city)
+    # Для короткого ответа на вопрос о дате подборку строит каталог.
+    # Не ждём извлечения данных заказа и генерации текста перед отправкой фото.
+    urgent_album = (not from_staff and city and not quote and last_q == DATE_ONLY_Q
+                    and db.get_setting(f"anketa_date:{client}")
+                    and incoming == "сегодня, как можно скорее"
+                    and not db.get_setting(f"chosen:{client}") and not db.get_pending_order(client))
     # Всё, что клиент сообщил (в любом порядке), копим в черновике заказа — чтобы потом НИЧЕГО не переспрашивать.
-    if not from_staff and city and any(m["role"] == "assistant" for m in db.history(client, 6)):
+    if not urgent_album and not from_staff and city and any(m["role"] == "assistant" for m in db.history(client, 6)):
         _update_draft(client, city, incoming,
                       " ".join(m["content"] for m in db.history(client) if m["role"] == "user"))
     # Клиент прислал номер без нескольких цифр (8990019) — сразу просим полный, а не гадаем, чей он.
@@ -6283,7 +6289,8 @@ def _respond(client, incoming, from_staff=False, quote=""):
             return Reply(text=text, city=city, staff_note=f"💬 Клиент пишет, пока ждёт подтверждения заявки: «{incoming}»")
         return Reply(text="", city=city, staff_note=f"💬 Клиент пишет, пока ждёт подтверждения заявки: «{incoming}»")
     # Один клиент не может «съесть» деньги на ИИ: больше N ответов ИИ за сутки без заказа — дальше флорист.
-    if not from_staff and not client.startswith("tg:"):
+    catalog_only = urgent_album and after_anketa
+    if not catalog_only and not from_staff and not client.startswith("tg:"):
         key = f"aicalls:{client}:{datetime.datetime.now(_MSK):%Y-%m-%d}"
         n_ai = int(db.get_setting(key) or 0) + 1
         db.set_setting(key, n_ai)
@@ -6294,9 +6301,12 @@ def _respond(client, incoming, from_staff=False, quote=""):
                               "она напишет вам здесь. Бот пока не отвечает.",
                               f"🚫 Бот остановил переписку: больше {config.AI_REPLIES_PER_CLIENT} ответов ИИ клиенту за сутки "
                               "без заказа (бережём деньги на ИИ). Ответьте клиенту сами.")
-    raw = llm.complete(system_prompt(history, city, picked, flower_block + up_block + addon_block, size_change,
-                                     known=None if from_staff else _known_order(client)),
-                       _merge_roles(history))
+    if catalog_only:
+        raw = "Поняла, нужно как можно скорее 🌸"
+    else:
+        raw = llm.complete(system_prompt(history, city, picked, flower_block + up_block + addon_block, size_change,
+                                         known=None if from_staff else _known_order(client)),
+                           _merge_roles(history))
     # ИИ распознал грубость, которую не поймал список слов («ваши цветы мусор», «вы бездари») — тот же порядок.
     if not from_staff and re.search(r"\[\s*ГРУБО\s*\]", raw or "", re.I):
         return _rude_reply(client, incoming, city)
