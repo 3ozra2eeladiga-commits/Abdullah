@@ -14,6 +14,47 @@ def bouquet(i, price):
 
 
 class Photos(unittest.TestCase):
+    def test_returning_greeting(self):
+        self.assertIn("Я Дана", self.dialogue("Привет!"))
+        self.assertEqual(db.get_setting("album_all:"+self.c), self.old)
+        self.assertEqual(db.get_city(self.c), self.city)
+
+    def test_greeting_during_order(self):
+        code = self.items[0]["code"]
+        db.set_setting("chosen:"+self.c,code)
+        db.set_setting("lastq:"+self.c,"Сколько штук собрать?")
+        self.assertIn("Сколько штук собрать?",self.dialogue("Привет"))
+        self.assertEqual(db.get_setting("chosen:"+self.c),code)
+        self.assertEqual(db.get_setting("lastq:"+self.c),"Сколько штук собрать?")
+
+    def test_intro_closed(self):
+        self.c += "_night"
+        note = "Сейчас магазины закрыты 🌙\n1 — оформить заказ на завтра\n2 — напишу позже"
+        with patch.object(brain,"_closed_now_note",return_value=note):
+            reply=brain.respond(self.c,"Привет")
+        self.assertIn(note,reply.text)
+        self.assertIn("Я Дана",reply.text)
+        self.assertFalse(brain.CITY_QUESTION.search(reply.text))
+
+    def test_short_intro_with_city(self):
+        self.c += "_known"
+        db.set_city(self.c,self.city)
+        reply = self.dialogue("Привет")
+        self.assertIn("Я Дана, онлайн-помощник магазина",reply)
+        self.assertIn("Какие цветы ищете?",reply)
+        self.assertFalse(brain.CITY_QUESTION.search(reply))
+
+    def test_short_intro_without_city(self):
+        for greeting in ("Привет", "Здравствуйте!", "Добрый вечер"):
+            self.c += "_new"
+            reply = self.dialogue(greeting)
+            self.assertIn("Я Дана, онлайн-помощник магазина",reply)
+            self.assertIn("город и дату",reply)
+            self.assertIn("1 — Пятигорск",reply)
+            self.assertEqual(reply.count("Я Дана"),1)
+            self.dialogue("1")
+            self.assertEqual(db.get_city(self.c),self.city)
+
     def test_unconfirmed_handoff_can_retry_during_pause(self):
         db.pause(self.c,1)
         with patch.object(tg,"notify_staff_wait",return_value=[("1",1)]) as staff:

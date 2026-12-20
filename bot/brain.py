@@ -1078,6 +1078,16 @@ def _set_night_target():
     return day.strftime("%d.%m")
 
 
+_SHORT_HELLO = re.compile(
+    r"\W*(?:привет(?:ик)?|здравствуй(?:те)?|добрый (?:вечер|день)|доброе утро|доброго дня|салам|шалом|shalom|hello|hi)\W*", re.I)
+
+
+def _intro(t):
+    greeting = (GREET_REPLY(t) or "Здравствуйте!").removesuffix(" 🌸")
+    who = f"Я {config.FLORIST_NAME}, онлайн-помощник" if config.FLORIST_NAME else "Я онлайн-помощник"
+    return f"{greeting} {who} магазина 🌿"
+
+
 def _anketa(incoming, city):
     """Приветствие + минимум вопросов: город (с какого сайта показывать) и когда нужны цветы. Остальное
     (доставка, адрес, имена, телефоны) — после выбора букета. Очень коротко."""
@@ -1087,16 +1097,19 @@ def _anketa(incoming, city):
     who = f"Я {config.FLORIST_NAME}, онлайн-помощник" if config.FLORIST_NAME else "Я онлайн-помощник"
     shop = f" {config.SHOP_NAME}" if config.SHOP_NAME else ""
     head = f"Здравствуйте! 🌸 {who}{shop}."
+    if _SHORT_HELLO.fullmatch(t):
+        intro = _intro(t)
+        if city:
+            return f"{intro}\nКакие цветы ищете?"
+        opts = "\n".join(f"{i} — {n}" for i, n in enumerate(catalog.city_names, 1))
+        return (f"{intro}\nПодскажите город и дату, я сразу пришлю варианты ❤️\n"
+                f"{opts}\n{len(catalog.city_names)+1} — другое (напишите город или посёлок)")
     # Первая строка — приветствие, дальше — ОДИН понятный вопрос с примером ответа.
     if not city:
         if not has_date and re.fullmatch(
                 r"\W*(?:(?:здравствуйте|привет|добрый день|добрый вечер)\W+)?"
                 r"(?:я )?(?:хочу|можно|хотел[аи]? бы) заказать (?:цветы|букет)\W*", t, re.I):
-            return f"Здравствуйте! {who} магазина 🌿\nПодскажите город и дату, я сразу пришлю варианты ❤️"
-        if re.fullmatch(r"\W*(?:привет(?:ик)?|здравствуй(?:те)?|добрый (?:вечер|день)|доброе утро|доброго дня|салам|шалом|hello|hi)\W*", t, re.I):
-            opts = "\n".join(f"{i} — {n}" for i, n in enumerate(catalog.city_names, 1))
-            return (f"{GREET_REPLY(t) or 'Здравствуйте! 🌸'} {SHORT_CITY} Ответьте цифрой:\n"
-                    f"{opts}\n{len(catalog.city_names)+1} — другое (напишите город или посёлок)")
+            return f"{_intro(t)}\nПодскажите город и дату, я сразу пришлю варианты ❤️"
         opts = "\n".join(f"{i} — {n}" for i, n in enumerate(catalog.city_names, 1))
         if has_date:
             return (f"{head}\nВ какой город нужны цветы? Ответьте цифрой:\n{opts}\n"
@@ -1105,8 +1118,6 @@ def _anketa(incoming, city):
         n_other = len(catalog.city_names) + 1
         return (f"{head}\nНа какую дату и в какой город нужен букет?\n{opts}\n"
                 f"{n_other} — другое (напишите ваш город или посёлок)\nНапример: «завтра, 1»")
-    if re.fullmatch(r"\W*(?:привет(?:ик)?|здравствуй(?:те)?|добрый (?:вечер|день)|доброе утро|доброго дня|салам|шалом|hello|hi)\W*", t, re.I):
-        return f"{GREET_REPLY(t) or 'Здравствуйте! 🌸'} Какие цветы ищете?"
     if not has_date:
         return f"{head}\nНа какой день нужны цветы? Например: завтра"
     return f"{head}\nВот варианты 🌸 Какой нравится?"
@@ -4650,11 +4661,28 @@ def _respond_flow(client, incoming, from_staff=False, quote=""):
             db.add_message(client,"user",incoming)
             db.add_message(client,"assistant",text)
             return Reply(text=text,city=old)
-        if not old and re.fullmatch(r"\W*(?:шалом|shalom)\W*", incoming, re.I):
-            text = _anketa("Шалом", None)
+        if _SHORT_HELLO.fullmatch(incoming) and not db.get_pending_order(client):
+            last = db.get_setting(f"lastq:{client}") or ""
+            chosen = db.get_setting(f"chosen:{client}")
+            if chosen and not last:
+                return _respond(client, incoming, from_staff, quote)
+            if not client.startswith("tg:") and not (client.startswith("tgb:") and
+                    config.is_staff(int(client[4:]) if client[4:].lstrip("-").isdigit() else 0)):
+                stop = _abuse_check(client, old)
+                if stop:
+                    return stop
+            note = "" if last else _closed_now_note(client, old)
+            if note:
+                db.set_setting(f"lastq:{client}",note)
+            if last and not CITY_QUESTION.search(last):
+                text = f"{_intro(incoming)}\n{last}"
+            elif note:
+                text = f"{_intro(incoming)}\n{note}"
+            else:
+                text = _anketa(incoming, old)
             db.add_message(client, "user", incoming)
             db.add_message(client, "assistant", text)
-            return Reply(text=text, city=None)
+            return Reply(text=text, city=old)
         if (not db.get_pending_order(client) and not db.get_setting(f"chosen:{client}")
                 and re.fullmatch(r"\W*(?:(?:здравствуйте|добрый день|добрый вечер|привет)\W+)?"
                                  r"(?:мне )?(?:нужно|надо|хочу|можно|нужны) (?:оформить |сделать )?"
