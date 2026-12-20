@@ -259,6 +259,29 @@ class MariaReplies(unittest.TestCase):
                 self.assertIn(msg,card)
                 self.assertFalse(self.events)
 
+    def test_repeat_yes_during_review(self):
+        oid = db.save_order(self.c, {"дата":"завтра"})
+        db.set_setting("active_order:"+self.c, str(oid))
+        db.set_setting("ocheck:"+self.c, str(oid))
+        db.set_setting(f"ostatus:{oid}", "check")
+        with patch.object(db, "save_order") as save, patch.object(tg, "notify_staff_order") as notify:
+            for answer in ("Да", "да!"):
+                events = self.deliver(answer)
+                self.assertEqual(len(events), 1)
+                self.assertIn(f"№{db.order_no(oid)} (на {db.order_day(oid)})", events[0][1]["text"])
+            self.assertFalse(self.deliver("ок"))
+            save.assert_not_called()
+            notify.assert_not_called()
+
+    def test_repeat_yes_no_foreign_or_unrelated_number(self):
+        oid = db.save_order("other", {})
+        db.set_setting("active_order:"+self.c, str(oid))
+        db.set_setting("ocheck:"+self.c, str(oid))
+        db.set_setting(f"ostatus:{oid}", "check")
+        self.assertFalse(self.deliver("да"))
+        db.set_setting("active_order:"+self.c, str(db.save_order(self.c, {})))
+        self.assertFalse(self.deliver("да"))
+
     def test_change_pending(self):
         oid=db.save_order(self.c,{})
         db.set_setting("active_order:"+self.c,str(oid))

@@ -464,6 +464,15 @@ def _active_order_guard(client, text):
     if ACK_RE.fullmatch(t):                          # «ага», «спасибо», смайлик — новый диалог не начинаем
         if re.search(r"спасибо|спс|благодар", t, re.I):
             _send_text(client, "Вам спасибо 🌸")
+        elif (re.fullmatch(r"да[.!]*", t, re.I) and oid.isdigit()
+              and db.get_setting(f"ocheck:{client}") == oid
+              and db.get_setting(f"ostatus:{oid}") == "check"
+              and not db.get_setting(f"activeq:{client}")):
+            row = db.get_order(int(oid))
+            if row and row[0] == client:
+                number = db.order_no(int(oid))
+                day = db.order_day(int(oid))
+                _send_text(client, f"Заявка №{number} (на {day}) уже записана 🌸 Ждём подтверждения флориста.")
         db.add_message(client, "user", t)
         return True
     aq = db.get_setting(f"activeq:{client}")
