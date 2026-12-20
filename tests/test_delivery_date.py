@@ -54,6 +54,26 @@ class DeliveryDate(unittest.TestCase):
         self.assertFalse(db.get_setting("winok:"+self.c))
         self.assertIn("с 09:00 до 11:00", self.say("завтра"))
 
+    def test_short_interval_requires_consent(self):
+        self.prepare("Доставка завтра")
+        reply = self.say("с 12 до 12:30")
+        self.assertIn("один час", reply)
+        self.assertIn("с 12:00 до 13:00", reply)
+        self.assertFalse(db.get_setting("winok:"+self.c))
+        self.say("да")
+        self.assertEqual(db.get_setting("winok:"+self.c), "с 12:00 до 13:00")
+
+    def test_short_interval_at_closing_can_be_declined(self):
+        self.prepare("Доставка завтра")
+        self.assertIn("с 21:00 до 22:00", self.say("с 21:40 до 22:00"))
+        self.say("2")
+        self.assertFalse(db.get_setting("winq:"+self.c))
+        self.assertFalse(db.get_setting("winok:"+self.c))
+
+    def test_short_interval_not_backdated(self):
+        self.prepare("Доставка сегодня")
+        self.assertIn("с 18:10 до 19:10", self.say("с 18:10 до 18:30"))
+
     def test_started_window(self):
         self.prepare("Доставка сегодня")
         self.assertNotIn("Предлагаю доставку", self.say("18:20"))

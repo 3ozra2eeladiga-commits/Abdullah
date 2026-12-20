@@ -5252,11 +5252,18 @@ def _respond(client, incoming, from_staff=False, quote=""):
             return today and window and window[0] < now.hour * 60 + now.minute
 
         offer = ""
+        short_window = False
         if span and city:
             error = _span_error(span, city)
             a, z = _shop_hours(city)
             start, end = max(span[0], a*60), min(span[1], z*60)
-            if error and end - start >= config.WINDOW_HOURS * 60:
+            minimum = config.WINDOW_HOURS * 60
+            short_window = 0 < span[1] - span[0] < minimum
+            if short_window and (z-a)*60 >= minimum:
+                # Сохраняем начало, если до закрытия хватает времени.
+                start = min(start, z*60 - minimum)
+                offer = _span_text((start, start + minimum))
+            elif error and end - start >= minimum:
                 offer = _span_text((start,end))
                 db.del_setting(f"winok:{client}")
             elif error and span[1] > span[0]:
@@ -5301,6 +5308,8 @@ def _respond(client, incoming, from_staff=False, quote=""):
                 return ask_delivery("Начало интервала уже прошло 🌸 Какой более поздний интервал вам удобен?")
             db.set_setting(f"winq:{client}", offer)
             text = f"Предлагаю доставку {day} {offer} 🌸 Подойдёт?\n1 — да\n2 — другой интервал"
+            if short_window:
+                text = "Минимальный интервал доставки — один час. " + text
             db.set_setting(f"lastq:{client}", text)
             db.add_message(client, "assistant", text)
             return Reply(text=text, city=city)
