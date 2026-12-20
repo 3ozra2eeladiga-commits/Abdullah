@@ -92,6 +92,20 @@ class Checkout(unittest.TestCase):
         self.say("да")
         self.staff.assert_called_once()
 
+    def test_old_quoted_summary_does_not_confirm(self):
+        old = self.say("с 20 до 22")
+        self.assertIn("Всё верно?",old)
+        self.say("нет")
+        recent = self.say("с 10 до 14")
+        self.assertIn("с 10:00 до 14:00",recent)
+        self.api.reset_mock()
+        app.deliver(self.c,"Да, всё верно",quote=old)
+        self.staff.assert_not_called()
+        text = "\n".join(x.kwargs["text"] for x in self.api.call_args_list if x.args[0]=="sendMessage")
+        self.assertIn("с 10:00 до 14:00",text)
+        self.assertIn("Всё верно?",text)
+        self.assertTrue(db.get_pending_order(self.c))
+
     def test_failed_summary(self):
         self.api.return_value = None
         self.say("с 20 до 22")

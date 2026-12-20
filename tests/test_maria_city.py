@@ -16,7 +16,7 @@ class City(unittest.TestCase):
             self.addCleanup(p.stop)
 
     def test_short(self):
-        self.assertEqual(b.respond(self.c,"Здравствуйте!").text,"Здравствуйте! 🌸 В каком городе нужны цветы?")
+        self.assertIn("1 — Пятигорск",b.respond(self.c,"Здравствуйте!").text)
         self.assertIn(P,b.respond(self.c,"1").text)
         self.assertEqual(db.get_city(self.c),P)
 
@@ -27,13 +27,11 @@ class City(unittest.TestCase):
 
     def test_mv(self):
         b.respond(self.c,"Добрый день")
-        self.assertIn("Минеральные Воды?",b.respond(self.c,"МВ").text)
-        self.assertFalse(db.get_city(self.c))
-        self.assertIn(M,b.respond(self.c,"Да").text)
+        self.assertIn(M,b.respond(self.c,"МВ").text)
         self.assertEqual(db.get_city(self.c),M)
 
     def test_mv_no(self):
-        b.respond(self.c,"мв")
+        db.add_message(self.c,"assistant",b.MV_CONFIRM)
         self.assertEqual(b.respond(self.c,"Нет").text,b.SHORT_CITY)
         self.assertIn(P,b.respond(self.c,"1").text)
 

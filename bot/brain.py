@@ -1089,7 +1089,9 @@ def _anketa(incoming, city):
     # Первая строка — приветствие, дальше — ОДИН понятный вопрос с примером ответа.
     if not city:
         if re.fullmatch(r"\W*(?:привет(?:ик)?|здравствуй(?:те)?|добрый (?:вечер|день)|доброе утро|доброго дня|салам|шалом|hello|hi)\W*", t, re.I):
-            return f"{GREET_REPLY(t) or 'Здравствуйте! 🌸'} {SHORT_CITY}"
+            opts = "\n".join(f"{i} — {n}" for i, n in enumerate(catalog.city_names, 1))
+            return (f"{GREET_REPLY(t) or 'Здравствуйте! 🌸'} {SHORT_CITY} Ответьте цифрой:\n"
+                    f"{opts}\n{len(catalog.city_names)+1} — другое (напишите город или посёлок)")
         opts = "\n".join(f"{i} — {n}" for i, n in enumerate(catalog.city_names, 1))
         if has_date:
             return (f"{head}\nВ какой город нужны цветы? Ответьте цифрой:\n{opts}\n"
@@ -1098,6 +1100,8 @@ def _anketa(incoming, city):
         n_other = len(catalog.city_names) + 1
         return (f"{head}\nНа какую дату и в какой город нужен букет?\n{opts}\n"
                 f"{n_other} — другое (напишите ваш город или посёлок)\nНапример: «завтра, 1»")
+    if re.fullmatch(r"\W*(?:привет(?:ик)?|здравствуй(?:те)?|добрый (?:вечер|день)|доброе утро|доброго дня|салам|шалом|hello|hi)\W*", t, re.I):
+        return f"{GREET_REPLY(t) or 'Здравствуйте! 🌸'} Какие цветы ищете?"
     if not has_date:
         return f"{head}\nНа какой день нужны цветы? Например: завтра"
     return f"{head}\nВот варианты 🌸 Какой нравится?"
@@ -1674,7 +1678,7 @@ def _contacts(client):
 
 
 # Состояние ОДНОГО заказа: после отправленной заявки — сбрасываем, следующий заказ с нуля.
-ORDER_STATE_KEYS = ("dot_time","recipient_hours","summary_previous", "summary_display", "self_recipient", "recipient_check", "call_before", "site_preview", "closed_buds", "net_limit", "total_search", "fare_quote", "fare", "delivery_town", "rose_options", "rose_except", "rose_length", "rose_colors", "rose_limit", "summary_sent", "neworder", "activeq", "hoursfix", "winq", "winok", "exacttime", "chosen", "addons", "pack", "cardtext", "cardstep", "nocard", "wantcard", "wantcard_text", "shown",
+ORDER_STATE_KEYS = ("deadline_end", "dot_time","recipient_hours","summary_previous", "summary_display", "self_recipient", "recipient_check", "call_before", "site_preview", "closed_buds", "net_limit", "total_search", "fare_quote", "fare", "delivery_town", "rose_options", "rose_except", "rose_length", "rose_colors", "rose_limit", "summary_sent", "neworder", "activeq", "hoursfix", "winq", "winok", "exacttime", "chosen", "addons", "pack", "cardtext", "cardstep", "nocard", "wantcard", "wantcard_text", "shown",
                     "pickup_shop", "shop_said", "resumeq", "roses", "roseqty", "rosebq", "fl", "discount_ask", "said_chosen", "surprise", "noaddr", "notime", "nightorder", "placeq", "addr_extra", "addr_base",
                     "upsize", "asap", "draft", "lastq", "anyday", "lateask", "florist_note", "replace_note", "photo_item",
                     "delivq", "delivq_need", "ownref", "availq", "wish", "album_all", "photo_batch", "photo_retry")
@@ -4245,11 +4249,30 @@ def _photo_selection(client, city, incoming, *, net=None):
     pool = cc.relevant_items(query, limit=max(60, len(cc.by_code)*3), bouquets_only=True, ready_first=ready)
     ready_codes = {it["code"] for name, items in cc.sections if name == catalog_mod.READY_SECTION for it in items}
     no_dried = _no_dried(client)
-    pool = [x for x in pool if low <= x["price"] <= high and x.get("images")
+    eligible = [x for x in pool if x.get("images")
             and (x.get("stock") is None or x["stock"] > 0) and not CARD_RE.search(x["title"])
             and (ready or x["code"] not in ready_codes)
             and not (no_dried and DRIED_RE.search(x["title"]))
             and (not wanted or any(pat.search(x["title"]) for _, pat in wanted))]
+    pool = [it for it in eligible if low <= it["price"] <= high]
+    approximate = (current and not net and not low and not remaining and
+                   re.search(r"\b(?:на|около|примерно)\s*(?:\d|[а-яё]+\s+тысяч)", incoming, re.I) and
+                   not re.search(r"\bдо\b|не дороже|максимум|не больше|не более|потолок|строго", incoming, re.I))
+    if approximate and not pool:
+        low, high = max(0, high-500), high+500
+        # relevant_items sorts by a budget cap; use actual available catalogue entries for the authorized fallback.
+        pop = catalog_mod.SOURCES[1][0]
+        categories = {pop, catalog_mod.SOURCES[2][0],catalog_mod.SOURCES[3][0]}
+        pool = [x for name, items in cc.sections if name in categories for x in items
+                if low <= x["price"] <= high and x.get("images") and
+                (x.get("stock") is None or x["stock"]>0) and not CARD_RE.search(x["title"])
+                and not (no_dried and DRIED_RE.search(x["title"]))
+                and (not wanted or any(pat.search(x["title"]) for _,pat in wanted))]
+        pool = list({it["code"]: it for it in pool}.values())
+        pool.sort(key=lambda it: (cc.section_of(it["code"])!=pop,-it["price"]))
+        photos=pool[:_wanted_count(incoming) or MIN_OPTIONS]
+        if photos:
+            return Reply(text=f"В точном бюджете вариантов не нашла. Вот близкие по цене — от {_rub(low)} до {_rub(high)} 🌸 Какой нравится?",photos=photos,city=city)
     if more:
         pool = [it for it in pool if it["code"] not in seen]
     pool.sort(key=lambda it: (it["code"] in seen, ready and it["code"] not in ready_codes, -it["price"]))
@@ -4439,7 +4462,27 @@ def _clarify_checkout(client,city,t):
             if answer in ("да","нет"):
                 return ask(_CANCEL_DRAFT)
         if re.fullmatch(r"(?:отмени(?:те|ть)?(?: заказ| черновик)?|передумал[аи]?|не буду заказывать|отказываюсь)",answer):
-            return ask(_CANCEL_DRAFT)
+            reply = ask(_CANCEL_DRAFT)
+            reply.staff_note = "Клиент хочет отказаться от черновика заказа. Уточняем, отменить всё или выбрать другой букет."
+            return reply
+    deadline = db.get_setting(f"deadline_end:{client}")
+    if deadline and last and last.startswith("Не позже"):
+        start = re.fullmatch(r"(?:с\s*)?(\d{1,2})(?::([0-5]\d))?(?:\s*(?:часов|часа|ч))?[.! ]*",answer)
+        if start:
+            h, m = int(start[1]), int(start[2] or 0)
+            end_h, end_m = map(int,deadline.split(":"))
+            if h < 24 and (end_h*60+end_m)-(h*60+m)>=60:
+                db.del_setting(f"deadline_end:{client}")
+                return f"с {h:02d}:{m:02d} до {deadline}"
+            return ask(f"Не позже {deadline} 🌸 Укажите начало интервала не менее чем за час до этого времени.")
+        if _time_span(t):
+            db.del_setting(f"deadline_end:{client}")
+    end = re.fullmatch(r"(?:сегодня\s+|завтра\s+)?не\s+(?:позже|позднее)\s+(\d{1,2})(?::([0-5]\d))?(?:\s*(?:часов|часа|ч))?[.! ]*",answer)
+    if end and not _is_pickup(client) and int(end[1])<24:
+        deadline=f"{int(end[1]):02d}:{int(end[2] or 0):02d}"
+        db.set_setting(f"deadline_end:{client}",deadline)
+        db.add_message(client,"user",t)
+        return ask(f"Не позже {deadline} 🌸 Со скольки вам удобно принять доставку? Интервал от одного часа.")
     dot = db.get_setting(f"dot_time:{client}")
     if dot and last and last.startswith("Уточните, это дата"):
         db.del_setting(f"dot_time:{client}")
@@ -4490,6 +4533,11 @@ def respond(client, incoming, from_staff=False, quote=""):
             db.add_message(client, "user", incoming)
             db.add_message(client, "assistant", text)
             return Reply(text=text, city=old)
+        if old and re.search(r"\b(?:два адреса|две доставки|по двум адресам)\b",incoming,re.I):
+            text="Нужно оформить две отдельные доставки? Давайте уточним адрес и состав каждого заказа 🌸"
+            db.add_message(client,"user",incoming)
+            db.add_message(client,"assistant",text)
+            return Reply(text=text,city=old)
         if old:
             incoming = _clarify_checkout(client,old,incoming)
             if isinstance(incoming,Reply):
@@ -4520,12 +4568,12 @@ def respond(client, incoming, from_staff=False, quote=""):
             db.del_setting(f"closed_buds:{client}")
         elif re.search(r"(?:только |нужны |хочу |прошу )?(?:закрыт|нераскрывш|нераскрыт)\w* бутон\w*|бутон\w* (?:только )?закрыт\w*",incoming,re.I):
             db.set_setting(f"closed_buds:{client}","1")
+    if not quote and not db.get_setting(f"cardstep:{client}") and re.fullmatch(r"\W*мв\W*", incoming or "", re.I):
+        incoming = "Минеральные Воды"
     if not quote and not old and not db.get_setting(f"cardstep:{client}"):
         previous = _last_bot_text(client, "")
         question = ""
-        if re.fullmatch(r"\W*мв\W*", incoming or "", re.I):
-            question = MV_CONFIRM
-        elif previous == MV_CONFIRM:
+        if previous == MV_CONFIRM:
             if re.fullmatch(r"\W*(?:да|верно|точно|правильно|ага|давайте)\W*", incoming, re.I):
                 incoming = "Минеральные Воды"
             elif re.fullmatch(r"\W*(?:нет|неа)\W*", incoming, re.I):
@@ -4534,6 +4582,16 @@ def respond(client, incoming, from_staff=False, quote=""):
             db.add_message(client, "user", incoming)
             db.add_message(client, "assistant", question)
             return Reply(text=question)
+    if (not quote and not db.get_setting(f"cardstep:{client}") and
+            re.search(r"почему|из-за чего|с чем связан|отчего", incoming, re.I) and
+            re.search(r"цен[аыуе]|дороже|дешевле|стоимост", incoming, re.I) and
+            (re.search(r"город|пятигорск|минвод|минеральн", incoming, re.I)
+             or "цена отличается" in _last_bot_text(client, ""))):
+        text = ("На некоторые позиции в разных городах у нас разные поставщики, поэтому цены могут отличаться 🌸 "
+                "Можем подобрать похожий букет под ваш бюджет. На какую сумму ориентируетесь?")
+        db.add_message(client,"user",incoming)
+        db.add_message(client,"assistant",text)
+        return Reply(text=text,city=old)
     # Явная смена города с тем же товаром. Адрес или вопрос о другом городе
     # не считается командой переключить магазин.
     if old and not quote and not db.get_setting(f"cardstep:{client}") and re.fullmatch(
@@ -4558,7 +4616,15 @@ def respond(client, incoming, from_staff=False, quote=""):
             return Reply(text=text,city=target)
     number = re.fullmatch(r"\W*(?:(?:беру|выбираю)\s*)?(?:фото|вариант|букет|номер|№)?\s*([1-9]\d?)\W*",incoming,re.I)
     previous_code = db.get_setting(f"chosen:{client}") if number else None
+    first = not any(m["role"] == "assistant" for m in db.history(client, 6))
     reply = _respond(client, incoming, from_staff, quote)
+    if (first and reply.photos and catalog.match_city(incoming) and catalog_budget(incoming)
+            and re.search(r"букет|цветы|роз|пион|тюльпан|хризантем|гортензи", incoming,re.I)
+            and "онлайн-помощник" not in reply.text):
+        name = f"Я {config.FLORIST_NAME}, онлайн-помощник" if config.FLORIST_NAME else "Я онлайн-помощник"
+        shop = f" {config.SHOP_NAME}" if config.SHOP_NAME else ""
+        reply.text = f"Здравствуйте! 🌸 {name}{shop}.\n" + reply.text
+        db.add_message(client,"assistant",reply.text)
     if number and old and not reply.order and not reply.handoff:
         code = db.get_setting(f"chosen:{client}")
         item = catalog.get(code,old) if code and code!=previous_code else None
@@ -5476,7 +5542,7 @@ def _respond(client, incoming, from_staff=False, quote=""):
             db.set_setting(f"lastq:{client}", note)
         photos = []
         # Клиент уже заказывал (новый заказ после отправленной заявки) — второй раз не здороваемся, сразу букеты.
-        if not note and db.get_setting(f"hist_from:{client}") and city:
+        if not note and db.get_setting(f"hist_from:{client}") and city and "Какие цветы ищете?" not in text:
             cc = catalog.get_city(city)
             photos = (cc.relevant_items(incoming or "популярные букеты", limit=MIN_OPTIONS + 3, bouquets_only=True,
                                         ready_first=_ready_first(client, incoming))
@@ -5769,7 +5835,7 @@ def _respond(client, incoming, from_staff=False, quote=""):
             "Вот варианты — ответьте «этот» на фото, или скажите «ещё»." if opts else "Могу прислать варианты.")
         db.set_setting(f"lastq:{client}", text)
         db.add_message(client, "assistant", text)
-        return Reply(text=text, photos=opts, city=city)
+        return Reply(text=text, photos=opts, city=city, staff_note="Клиент отказался от выбранного букета, подбираем замену.")
     # ---- ИЗМЕНЕНИЕ уже отправленного заказа («поменять адрес / время / получателя») — не новый заказ! ----
     # (идёт новый заказ — выбран новый букет — тогда правки относятся к нему, а не к старому)
     active = None if (from_staff or NEW_ORDER_RE.search(incoming or "") or db.get_setting(f"chosen:{client}")) \

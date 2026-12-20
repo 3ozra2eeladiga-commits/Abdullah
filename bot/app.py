@@ -169,8 +169,8 @@ def _photo_problem(client, partial=False):
         sections = {cc.section_of(code) for code in (db.get_setting(f"photo_retry:{client}") or "").split(",") if code}
         paths = ("bouquets", "pop", "dofamin", "comp", "wedding", "roses", "gift", "rvg", "decor")
         links = [f"{base}/{path}" for (name, _, _), path in zip(SOURCES, paths) if name in sections]
-        if links:
-            text += f"\nПосмотреть на сайте · {city}\n" + "\n".join(links)
+        text += f"\nПосмотреть на сайте · {city}\n" + "\n".join(links or [f"{base}/bouquets"])
+        text += "\nЕсли не получится открыть фото, напишите — помогу подобрать."
     db.add_message(client, "assistant", text)
     return text
 
@@ -210,11 +210,14 @@ def _mark_revision(previous, summary):
                      for line in summary.splitlines())
 
 
+def _summary_yes(text):
+    return bool(re.fullmatch(
+        r"(?:да|ага|угу|верно|правильно|подтверждаю|оформляйте|согласен|согласна|ок(?:ей)?|вс[её] (?:верно|так|правильно)|👍)"
+        r"(?:[,! .]+(?:вс[её] )?(?:верно|правильно|подтверждаю|оформляйте|спасибо|так))?[.! 👍]*", text.strip(), re.I))
+
 def _confirm_summary(client, text, shown):
     """Принимаем только последнее показанное резюме и только прямой ответ на него."""
-    if not shown or not re.fullmatch(
-            r"(?:да|ага|угу|верно|правильно|подтверждаю|оформляйте|согласен|согласна|ок(?:ей)?|вс[её] (?:верно|так|правильно)|👍)"
-            r"(?:[,! .]+(?:вс[её] )?(?:верно|правильно|подтверждаю|оформляйте|спасибо|так))?[.! 👍]*", text.strip(), re.I):
+    if not shown or not _summary_yes(text):
         return None
     o = db.get_pending_order(client)
     if not o or brain._order_summary(o) != shown:
@@ -818,7 +821,12 @@ def deliver(client, text, from_staff=False, quote=""):
             if city_turn:
                 before["shown"] = ""
             accepted = _confirm_summary(client, text, shown) if not from_staff and (not quote or quote == shown or quote == db.get_setting(f"summary_display:{client}")) else None
-            reply = accepted or brain.respond(client, text, from_staff=from_staff, quote=quote)
+            stale_summary = (not from_staff and quote and "Всё верно?" in quote and
+                             quote not in (shown, db.get_setting(f"summary_display:{client}")) and
+                             db.get_pending_order(client) and
+                             _summary_yes(text))
+            reply = (brain.respond(client, "Повторить итог") if stale_summary
+                     else accepted or brain.respond(client, text, from_staff=from_staff, quote=quote))
             if (not from_staff and not reply.order and not reply.photos and not reply.handoff
                     and not reply.question and not reply.staff_note and db.get_city(client)
                     and db.get_setting(f"roses:{client}") == "роза"
@@ -857,7 +865,7 @@ def deliver(client, text, from_staff=False, quote=""):
                               saved=True)
                     return
             # Клиент поправляет итог («адрес не тот…»), а бот присылает ТОТ ЖЕ итог — не повторяем, уточняем (тайный покупатель).
-            if not from_staff and reply and reply.text and not reply.order and "Всё верно?" in reply.text \
+            if not from_staff and not stale_summary and reply and reply.text and not reply.order and "Всё верно?" in reply.text \
                     and not brain.CONFIRM_YES_RE.fullmatch((text or "").strip(" .!")):
                 _n = lambda x: re.sub(r"\W+", "", (x or "").lower())
                 prev = next((m["content"] for m in reversed(db.history(client, 6)[:-1]) if m["role"] == "assistant"), "")
@@ -1429,7 +1437,8 @@ def _remind_unchecked():
             continue
         n = int(db.get_setting(f"oremind:{oid}") or 0)
         mins = int((now - created) // 60)
-        if n < 3 and mins >= config.REMIND_MIN * (n + 1):
+        period = 5 if _o.get("_срочно") and _o.get("получение") != "самовывоз" else config.REMIND_MIN
+        if n < 3 and mins >= period * (n + 1):
             db.set_setting(f"oremind:{oid}", n + 1)
             telegram_bot.notify_staff(client, f"⏰ Заявка №{db.order_no(oid)} не проверена уже {_dur(mins)}! Нажмите номер и проверьте.",
                                       buttons=[[{"text": f"№{db.order_no(oid)}", "callback_data": f"show:x:{oid}"}]])
