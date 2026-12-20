@@ -543,6 +543,7 @@ _pending_lock = threading.Lock()
 # ---------- ТЗ п.11: после оформления заказ «активный» до кнопки «📦 Заказ доставлен» ----------
 ACK_RE = re.compile(r"^[\W\s]*(?:ага|ок|окей|ok|хорошо|спасибо|спс|благодар\w*|понял\w*|ясно|отлично|супер|класс|"
                     r"жду|ждём|ждем|договорились|угу|да)?[\W\s]*$", re.I)
+_PICKUP_READY_Q = "Готовность букета ещё не подтвердили 🌸 Уточнить у флориста?"
 ACTIVE_Q = "Это вопрос по вашему текущему заказу или хотите оформить новый?\n1 — по текущему заказу\n2 — новый заказ"
 
 
@@ -576,6 +577,30 @@ def _active_order_guard(client, text):
     if not oid or db.get_setting(f"neworder:{client}"):
         return False
     t = (text or "").strip()
+    aq = db.get_setting(f"activeq:{client}")
+    if aq and db.history(client, 1) == [{"role": "assistant", "content": _PICKUP_READY_Q}]:
+        if re.fullmatch(r"(?:да|давайте|уточните)(?:,? пожалуйста)?[.! ]*", t, re.I):
+            t = "1"  # штатная передача вопроса по текущему заказу
+        elif re.fullmatch(r"(?:нет|не надо|не нужно)(?:,? спасибо)?[.! ]*", t, re.I):
+            db.del_setting(f"activeq:{client}")
+            reply = "Хорошо, дождитесь подтверждения готовности перед поездкой 🌸"
+            db.add_message(client, "user", t)
+            _send_text(client, reply)
+            db.add_message(client, "assistant", reply)
+            return True
+        else:
+            # Новый вопрос не означает согласие переслать предыдущий.
+            db.del_setting(f"activeq:{client}")
+            aq = None
+    if (not aq and oid.isdigit() and db.get_setting(f"ostatus:{oid}") == "check"
+            and re.fullmatch(r"(?:я )?(?:уже )?(?:могу|можно) (?:уже )?(?:ехать|выезжать|забирать(?: букет| заказ)?)[?!. ]*", t, re.I)):
+        row = db.get_order(int(oid))
+        if row and row[0] == client and row[1].get("получение") == "самовывоз":
+            db.add_message(client, "user", t)
+            if _send_text(client, _PICKUP_READY_Q):
+                db.set_setting(f"activeq:{client}", t)
+                db.add_message(client, "assistant", _PICKUP_READY_Q)
+            return True
     if ACK_RE.fullmatch(t):                          # «ага», «спасибо», смайлик — новый диалог не начинаем
         if re.search(r"спасибо|спс|благодар", t, re.I):
             _send_text(client, "Вам спасибо 🌸")
@@ -590,7 +615,6 @@ def _active_order_guard(client, text):
                 _send_text(client, f"Заявка №{number} (на {day}) уже записана 🌸 Ждём подтверждения флориста.")
         db.add_message(client, "user", t)
         return True
-    aq = db.get_setting(f"activeq:{client}")
     if aq:
         if re.match(r"^\W*(?:1\b|по\s+текущ|текущ|этот|по\s+заказ)", t, re.I):
             db.del_setting(f"activeq:{client}")

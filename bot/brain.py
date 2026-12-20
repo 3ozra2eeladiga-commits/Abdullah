@@ -174,7 +174,7 @@ RULES = """Ты — флорист цветочного магазина и пе
 букета: по ОДНОМУ короткому вопросу за раз, НИКОГДА не списком всё сразу; уже сказанное не переспрашивай.
 Что нужно знать:
 1) что именно и сколько (и упаковка, если поштучно);
-2) имя ЗАКАЗЧИКА (фамилию не спрашивай, про бонусную карту не говори);
+2) имя ЗАКАЗЧИКА (уже известное имя не переспрашивай, фамилию и отчество не спрашивай, про бонусную карту не говори);
 3) имя ПОЛУЧАТЕЛЯ (кому дарим);
 4) телефон заказчика и телефон получателя. Если клиент НЕ хочет давать свои данные — НИКОГДА не говори «без этого
    нельзя»: объясни, что его данные никому не передаются (получатель их не увидит), и что можно без них —
@@ -193,8 +193,8 @@ RULES = """Ты — флорист цветочного магазина и пе
   мягко уточни актуальное время или другую дату. Не оформляй доставку на прошедшее время.
 
 КАК ОТПРАВЛЯЕТСЯ ЗАКАЗ (очень важно!):
-- Метку [ЗАКАЗ]{...} ставь ТОЛЬКО когда собрана ВСЯ информация: товар, заказчик (ФИО + телефон),
-  получатель (ФИО + телефон), дата, интервал доставки или время самовывоза, доставка/самовывоз, адрес (при доставке), открытка.
+- Метку [ЗАКАЗ]{...} ставь ТОЛЬКО когда собрана ВСЯ информация: товар, заказчик (имя + телефон),
+  получатель (имя + телефон), дата, интервал доставки или время самовывоза, доставка/самовывоз, адрес (при доставке), открытка.
   Пока чего-то НЕ хватает — метку [ЗАКАЗ] НЕ ставь, просто спрашивай недостающее по одному.
 - Когда всё собрано — покажи клиенту полный итог, спроси «Всё верно?» и ОБЯЗАТЕЛЬНО приложи [ЗАКАЗ] в конце
   этого же сообщения (клиент метку не видит). БЕЗ метки заказ не сохранится! Заказ флористу система отправит
@@ -212,7 +212,7 @@ RULES = """Ты — флорист цветочного магазина и пе
 [ЗАКАЗ]{"товары": [{"код": "...", "название": "...", "кол-во": 1, "цена_за_шт": 0, "сумма": 0}], "сумма_товаров": 0, "доплата": 0,
 "упаковка": "...", "доставка_цена": "0 | <<ЦЕНА_ДОСТАВКИ>> | уточнят", "дата": "...", "время": "...", "город": "...",
 "получение": "доставка|самовывоз", "адрес": "...",
-"заказчик": "фамилия имя, телефон", "получатель": "фамилия имя, телефон", "открытка": "...",
+"заказчик": "имя, телефон", "получатель": "имя, телефон", "открытка": "...",
 "комментарий": "пожелания по составу/количеству, если были"}[/ЗАКАЗ]
 
 ВОПРОС КОЛЛЕГАМ — ТОЛЬКО В КРАЙНЕМ СЛУЧАЕ
@@ -1807,7 +1807,7 @@ def _rude_reply(client, incoming, city):
 # номера пунктов постоянные — клиент отвечает «1. … 2. …», код разбирает ответ по номерам (_parse_form_answer).
 FORM_HEAD = "Для заказа нужно:"
 FORM_ITEMS = {0: "Доставка или самовывоз",
-              1: "Ваши ФИО",
+              1: "Ваше имя",
               2: "Ваш телефон",
               3: "Имя и телефон получателя",
               4: "Город доставки",
@@ -1903,6 +1903,13 @@ ASK_KEYS = [("way", r"доставк\w*\s+или\s+самовывоз|самов
             ("recipient", r"(?:имя\s+и\s+)?телефон\w*\s+получател")]
 
 
+def _sender_named(order):
+    """Есть ли имя заказчика в уже собранных данных, а не только номер телефона."""
+    value = str(order.get("заказчик") or "")
+    name = re.sub(r"\b(?:ваш\w*|имя|телефон|заказчик|номер)\b", "", PHONE_RE.sub(" ", value), flags=re.I)
+    return _meaningful(name) and bool(re.search(r"[А-Яа-яЁёA-Za-z]{2}", name))
+
+
 def _next_question(user_msgs, city, order=None):
     """Следующий вопрос оформления — только о том, чего клиент ЕЩЁ НЕ говорил (не переспрашиваем доставку/дату).
     order — уже собранный заказ (итог, который клиент видел): что в нём есть, тоже не спрашиваем."""
@@ -1931,9 +1938,8 @@ def _next_question(user_msgs, city, order=None):
     if not has_date and has_time:
         return "На какую дату? 📅 Например: завтра"
     if has_date and not pickup and not o.get("_сюрприз"):
-        cust = str(o.get("заказчик") or "")
         need = []
-        if not re.search(r"[А-Яа-яЁёA-Za-z]{2}", re.sub(r"ваш\w*|имя|телефон|\.\.\.", "", cust, flags=re.I)):
+        if not _sender_named(o):
             need.append(1)
         if len(phones) < 1:
             need.append(2)
@@ -1948,11 +1954,9 @@ def _next_question(user_msgs, city, order=None):
         if len(need) >= 2:
             return _form_q(need)
     if pickup and not o.get("_сюрприз") and has_date:
-        # Самовывоз (магазин уже выбран): ФИО, телефон и время — одной анкетой (Абдулла).
-        cust = str(o.get("заказчик") or "")
+        # Самовывоз (магазин уже выбран): имя, телефон и время — одной анкетой (Абдулла).
         need = []
-        if not re.search(r"[А-Яа-яЁёA-Za-z]{2}", re.sub(r"ваш\w*|имя|телефон|\.\.\.", "", cust, flags=re.I)) \
-                and not o.get("_самовывоз_контакт"):
+        if not _sender_named(o) and not o.get("_самовывоз_контакт"):
             need.append(1)
         if len(phones) < 1 and not o.get("_самовывоз_контакт"):
             need.append(2)
@@ -1968,12 +1972,12 @@ def _next_question(user_msgs, city, order=None):
         return ADDRESS_Q
     if pickup and not o.get("_сюрприз"):    # самовывоз: получателя нет — нужен только тот, кто заберёт
         if not o.get("_самовывоз_контакт") and len(phones) < 1:
-            return PICKUP_CONTACT_Q
+            return _pickup_phone_q("") if _sender_named(o) else PICKUP_CONTACT_Q
     elif o.get("_сюрприз"):                 # сюрприз: свой номер не нужен, получатель — телефон или «где найти»
         if not o.get("_получатель_есть"):
             return SURPRISE_Q1 if o["_сюрприз"] == "1" else SURPRISE_Q2
     elif len(phones) < 1:
-        return CONTACTS_Q
+        return "Ваш телефон? 🌸" if _sender_named(o) else CONTACTS_Q
     elif len(phones) < 2:
         return "Имя и телефон получателя?"
     if not re.search(r"открытк", t):
@@ -2164,6 +2168,16 @@ def _pickup_time(users):
     return _latest_time(users[start:])
 
 
+_PICKUP_CLOSED = "Сегодня уже закрылись 🌸 На какой день перенесём самовывоз?"
+_PICKUP_NINE = "Сегодня 09:00 уже прошло 🌸 Заберёте сегодня в 21:00 или утром в другой день? Если утром, напишите дату."
+
+
+def _past_pickup_close(city, shop, day):
+    now = datetime.datetime.now(_MSK)
+    return bool(city and _resolve_date(day) == now.date()
+                and now.hour * 60 + now.minute >= round(_fulfillment_hours(city, True, shop)[1] * 60))
+
+
 def _pickup_schedule_question(client, city, incoming, selecting=False):
     """Проверяем самовывоз до перехода к открытке и контактам."""
     users = [m["content"] for m in db.history(client, 1000) if m["role"] == "user"]
@@ -2171,11 +2185,13 @@ def _pickup_schedule_question(client, city, incoming, selecting=False):
     tm = _latest_time([incoming])
     if not tm and not selecting and (not _latest_date([incoming]) or "?" in incoming):
         return ""
+    shop = db.get_setting(f"pickup_shop:{client}") or ""
+    if _past_pickup_close(city, shop, day):
+        return _PICKUP_CLOSED
     if not tm:
         tm = _pickup_time(users)
     if not tm:
         prompt = PICKUP_TIME_Q if day else "На какую дату и к какому времени подготовить букет для самовывоза? 🌸"
-        shop = db.get_setting(f"pickup_shop:{client}")
         hours = next((h for addr,h in _city_shops(city) if _shop_full(addr)==shop),"")
         close = re.search(r"(\d{1,2}):(\d{2})\s*$",hours)
         if close and (not day or day.lower()=="сегодня"):
@@ -2188,12 +2204,38 @@ def _pickup_schedule_question(client, city, incoming, selecting=False):
         return prompt
     passed = _time_already_passed("сегодня", tm)
     if not day:
+        if (passed and tm == "09:00" and not _time_already_passed("сегодня", "21:00")
+                and re.fullmatch(r"(?:я )?(?:заберу |приеду |подъеду )?(?:в|к) 0?9(?::00)?[.! ]*", incoming, re.I)
+                and _fulfillment_hours(city, True, shop)[1] > 21):
+            return _PICKUP_NINE
         note = f"Сегодня {tm} уже прошло 🌸 " if passed else ""
+        if shop and not passed and re.fullmatch(r"\d\d:\d\d", tm):
+            close = _fulfillment_hours(city, True, shop)[1]
+            if 0 < round(close * 60) - int(tm[:2]) * 60 - int(tm[3:]) <= 60:
+                note = f"Магазин работает до {_hm(close)} 🌸 "
         return f"{note}На какую дату подготовить букет для самовывоза к {tm}?"
     if passed and _resolve_date(day) == datetime.datetime.now(_MSK).date():
         return f"Сегодня {tm} уже прошло 🌸 Выберите более позднее время или другую дату. Во сколько заберёте букет?"
-    shop = db.get_setting(f"pickup_shop:{client}") or ""
-    return _closed_hours_msg(_hour_from_text(tm), city, tm, True, shop)
+    closed = _closed_hours_msg(_hour_from_text(tm), city, tm, True, shop)
+    if closed or not shop or not re.fullmatch(r"\d\d:\d\d", tm):
+        return closed
+    # Записываем пожелание по времени, не обещая готовность к этому часу.
+    if (day in ("сегодня", "завтра") and not selecting and
+            re.fullmatch(r"(?:(?:сегодня|завтра) )?(?:(?:в|к) )?\d{1,2}(?::\d\d)?(?: утра| вечера)?[.! ]*", incoming, re.I)):
+        close = _fulfillment_hours(city, True, shop)[1]
+        left = round(close * 60) - int(tm[:2]) * 60 - int(tm[3:])
+        if day == "завтра" or 0 < left <= 60:
+            order = _known_order(client)
+            if not order.get("_выбран"):
+                question = _selection_question(client)
+            elif not order.get("заказчик") and not _known_phones(users, order):
+                question = _contacts_next_q(dict(_contacts(client), pickup=True))
+            else:
+                return ""
+            if question:
+                note = "" if day == "завтра" else f" Работаем до {_hm(close)}. Готовность подтвердит флорист."
+                return f"Записала самовывоз {day} к {tm} 🌸{note}\n\n{question}"
+    return ""
 
 
 def _time_already_passed(date_s, time_s):
@@ -2669,6 +2711,8 @@ def _order_missing(o, client_text, client=None):
             return NIGHT_DATE_Q
         return "На какую дату нужен букет? 📅"
     pickup = o["получение"] == "самовывоз"
+    if pickup and _past_pickup_close(city_o, str(o.get("адрес") or ""), o.get("дата")):
+        return _PICKUP_CLOSED
     tm = str(o.get("время") or "")
     stated = _pickup_time(cl.splitlines()) if pickup else _latest_time(cl.splitlines())
     delegated = not pickup and (o.get("_время_у_получателя") or o.get("_время_уточнит_флорист"))
@@ -2729,6 +2773,8 @@ def _order_missing(o, client_text, client=None):
                 return question
     if need_me and (o.get("получение") or "").lower().startswith("самовывоз"):
         return PICKUP_CONTACT_Q
+    if need_me and _sender_named(o):
+        return "Ваш телефон? 🌸"
     if need_me and need_to:
         return CONTACTS_Q
     if need_me:
@@ -3270,7 +3316,7 @@ def _remember_sent_items(order, client):
     _save_draft(client, d)
 
 
-ASK_START_RE = re.compile(r"\W*(?:уточните|подскажите|напишите|пришлите|укажите|сообщите)\b", re.I)
+ASK_START_RE = re.compile(r"\W*(?:уточните|подскажите|напишите|пришлите|укажите|сообщите|назовите(?=[^.!?]*(?:имя|фио|фамили|отчеств)))\b", re.I)
 FILLER_RE = re.compile(r"^\s*(?:понимаю\s+вас|спасибо\s+за\s+(?:уточнение|информацию|ответ)|простите\s+за\s+(?:недоразумение|путаницу)|"
                        r"извините\s+за\s+(?:путаницу|недоразумение)|отличный\s+вопрос|хороший\s+вопрос)[^.!?…]*[.!?…]+\s*", re.I)
 _KNOWN_Q = [  # (вопрос ИИ, как понять, что ответ уже известен)
@@ -3286,6 +3332,10 @@ _KNOWN_Q = [  # (вопрос ИИ, как понять, что ответ уж�
      lambda k, um, c: any(catalog_budget(m) for m in um)),
     (re.compile(r"по\s+какому\s+поводу|какой\s+повод|для\s+какого\s+случая", re.I),
      lambda k, um, c: any(OCCASION_RE.search(m) for m in um)),
+    (re.compile(r"\b(?:фио|фамили\w*|отчеств\w*)\b", re.I),
+     lambda k, um, c: bool(db.get_setting(f"chosen:{c}"))),
+    (re.compile(r"\b(?:как вас зовут|ваше имя|имя заказчика)\b", re.I),
+     lambda k, um, c: _sender_named(k)),
     (re.compile(r"(?:имя|фамили|телефон|номер)", re.I),
      lambda k, um, c: len(PHONE_RE.findall(" ".join(um))) >= 2),
     (re.compile(r"нужн\w*\s+ли[^.?!]{0,20}открытк|открытк\w*[^.?!]{0,25}(?:нужн|добав|хотите)|"
@@ -3482,8 +3532,8 @@ def _clear_client_state(client):
 ORDER_FORMAT = (
     '[ЗАКАЗ]{"товары": [{"код": "...", "название": "...", "кол-во": 1, "цена_за_шт": 0, "сумма": 0}], '
     '"сумма_товаров": 0, "доплата": 0, "упаковка": "...", "доставка_цена": "0 | <<ЦЕНА_ДОСТАВКИ>> | уточнят", "дата": "...", "время": "...", '
-    '"город": "...", "получение": "доставка|самовывоз", "адрес": "...", "заказчик": "фамилия имя, телефон", '
-    '"получатель": "фамилия имя, телефон", "открытка": "...", "комментарий": "..."}[/ЗАКАЗ]'
+    '"город": "...", "получение": "доставка|самовывоз", "адрес": "...", "заказчик": "имя, телефон", '
+    '"получатель": "имя, телефон", "открытка": "...", "комментарий": "..."}[/ЗАКАЗ]'
 )
 
 
@@ -4630,6 +4680,38 @@ def _clarify_checkout(client,city,t):
         answer = "не позже 14"
     if answer == "в девять":
         return "в 9"
+    if re.fullmatch(r"(?:я )?заберу в девять", answer):
+        return answer.removesuffix("девять") + "9"
+    if _is_pickup(client):
+        shop = db.get_setting(f"pickup_shop:{client}") or ""
+        shops = _city_shops(city)
+        if (re.fullmatch(r"(?:да,? )?(?:я )?(?:забираю|заберу|приеду|подъеду) сегодня", answer)
+                and _past_pickup_close(city, shop, "сегодня")):
+            db.add_message(client, "user", t)
+            return ask(_PICKUP_CLOSED)
+        if shop and re.fullmatch(r"(?:а )?(?:вы )?до скольки(?:х)?(?: вы)?(?: (?:сегодня )?работаете)?[?]*", answer):
+            selected = _shop_in(shop, shops)
+            if selected:
+                db.add_message(client, "user", t)
+                text = f"Режим работы выбранного магазина — {selected[1]} 🌸"
+                db.add_message(client, "assistant", text)
+                return Reply(text=text, city=city)
+        if last == _PICKUP_NINE and answer in ("сегодня", "сегодня вечером", "вечером", "в 21", "21:00"):
+            return "сегодня в 21:00"
+        arrival = re.fullmatch(r"(?:я )?(?:буду|приеду|подъеду) (?:минут через (\w+)|через (\w+) минут\w*)", answer)
+        if arrival and not shop and len(shops) > 1:
+            value = arrival[1] or arrival[2]
+            minutes = int(value) if re.fullmatch(r"[0-9]{1,2}", value) else _REL_NUM.get(value, 0)
+            now = datetime.datetime.now(_MSK)
+            dt = now + datetime.timedelta(minutes=minutes)
+            if (0 < minutes < 60 and dt.date() == now.date() and not _past_pickup_close(city, shop, "сегодня")
+                    and _latest_date([m["content"] for m in db.history(client, 40) if m["role"] == "user"]) in ("", "сегодня")):
+                db.add_message(client, "user", f"Буду сегодня в {dt:%H:%M}")
+                options = "\n".join(f"{i} — {_shop_label(a, h)}" for i, (a, h) in enumerate(shops, 1))
+                return ask(f"{PICKUP_Q_HEAD}\n{options}\nОтветьте цифрой 🌸")
+        revised = re.fullmatch(r"(?:в |к )?\d{1,2}:\d\d\s+нет,? (?:в |к )?((?:[01]?\d|2[0-3]):[0-5]\d)", answer)
+        if revised:
+            return f"в {revised[1]}"
     correction = re.fullmatch(r"(завтра|сегодня) в \d{1,2}(?::\d\d)?\s+нет,? в ((?:[01]?\d|2[0-3])(?::[0-5]\d)?)",answer)
     if correction:
         return f"{correction[1]} в {correction[2]}"
@@ -4811,6 +4893,96 @@ def _late_pickup_choice(client, city, incoming):
     return Reply(text=text,city=city)
 
 
+def _pickup_change(client, city, incoming):
+    """Только явное исправление текущего черновика. Вопрос о доставке самовывоз не отменяет."""
+    phrase = " ".join(incoming.casefold().replace("ё", "е").split()).strip(" .!")
+    switch = re.fullmatch(r"(?:не везите[,.]? |вместо доставки |лучше )?(?:я )?сам[а]? (?:заеду|заберу)|заберу сам[а]?", phrase)
+    request = re.fullmatch(r"(?:я )?не успеваю[,.!?]? (?:вы )?(?:привезете|можете привезти|доставите)\??", phrase)
+    branch = re.fullmatch(r"(?:ой,? )?(?:мне |лучше |давайте |заберу )(?:(?:в|на) )([а-я-]+)", phrase)
+    if not (switch or request or branch) or not db.get_setting(f"chosen:{client}"):
+        return
+    if any(db.get_setting(f"{k}:{client}") for k in ("active_order", "ocheck", "editorder")):
+        return
+    shops = _city_shops(city)
+    if not shops:
+        return
+    known = _known_order(client)
+    pickup = _is_pickup(client)
+    availability = None
+    note = ""
+    if request and pickup:
+        # Не меняем заказ без согласия на доставку, особенно когда сегодня уже не успеваем.
+        st = _contacts(client)
+        recipient = str(known.get("получатель") or "")
+        missing = ["адрес доставки"]
+        if not st.get("to_name") and not _name_from(recipient):
+            missing.append("имя получателя")
+        if not st.get("to_phone") and not PHONE_RE.search(recipient):
+            missing.append("телефон получателя")
+        day = known.get("дата") or _latest_date([m["content"] for m in db.history(client, 40) if m["role"] == "user"])
+        today = datetime.datetime.now(_MSK).date()
+        if day and _resolve_date(str(day)) == today and _too_late_today_msg("сегодня", city):
+            intro = (f"Сегодня работаем до {_hm(_shop_hours(city)[1])}, с доставкой можем не успеть."
+                     if not shops_closed_now(city) else "Сегодня уже закрылись. Можно обсудить доставку на другой день.")
+        else:
+            intro = "Возможность доставки нужно уточнить у флориста."
+        if len(missing) > 1:
+            missing[-2:] = [" и ".join(missing[-2:])]
+        text = f"{intro} Пока оставила самовывоз 🌸 Если нужна доставка, напишите " + ", ".join(missing) + "."
+    elif switch and not pickup and known.get("получение") == "доставка":
+        draft = {k: known[k] for k in ("дата", "город", "заказчик", "комментарий", "товары", "открытка",
+                                       "сумма_товаров", "доплата", "упаковка") if k in known}
+        draft["получение"] = "самовывоз"
+        _save_draft(client, draft)
+        db.clear_pending_order(client)
+        for key in ("summary_sent", "pickup_shop", "shop_said", "fare", "fare_quote", "delivq", "delivery_town",
+                    "addr_base", "addr_extra", "placeq", "noaddr", "notime", "winq", "winok", "exacttime",
+                    "asap", "florist_note", "lateask", "address_edit", "call_before"):
+            db.del_setting(f"{key}:{client}")
+        incoming += " (самовывоз)"
+        if len(shops) > 1:
+            options = "\n".join(f"{i} — {_shop_label(a, h)}" for i, (a, h) in enumerate(shops, 1))
+            text = f"{PICKUP_Q_HEAD}\n{options}\nДоставку убрала. Ответьте цифрой 🌸"
+        else:
+            addr, hours = shops[0]
+            db.set_setting(f"pickup_shop:{client}", _shop_full(addr))
+            text = f"Доставку убрала. Самовывоз — {_shop_label(addr, hours)} 🌸 {PICKUP_TIME_Q}"
+    elif branch and pickup:
+        previous = db.get_setting(f"pickup_shop:{client}")
+        selected = _shop_in(branch[1], shops)
+        if not previous or not selected or _shop_full(selected[0]) == previous:
+            return
+        addr = _shop_full(selected[0])
+        draft = _draft(client)
+        draft.update(адрес=addr, получение="самовывоз")
+        _save_draft(client, draft)
+        db.set_setting(f"pickup_shop:{client}", addr)
+        db.del_setting(f"summary_sent:{client}")
+        pending = db.get_pending_order(client)
+        if pending:
+            pending.update(адрес=addr, _магазин_выбран=True)
+            db.set_pending_order(client, pending)
+        question = _pickup_schedule_question(client, city, incoming, selecting=True)
+        text = (f"Букет оставила тот же. Самовывоз — {_shop_label(*selected)} 🌸 "
+                "Наличие и время выдачи в этом магазине нужно подтвердить у флориста.")
+        # Ответ о наличии в прежней точке не подтверждает наличие в новой.
+        item = catalog.get(db.get_setting(f"chosen:{client}"), city)
+        if item and item.get("stock") is None and not catalog.is_addon(item, city):
+            db.set_setting(f"availq:{client}", item["code"])
+            availability = item
+            note = f"Изменили магазин. Проверьте наличие и время выдачи по новому адресу — {addr}."
+        if question:
+            text += "\n" + question
+        elif pending:
+            text += "\nЧтобы проверить изменения, напишите «повторить итог»."
+    else:
+        return
+    db.add_message(client, "user", incoming)
+    db.add_message(client, "assistant", text)
+    db.set_setting(f"lastq:{client}", text)
+    return Reply(text=text, city=city, avail_item=availability, avail_note=note)
+
+
 def _respond_flow(client, incoming, from_staff=False, quote=""):
     if from_staff:
         return _respond(client, incoming, from_staff, quote)
@@ -4828,12 +5000,12 @@ def _respond_flow(client, incoming, from_staff=False, quote=""):
         return Reply(text=text,city=old)
     if not quote and not db.get_setting(f"cardstep:{client}"):
         if old:
-            pickup_choice = _late_pickup_choice(client,old,incoming)
+            pickup_choice = _late_pickup_choice(client,old,incoming) or _pickup_change(client, old, incoming)
             if pickup_choice:
                 return pickup_choice
         if (old and re.fullmatch(r"(?:не хочу,? чтобы (?:кто-то )?узнал[иа]? мо[её] имя|не говорите(?: никому)? мо[её] имя|не раскрывайте мо[её] имя|получатель узнает,? кто отправил)[.!? ]*",incoming.strip(),re.I)
                 and _is_pickup(client)):
-            text = "Вы выбрали самовывоз 🌸 Букет вы забираете сами. Имя нужно только для выдачи заказа в магазине."
+            text = "Ваше имя конфиденциально 🌸 Букет вы забираете сами. Имя нужно только для выдачи заказа в магазине."
             db.add_message(client,"user",incoming)
             db.add_message(client,"assistant",text)
             return Reply(text=text,city=old)
@@ -5212,6 +5384,7 @@ def _respond(client, incoming, from_staff=False, quote=""):
     # Ответ на анкету «Для оформления заказа нам понадобится: 1… 2… 3… 5…» по пунктам — раскладываем по местам
     # и дальше разбираем как обычную фразу (имена/телефоны/время/адрес — существующей логикой).
     if not from_staff and last_q.startswith(FORM_HEAD):
+        last_q = last_q.replace("Ваши ФИО", FORM_ITEMS[1])  # анкета, отправленная до обновления
         last_q = last_q.replace("Время и адрес: улица, дом (интервал 1 час)", FORM_ITEMS[5]).replace("Время доставки (интервал 1 час)", FORM_ITEMS[7])
         last_q = last_q.replace("Время или интервал доставки", FORM_ITEMS[7]).replace("Адрес доставки (улица, дом)", FORM_ITEMS[8])
         ans = _parse_form_answer(incoming)
@@ -6966,7 +7139,8 @@ def _respond(client, incoming, from_staff=False, quote=""):
         elif not card_pend:
             advance("Записала 🌸 ")
         reply.question = ""
-    elif already and re.search(r"имя\s+и\s+телефон|телефон", _last_bot_text(client, last_q), re.I) and len(re.findall(
+    elif already and not _sender_named(_known_order(client)) and re.search(
+            r"имя\s+и\s+телефон|телефон", _last_bot_text(client, last_q), re.I) and len(re.findall(
             r"(?:\+7|8)[\s(-]*\d{3}[\s)-]*\d{3}[\s-]*\d{2}[\s-]*\d{2}",
             " ".join(m["content"] for m in db.history(client, 1000) if m["role"] == "user"))) < 2:
         # «Я уже отправил», но в этой переписке номеров нет (например, после перезапуска) — честно просим ещё раз.

@@ -143,11 +143,14 @@ class Roses(unittest.TestCase):
         self.assertIn(brain._pack_options(7350), text)
         self.assertIn("7 950 ₽", text)
         self.assertNotIn("ФИО", text)
+        self.assertNotIn("Ваше имя", text)
         self.assertNotIn(brain.WAY_Q, text)
         for question in ("Сколько стоит пышная?", "Да"):
             self.assertIn(brain.PACK_Q, self.deliver(question)[0][1]["text"])
             self.assertFalse(db.get_setting("pack:"+self.c))
-        self.assertIn("ФИО", self.deliver("пышная")[0][1]["text"])
+        form = self.deliver("пышная")[0][1]["text"]
+        self.assertIn("Ваше имя", form)
+        self.assertNotIn("ФИО", form)
         self.assertEqual(db.get_setting("pack:"+self.c), "lush")
         order = {"город": self.city, "товары": []}
         for _ in range(2):
