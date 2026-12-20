@@ -3,6 +3,7 @@
 Запуск:  python -m bot.app
 """
 import datetime
+import hashlib
 import json
 import logging
 import os
@@ -1635,7 +1636,9 @@ def _photo_questions(now=None):
         except ValueError:
             continue
         if not rec.get("done") and rec.get("ts") and rec["ts"] >= _day_start(now):   # только за этот рабочий день
-            out.append(rec)
+            qid = r["key"].partition(":")[2]
+            if qid.isdigit():
+                out.append(dict(rec, qid=int(qid)))
     return sorted(out, key=lambda x: x["ts"])
 
 
@@ -1956,7 +1959,7 @@ def _compact(value, limit):
     return text if len(text) <= limit else text[:limit-1] + "…"
 
 
-def _card_rows(chat, user):
+def _card_rows(chat, user, unanswered=False):
     # Повторно проверяем доступ и даты при каждом нажатии, в том числе в старых сообщениях.
     if not user or (str(chat) != str(user) and str(chat) != str(config.TELEGRAM_ORDERS_CHAT)):
         return []
@@ -1965,12 +1968,17 @@ def _card_rows(chat, user):
     rows = []
     for oid, client, o, created in db.recent_orders(time.time() - 7 * 86400):
         day = _order_day(o, created)
-        if day not in (today, today + datetime.timedelta(days=1)):
+        if unanswered:
+            if created < _day_start() or _answered(oid):
+                continue
+        elif day not in (today, today + datetime.timedelta(days=1)):
             continue
         shop = db.get_setting(f"cardshop:{oid}") or catalog.match_city(str(o.get("город") or ""))
         if staff == "off" or (staff != "all" and staff != shop):
             continue
         rows.append((day, oid, client, o, shop))
+    if unanswered:
+        return sorted(rows,key=lambda r:(db.get_setting(f"ostatus:{r[1]}")!="check",r[1]))
     return sorted(rows, key=lambda r: (r[0], -r[1]))
 
 
@@ -1999,16 +2007,137 @@ def _card_text(row, letter):
             f"{' · 🎀 ' + pack if pack and pack != '—' else ''}\n{cost} · {status}{changed}")
 
 
+def _jump_button(chat, client, mid, label, action, number):
+    button = {"text": label}
+    group = re.fullmatch(r"-100([1-9]\d*)",str(chat))
+    if group and mid and db.client_for_staff_message(chat,int(mid)) == client:
+        button["url"] = f"https://t.me/c/{group[1]}/{int(mid)}"
+    else:
+        button["callback_data"] = f"cards:{action}:{number}"
+    return button
+
+
+def _wait_rows(chat,user):
+    staff = telegram_bot.staff_city(user)
+    if staff == "off":
+        return []
+    def visible(client):
+        city = db.get_city(client)
+        return staff=="all" or city not in catalog.city_names or city==staff
+    rows = []
+    for client,ts in _human_waiting():
+        if not visible(client):
+            continue
+        msgs = json.loads(db.get_setting(f"awaitmsgs:{client}") or "[]")
+        entry = next((x for x in reversed(msgs) if str(x["c"])==str(chat)
+                      and db.client_for_staff_message(chat,x["m"])==client),{})
+        mid = entry.get("m")
+        # Номер строки меняется при обновлении. Кнопка привязана к конкретному ожиданию.
+        key = f"{chat}:{client}:{ts}:{mid}".encode()
+        token = int.from_bytes(hashlib.sha256(key).digest()[:7],"big")
+        rows.append((ts,client,mid,"request",token,entry.get("t","")))
+    for rec in _photo_questions():
+        client, qid = rec["client"], rec["qid"]
+        if visible(client):
+            mid = db.get_setting(f"phref:{qid}:{chat}")
+            rows.append((rec["ts"],client,mid,"picture",qid,rec.get("q") or "Есть такой букет?"))
+    return sorted(rows,key=lambda r:r[0])
+
+
+def _open_wait(chat,row):
+    ts,client,mid,kind,key,body = row
+    if mid and db.client_for_staff_message(chat,int(mid)) != client:
+        mid = None
+    reply = {"reply_parameters":{"message_id":int(mid),"allow_sending_without_reply":True}} if mid else {}
+    write = [{"text":"💬 Ответить","callback_data":"write:x:0"}]
+    msg = None
+    if kind=="picture" and mid:
+        msg = telegram_bot.call("copyMessage",chat_id=chat,from_chat_id=chat,message_id=int(mid),
+            reply_markup={"inline_keyboard":_availability_buttons(key)+[write]},**reply)
+    if not msg:
+        name = telegram_bot.client_name(client) or "Клиент"
+        if kind=="picture":
+            body = f"Фото недоступно · вопрос №{key}\n{body}"
+        if not body:
+            body = "Клиент ждёт ответа сотрудника. Исходное сообщение недоступно."
+        body = body.split("Бот молчит с ним",1)[0].strip()
+        text = f"{name} · ждёт {_dur((time.time()-ts)//60)}\n\n{body}"
+        msg = telegram_bot.send(chat,text,reply_markup={"inline_keyboard":[write]},**reply)
+    if msg:
+        db.link_staff_message(chat,msg["message_id"],client)
+    return msg
+
+
+def _queue_page(chat,action,rows,page,message_id):
+    title = {"orders":"📋 Заказы","unanswered":"📭 Без ответа","waiting":"🙋 Ждут сотрудника"}[action]
+    size = 6
+    pages = max(1,(len(rows)+size-1)//size)
+    page = min(page,pages-1)
+    buttons = []
+    if action=="orders" and rows:
+        buttons.append([{"text":"По две карточки на экране","callback_data":"cards:open:0"}])
+    for row in rows[page*size:(page+1)*size]:
+        if action=="waiting":
+            ts,client,mid,kind,key,body = row
+            name = _compact(telegram_bot.client_name(client).split(" @")[0],16) or "Клиент"
+            topic = "Фото" if kind=="picture" else "Доставка" if "стоимость доставки" in body.lower() else "Вопрос"
+            label = f"{name} · {topic} · {_dur((time.time()-ts)//60)} ›"
+        else:
+            day,key,client,o,shop = row
+            mid = db.get_setting(f"orderref:{key}:{chat}")
+            kind = "unread" if action=="unanswered" else "detail"
+            first = (o.get("товары") or [{}])[0]
+            what = _compact(first.get("название") or o.get("заказчик") or "Заказ",14)
+            when = "Срочно" if o.get("_срочно") else _compact(o.get("время"),11)
+            mark = "⏳ " if db.get_setting(f"ostatus:{key}")=="check" else ""
+            date = day.strftime("%d.%m") if day else "Дата?"
+            label = f"{mark}{_num(key)} · {date} {when} · {what} ›"
+        buttons.append([_jump_button(chat,client,mid,label,kind,key)])
+    def nav(text,i):
+        return {"text":text,"callback_data":f"cards:{action}:{i}"}
+    controls = [nav("Обновить",page)]
+    if page:
+        controls.insert(0,nav("←",page-1))
+    if page+1<pages:
+        controls.append(nav("→",page+1))
+    text = f"{title} · {len(rows)}"
+    if pages>1:
+        text += f"  |  {page+1} из {pages}"
+    text += "\nНажмите на строку, чтобы открыть заявку." if rows else "\nСписок пуст."
+    markup = {"inline_keyboard":buttons+[controls]}
+    if message_id:
+        return telegram_bot.call("editMessageText",chat_id=chat,message_id=message_id,text=text,reply_markup=markup)
+    kb = telegram_bot.staff_kb()
+    encoded = json.dumps(kb,ensure_ascii=False)
+    if db.get_setting(f"kbshown:{chat}")!=encoded:
+        if telegram_bot.send(chat,title,reply_markup=kb):
+            db.set_setting(f"kbshown:{chat}",encoded)
+            text = text.replace(title+" · ","Всего ",1)
+    return telegram_bot.send(chat,text,reply_markup=markup)
+
+
 def on_cards(chat, user, action="page", number=0, message_id=None):
-    rows = _card_rows(chat, user)
+    if not user or (str(chat)!=str(user) and str(chat)!=str(config.TELEGRAM_ORDERS_CHAT)):
+        return
+    if action in ("waiting","request","picture"):
+        rows = _wait_rows(chat,user)
+        if action=="waiting":
+            return _queue_page(chat,action,rows,number,message_id)
+        row = next((r for r in rows if r[3]==action and r[4]==number),None)
+        if not row:
+            return telegram_bot.send(chat,"Заявка уже закрыта или недоступна. Обновите список.")
+        return _open_wait(chat,row)
+    rows = _card_rows(chat, user, unanswered=action in ("unanswered","unread"))
+    if action in ("orders","unanswered"):
+        return _queue_page(chat,action,rows,number,message_id)
     if action != "page":
         row = next((r for r in rows if r[1] == number), None)
         if not row:
             return telegram_bot.send(chat, "Заказ недоступен. Обновите список.")
         day, oid, client, o, shop = row
-        label = f"{_num(oid)} · {day:%d.%m} · {_compact(o.get('город'), 24)}"
-        if action == "detail":
+        if action in ("detail","unread"):
             return on_show(chat, oid, compact=True)
+        label = f"{_num(oid)} · {day:%d.%m} · {_compact(o.get('город'), 24)}"
         if action == "reply":
             msg = telegram_bot.send(chat, f"✍️ {label}\nОтвет на это сообщение уйдёт клиенту.",
                                     reply_markup={"force_reply": True, "input_field_placeholder": "Ответ клиенту…"})
@@ -2069,8 +2198,16 @@ def on_show(chat, order_id, compact=False):
     if st and st != "check":
         who = db.get_setting(f"owho:{order_id}") or ""
         card += f"\n\n✅ Уже отмечено: {CHECK_ACTIONS.get(st, (st,))[0]}" + (f" — {who}" if who else "")
-    msg = telegram_bot.send(chat, card, **({"reply_markup": {"inline_keyboard": _check_buttons(order_id)}}
-                                           if st == "check" else {}))
+    extra = {}
+    buttons = _check_buttons(order_id) if st=="check" else []
+    if compact:
+        mid = db.get_setting(f"orderref:{order_id}:{chat}")
+        if mid and db.client_for_staff_message(chat,int(mid)) == client:
+            extra["reply_parameters"] = {"message_id":int(mid),"allow_sending_without_reply":True}
+        buttons.append([{"text":"💬 Ответить","callback_data":"write:x:0"}])
+    if buttons:
+        extra["reply_markup"] = {"inline_keyboard":buttons}
+    msg = telegram_bot.send(chat,card,**extra)
     if msg:
         db.link_staff_message(chat, msg["message_id"], client)
 
@@ -2224,6 +2361,11 @@ def _brief(client):
     return "\n".join(lines)
 
 
+def _availability_buttons(qid):
+    return [[{"text": "✅ Да, есть в наличии", "callback_data": f"ph:ok:{qid}"}],
+            [{"text": "❌ Нет в наличии — напишу клиенту сама", "callback_data": f"ph:no:{qid}"}]]
+
+
 def _avail_request(client, photo, head, rec):
     """Вопрос флористу «есть в наличии?» (фото клиента или букет из каталога) — с кнопками и данными заказа."""
     qid = int(db.get_setting("phq_seq") or 0) + 1
@@ -2231,12 +2373,13 @@ def _avail_request(client, photo, head, rec):
     rec = dict(rec, client=client, ts=int(time.time()))
     db.set_setting(f"phq:{qid}", json.dumps(rec, ensure_ascii=False))
     text = f"{head}\n{_label(client)}\n{_brief(client)}\n\nЕсть в наличии?"
-    buttons = [[{"text": "✅ Да, есть в наличии", "callback_data": f"ph:ok:{qid}"}],
-               [{"text": "❌ Нет в наличии — напишу клиенту сама", "callback_data": f"ph:no:{qid}"}]]
+    buttons = _availability_buttons(qid)
     if photo:
-        telegram_bot.notify_staff_photo(client, photo, text, buttons=buttons)
+        sent = telegram_bot.notify_staff_photo(client, photo, text, buttons=buttons)
     else:
-        telegram_bot.notify_staff(client, text, buttons=buttons)
+        sent = telegram_bot.notify_staff(client, text, buttons=buttons)
+    for chat,mid in sent or []:
+        db.set_setting(f"phref:{qid}:{chat}",str(mid))
     return qid
 
 

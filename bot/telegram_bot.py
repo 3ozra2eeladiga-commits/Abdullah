@@ -265,6 +265,7 @@ def notify_staff_photo(client, photo, caption, buttons=None):
             db.link_staff_message(chat, msg["message_id"], client)
             sent.append((chat, msg, caption[:1000] if is_photo else msg.get("text") or caption, is_photo))
     _remember_copies(sent)
+    return [(c,m["message_id"]) for c,m,_,_ in sent]
 
 
 _hooks = {}   # обработчики из app: on_photo (фото от клиента), on_check / on_photo_button (кнопки)
@@ -624,6 +625,7 @@ def _dispatch_order(key):
                     job["sent"].append(copy)
                     job["pending"].remove(futures[future])
                     db.set_setting(key, json.dumps(job, ensure_ascii=False))
+                    db.set_setting(f"orderref:{oid}:{copy[0]}",str(copy[1]["message_id"]))
         _remember_copies(job["sent"])
         if job["sent"] and not job["pending"]:
             db.del_setting(key)
@@ -759,6 +761,10 @@ def _handle(msg, deliver):
                  "document": "файл", "video_note": "видео-кружок"}
         text = f"[Клиент прислал {names.get(kind, kind)}, без текста]"
 
+    if _hooks.get("on_cards"):
+        for label, action in ((HUMAN_BTN,"waiting"),(NOANSWER_BTN,"unanswered"),(TODAY_BTN,"orders")):
+            if _btn(text,label):
+                return _hooks["on_cards"](chat_id,user_id,action)
     if _btn(text, HUMAN_BTN) and _hooks.get("on_report"):
         send(chat_id, _hooks["on_report"]("human")[0], reply_markup=staff_kb())
         return
@@ -1044,7 +1050,8 @@ def _handle_callback(cq, on_check):
         call("answerCallbackQuery", callback_query_id=cq["id"])
         chat = m.get("chat", {}).get("id")
         if (chat and _hooks.get("on_cards") and len(parts) == 3 and re.fullmatch(r"[0-9]{1,19}", parts[2])
-                and parts[1] in ("open", "page", "detail", "reply", "photo")):
+                and parts[1] in ("open", "page", "detail", "reply", "photo", "waiting", "unanswered",
+                                 "orders", "unread", "request", "picture")):
             if parts[1] == "open":
                 return _hooks["on_cards"](chat, user_id)
             return _hooks["on_cards"](chat, user_id, parts[1], int(parts[2]), m.get("message_id"))
