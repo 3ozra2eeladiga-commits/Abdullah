@@ -1089,6 +1089,10 @@ def _anketa(incoming, city):
     head = f"Здравствуйте! 🌸 {who}{shop}."
     # Первая строка — приветствие, дальше — ОДИН понятный вопрос с примером ответа.
     if not city:
+        if not has_date and re.fullmatch(
+                r"\W*(?:(?:здравствуйте|привет|добрый день|добрый вечер)\W+)?"
+                r"(?:я )?(?:хочу|можно|хотел[аи]? бы) заказать (?:цветы|букет)\W*", t, re.I):
+            return f"Здравствуйте! {who} магазина 🌿\nПодскажите город и дату, я сразу пришлю варианты ❤️"
         if re.fullmatch(r"\W*(?:привет(?:ик)?|здравствуй(?:те)?|добрый (?:вечер|день)|доброе утро|доброго дня|салам|шалом|hello|hi)\W*", t, re.I):
             opts = "\n".join(f"{i} — {n}" for i, n in enumerate(catalog.city_names, 1))
             return (f"{GREET_REPLY(t) or 'Здравствуйте! 🌸'} {SHORT_CITY} Ответьте цифрой:\n"
@@ -3936,6 +3940,11 @@ def _mixed_prices(items, limit=10):
     return result
 
 
+ROSE_CORRECTION = re.compile(
+    r"(?:я )?(?:же )?(?:просил[аи]?|хотел[аи]?) розы\W+(?:зачем|почему) (?:вы )?(?:мне )?"
+    r"(?:букеты (?:шл[её]те|присылаете|показываете)|(?:шл[её]те|присылаете|показываете) букеты)[?!]*", re.I)
+
+
 def _rose_request(t):
     return ROSE_WORD_RE.search(t) and not re.search(
         r"букет|композиц|корзин|коробк|без\s+роз|\bне\s+(?:хочу\s+|надо\s+|нужны\s+)?роз|"
@@ -4115,7 +4124,7 @@ def _stem_shortage(qty):
     return f"Флорист уточнит, можно ли собрать {qty} шт. Если их не хватит, можно подобрать другой сорт 🌸"
 
 
-def _rose_menu(client, city, incoming, city_new, *, promised=False, net=None):
+def _rose_menu(client, city, incoming, city_new, *, promised=False, net=None, original_text=None):
     mode = db.get_setting(f"roses:{client}") == "роза"
     chosen = db.get_setting(f"chosen:{client}")
     focus = catalog.get(chosen,city) if chosen else None
@@ -4141,6 +4150,8 @@ def _rose_menu(client, city, incoming, city_new, *, promised=False, net=None):
     if city_new and not _rose_request(request) and not re.search(r"букет|коробк|корзин", incoming, re.I):
         request = next((m["content"] for m in reversed(db.history(client, 12))
                         if m["role"] == "user" and re.search(r"роз|букет|цветы|пион|тюльпан", m["content"], re.I)), "")
+    if city_new and ROSE_CORRECTION.fullmatch(request.strip()):
+        request = "розы"
     new_limit = mode and not re.search(r"букет|достав|оплат|открыт|самовывоз", incoming, re.I) and catalog_budget(_STEM_CM.sub(" ", incoming))
     if not (net or retry or more or new_limit or _rose_request(request)):
         return
@@ -4206,8 +4217,8 @@ def _rose_menu(client, city, incoming, city_new, *, promised=False, net=None):
             photos = _distinct_roses(pool.values(), shown, 10)
     else:
         photos = _distinct_roses(pool.values(), shown, 5 if more and not colors else 10)
-    if not net:
-        _add_user_once(client, incoming)
+    if original_text or not net:
+        _add_user_once(client, original_text or incoming)
     db.del_setting(f"lastq:{client}")
     db.set_setting(f"roses:{client}", "роза")
     if photos:
@@ -4352,7 +4363,7 @@ def _photo_selection(client, city, incoming, *, net=None):
     return Reply(text=text, photos=photos, city=city)
 
 
-CITY_QUESTION = re.compile(r"выберите город\b|како(?:й|м)\s+город(?:е)?\b", re.I)
+CITY_QUESTION = re.compile(r"выберите город\b|како(?:й|м)\s+город(?:е)?\b|подскажите город и дату", re.I)
 MV_CONFIRM = "Вы имеете в виду Минеральные Воды? 🌸 Ответьте «да» или напишите город."
 SHORT_CITY = "В каком городе нужны цветы?"
 
@@ -4752,9 +4763,9 @@ def _respond_flow(client, incoming, from_staff=False, quote=""):
     if (first and reply.photos and catalog.match_city(incoming) and catalog_budget(incoming)
             and re.search(r"букет|цветы|роз|пион|тюльпан|хризантем|гортензи", incoming,re.I)
             and "онлайн-помощник" not in reply.text):
-        name = f"Я {config.FLORIST_NAME}, онлайн-помощник" if config.FLORIST_NAME else "Я онлайн-помощник"
-        shop = f" {config.SHOP_NAME}" if config.SHOP_NAME else ""
-        reply.text = f"Здравствуйте! 🌸 {name}{shop}.\n" + reply.text
+        name = f"Я {config.FLORIST_NAME}, виртуальный помощник" if config.FLORIST_NAME else "Я виртуальный помощник"
+        reply.text = (f"Добрый день! {name} 🌿\nВысылаю фото вариантов. Если понадобится ещё, напишите — подберём.\n"
+                      + reply.text)
         db.add_message(client,"assistant",reply.text)
     if number and old and not reply.order and not reply.handoff:
         code = db.get_setting(f"chosen:{client}")

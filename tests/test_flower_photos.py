@@ -14,6 +14,91 @@ def bouquet(i, price):
 
 
 class Photos(unittest.TestCase):
+    def test_correct_roses_then_city(self):
+        self.c += "_new"
+        self.cc.sections=[(catalog.SOURCES[5][0],self.items)]
+        self.assertIn("город",self.dialogue("Я же просила розы, зачем вы мне букеты шлёте?"))
+        self.dialogue("Пятигорск")
+        self.assertEqual(db.get_setting("roses:"+self.c),"роза")
+        self.assertTrue(any(m=="sendMediaGroup" for m,k in self.events))
+
+    def dialogue(self, text):
+        with patch.object(brain, "_closed_now_note", return_value=""), \
+             patch.object(brain.llm, "complete", return_value=""):
+            return "\n".join(k.get("text","") for m,k in self.deliver(text) if m=="sendMessage")
+
+    def test_dana_intro(self):
+        self.c += "_fresh"
+        intro = self.dialogue("Здравствуйте! Хочу заказать цветы")
+        self.assertIn("Я Дана",intro)
+        self.assertIn("город и дату",intro)
+        self.assertTrue(brain.CITY_QUESTION.search(intro))
+
+    def test_dana_urgent_roses(self):
+        self.c += "_fresh"
+        self.cc.sections=[(catalog.SOURCES[5][0],self.items)]
+        answer=self.dialogue("Пятигорск, розы до 3 000, побыстрее")
+        self.assertIn("Я Дана",answer)
+        self.assertIn("виртуальный помощник",answer)
+        self.assertIn("Если понадобится ещё",answer)
+        self.assertTrue(db.get_setting("asap:"+self.c))
+        self.assertTrue(any(m=="sendMediaGroup" for m,k in self.events))
+        self.assertEqual(db.get_setting("rose_limit:"+self.c),"3000")
+
+    def test_dana_identity_and_consent(self):
+        with patch.object(tg,"notify_staff_wait",return_value=[("1",1)]) as staff:
+            self.assertIn("на основе ИИ",self.dialogue("Вы человек или робот?"))
+            staff.assert_not_called()
+            self.dialogue("Да")
+            staff.assert_called_once()
+            self.assertTrue(db.is_paused(self.c))
+
+    def test_dana_direct_handoff(self):
+        for i,msg in enumerate(("Можно с кем-то из магазина поговорить?", "Только не бот, пожалуйста")):
+            self.c+=str(i)
+            db.add_message(self.c,"user","Ищу тюльпаны")
+            with patch.object(tg,"notify_staff_wait",return_value=[("1",1)]) as staff:
+                self.assertIn("повторять",self.dialogue(msg).lower())
+                self.assertIn("тюльпаны",staff.call_args.args[1])
+                self.assertTrue(db.is_paused(self.c))
+
+    def test_dana_failed_handoff(self):
+        with patch.object(tg,"notify_staff_wait",return_value=[]):
+            self.assertIn("не удалось",self.dialogue("Только не бот, пожалуйста").lower())
+            self.assertFalse(db.is_paused(self.c))
+
+    def test_dana_repeat_city(self):
+        answer=self.dialogue("Я же уже сказал, Пятигорск!")
+        self.assertIn("Извините за повтор",answer)
+        self.assertTrue(any(m=="sendMediaGroup" for m,k in self.events))
+
+    def test_dana_fix_wrong_category(self):
+        self.cc.sections=[(catalog.SOURCES[5][0],self.items[:8]),(catalog.SOURCES[1][0],self.items[8:])]
+        answer=self.dialogue("Я же просила розы, зачем вы мне букеты шлёте?")
+        self.assertIn("Извините за путаницу",answer)
+        self.assertTrue(db.get_setting("shown:"+self.c))
+        self.assertTrue(set(db.get_setting("shown:"+self.c).split(",")) <= {x["code"] for x in self.items[:8]})
+
+    def test_dana_ask_before_handoff(self):
+        with patch.object(tg,"notify_staff_wait") as staff:
+            self.assertIn("Подойдёт?",self.dialogue("Да нет же, вы опять не поняли"))
+            self.dialogue("Нет")
+            staff.assert_not_called()
+            self.assertFalse(db.is_paused(self.c))
+
+    def test_dana_retry_with_link(self):
+        db.set_setting("photo_batch:"+self.c,self.old)
+        answer=self.dialogue("Ну и где фотографии?")
+        self.assertIn("naromashke.ru/pop",answer)
+        self.assertTrue(any(m=="sendMediaGroup" for m,k in self.events))
+
+    def test_dana_question_after_failure(self):
+        db.set_setting("photo_retry:"+self.c,self.old)
+        app._photo_problem(self.c)
+        self.dialogue("?")
+        self.assertTrue(any(m=="sendMediaGroup" for m,k in self.events))
+        self.assertFalse(db.get_setting("photo_retry:"+self.c))
+
     def test_no_substitutions_requested(self):
         oid=db.save_order(self.c,{"комментарий":"розы без замен"})
         db.set_setting(f"ostatus:{oid}","check")

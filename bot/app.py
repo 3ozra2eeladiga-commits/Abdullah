@@ -157,6 +157,16 @@ def _resume_total_search(client, city, dest, amount):
     db.add_message(client,"assistant",text)
 
 
+def _section_links(city, codes):
+    base = config.cities().get(city)
+    cc = catalog.get_city(city)
+    if not base or not cc:
+        return []
+    sections = {cc.section_of(code) for code in codes if code}
+    paths = ("bouquets", "pop", "dofamin", "comp", "wedding", "roses", "gift", "rvg", "decor")
+    return [f"{base}/{path}" for (name, _, _), path in zip(SOURCES, paths) if name in sections]
+
+
 def _photo_problem(client, partial=False):
     if partial:
         text = "Часть фото не загрузилась. Напишите «повторить», и я пришлю остальные 🌸"
@@ -167,9 +177,7 @@ def _photo_problem(client, partial=False):
     base = config.cities().get(city)
     cc = catalog.get_city(city)
     if base and cc:
-        sections = {cc.section_of(code) for code in (db.get_setting(f"photo_retry:{client}") or "").split(",") if code}
-        paths = ("bouquets", "pop", "dofamin", "comp", "wedding", "roses", "gift", "rvg", "decor")
-        links = [f"{base}/{path}" for (name, _, _), path in zip(SOURCES, paths) if name in sections]
+        links = _section_links(city, (db.get_setting(f"photo_retry:{client}") or "").split(","))
         if partial:
             for code in (db.get_setting(f"photo_retry:{client}") or "").split(","):
                 uid = (cc.get(code) or {}).get("id")
@@ -394,7 +402,7 @@ def _complaint_open(client):
     return bool(t and str(t).isdigit() and time.time() - int(t) < 24 * 3600)
 
 
-def _to_human(client, text, saved=False):
+def _to_human(client, text, saved=False, *, context=False):
     """Клиент просит сотрудника: всё, что он прислал (и фото), — флористу; бот замолкает. Под блокировкой.
     saved — сообщение клиента уже записано в историю."""
     buf = _photo_buf(client)
@@ -412,16 +420,53 @@ def _to_human(client, text, saved=False):
     details = f"Причина — {reason}\n\nПоследнее сообщение клиента\n«{latest}»"
     if question and question != latest:
         details += f"\n\nПоследний вопрос клиента\n«{question}»"
-    telegram_bot.notify_staff_wait(client, f"🙋 {_label(client)}{', ' + city if city else ''}\n{details[:2800]}\n\nНапишите клиенту в чате или ответом на это сообщение. "
+    if context and history[:-1]:
+        details += "\n\nПредыдущие сообщения клиента\n" + "\n".join(history[:-1][-5:])[-1500:]
+    sent = telegram_bot.notify_staff_wait(client, f"🙋 {_label(client)}{', ' + city if city else ''}\n{details[:2800]}\n\nНапишите клиенту в чате или ответом на это сообщение. "
                                       f"Бот молчит с ним {config.HUMAN_PAUSE_HOURS:g} ч; /resume ответом — включить бота.")
     call = bool(CALLBACK_RE.search(text or ""))
     reply = ("Хорошо, передала флористу 🌸 Она " + ("позвонит вам" if call else "напишет вам здесь") + " "
              + (f"{brain.opening_text(city)}, когда откроется магазин." if closed else "в ближайшее время.")
              + (" Если номер ещё не писали — пришлите его, пожалуйста 📞" if call and not brain.PHONE_RE.search(
                  " ".join(m["content"] for m in db.history(client, 30) if m["role"] == "user") + " " + (text or "")) else ""))
+    if context:
+        if not sent:
+            reply = _RETRY_STAFF
+        else:
+            reply = ("Передала ваши сообщения флористу 🌸 Повторять всё заново не нужно."
+                     + (f" Вам напишут {brain.opening_text(city)}, когда откроется магазин." if closed else ""))
     _send_text(client, reply)
     db.add_message(client, "assistant", reply)
-    db.pause(client, config.HUMAN_PAUSE_HOURS)
+    if not context or sent:
+        db.pause(client, config.HUMAN_PAUSE_HOURS)
+
+
+_IDENTITY = "Я Дана, помощник на основе ИИ. Заявку проверяет флорист. Хотите сразу поговорить с ним?"
+_OFFER = "Давайте я передам ваши сообщения флористу, чтобы вам не пришлось объяснять всё снова. Подойдёт?"
+_RETRY_STAFF = "Пока не удалось позвать флориста. Попробовать ещё раз?"
+_CITY_HELP = "Если удобнее, могу позвать флориста."
+
+
+def _support_turn(client, text):
+    t = " ".join(text.casefold().split()).strip(" .!?,…")
+    previous = brain._last_bot_text(client, "")
+    offered = previous in (_IDENTITY, _OFFER, _RETRY_STAFF) or previous.endswith(_CITY_HELP)
+    if (re.fullmatch(r"(?:можно |хочу )?(?:с кем[- ](?:то|нибудь) из магазина поговорить|поговорить с кем[- ](?:то|нибудь) из магазина|(?:только )?не бот(?:а)?(?:,? пожалуйста)?)", t)
+            or offered and t in ("да", "давайте", "позовите", "да, пожалуйста", "подойдёт", "подойдет", "ага")):
+        _to_human(client, text, context=True)
+        return True
+    if re.fullmatch(r"(?:вы|ты) (?:человек или (?:ро)?бот|(?:ро)?бот или человек|(?:ро)?бот)", t):
+        reply = _IDENTITY
+    elif re.fullmatch(r"(?:да )?(?:нет же,? )?(?:вы|ты) (?:опять |снова )?не понял[аи]?(?: меня)?", t):
+        reply = _OFFER
+    elif offered and t in ("нет", "не надо", "нет, спасибо"):
+        reply = "Хорошо, продолжим здесь 🌿 Чем помочь?"
+    else:
+        return False
+    db.add_message(client,"user",text)
+    _send_text(client,reply)
+    db.add_message(client,"assistant",reply)
+    return True
 
 
 # ТЗ п.1: клиенты пишут одну мысль несколькими сообщениями («На ваш вкус» → «Главное красивый»). Ждём 2 с после
@@ -760,6 +805,54 @@ def _zoom_photo(client, text, quote):
     return True
 
 
+def _correct_selection(client, text):
+    if (db.get_setting(f"cardstep:{client}") or db.get_setting(f"chosen:{client}")
+            or db.get_pending_order(client) or db.get_setting(f"editorder:{client}")):
+        return None
+    city = db.get_city(client)
+    repeated = re.fullmatch(r"я (?:же )?(?:уже )?(?:сказал|написал|указывал)[аи]?\W+(.+?)\W*", text.strip(), re.I)
+    wrong = brain.ROSE_CORRECTION.fullmatch(text.strip())
+    if repeated and repeated[1].casefold() in {c.casefold() for c in catalog.city_names}:
+        target = catalog.match_city(repeated[1])
+        if not target or city and target != city:
+            return None
+        city = target
+        db.set_city(client,city)
+    elif not wrong:
+        return None
+    if not city:
+        db.add_message(client,"user",text)
+        db.add_message(client,"assistant",brain.SHORT_CITY)
+        return brain.Reply(text=brain.SHORT_CITY)
+    users = [m["content"] for m in db.history(client,20) if m["role"]=="user"]
+    budget = next((v for msg in reversed(users) if (v := brain.catalog_budget(msg))), None)
+    rose = wrong or db.get_setting(f"roses:{client}") == "роза" or any(brain._rose_request(m) for m in users[-3:])
+    if rose:
+        request = next((msg for msg in reversed(users) if brain._rose_request(msg)), "розы")
+        reply = brain._rose_menu(client, city, request, False, net=budget or None, original_text=text)
+        if not reply or not reply.photos:
+            return reply
+        if wrong:
+            reply.text = "Извините за путаницу. Вот розы поштучно 🌹 " + (
+                reply.text if budget or db.get_setting(f"roseqty:{client}") else
+                "Цена под каждым фото за 1 шт. На какую сумму посчитать, сколько роз получится?")
+    else:
+        reply = brain._photo_selection(client,city,"покажите букеты",net=budget) if budget else None
+        if not reply:
+            cc = catalog.get_city(city)
+            items = cc.relevant_items(brain._catalog_query(db.history(client,20)), bouquets_only=True,
+                                      limit=brain.MIN_OPTIONS, ready_first=brain._ready_first(client,text)) if cc else []
+            if not items:
+                return None
+            reply = brain.Reply(text="Напишите номер понравившегося фото.", photos=items,city=city)
+        db.add_message(client,"user",text)
+    if repeated:
+        reply.text = f"Извините за повтор. {city} 🌸 {reply.text}\n{_CITY_HELP}"
+    db.del_setting(f"lastq:{client}")
+    db.add_message(client,"assistant",reply.text)
+    return reply
+
+
 def deliver(client, text, from_staff=False, quote=""):
     """Главная функция: сообщение (от клиента или от сотрудника) -> ответ клиенту.
     quote — текст сообщения, на которое клиент ответил (reply), для распознавания букета."""
@@ -788,6 +881,9 @@ def deliver(client, text, from_staff=False, quote=""):
                 return
             if re.fullmatch(r"\W*(?:1|один|первое|перв\w*|да|давайте|покажите|покажи)\W*", text or "", re.I):
                 text = "покажите другие похожие варианты букетов"
+        if (not from_staff and not quote and not db.is_paused(client) and not db.get_setting(f"cardstep:{client}")
+                and _support_turn(client, text)):
+            return
         if not from_staff and not db.is_paused(client) and STUCK_RE.search(text or "") \
                 and len(db.history(client, 6)) >= 4 and not _irritated_answer(text):   # недоволен ботом посреди разговора
             _to_human(client, text)
@@ -842,8 +938,19 @@ def deliver(client, text, from_staff=False, quote=""):
                              quote not in (shown, db.get_setting(f"summary_display:{client}")) and
                              db.get_pending_order(client) and
                              _summary_yes(text))
+            retry_photo = (not from_staff and not quote and not db.get_setting(f"cardstep:{client}")
+                           and re.fullmatch(r"\s*\?+\s*",text)
+                           and db.get_setting(f"photo_retry:{client}")
+                           and brain._last_bot_text(client,"").startswith(("Часть фото не загрузилась", "Не удалось отправить фотографии")))
             reply = (brain.respond(client, "Повторить итог") if stale_summary
-                     else accepted or brain.respond(client, text, from_staff=from_staff, quote=quote))
+                     else accepted or (not from_staff and not quote and _correct_selection(client,text))
+                     or brain.respond(client, "Повторить" if retry_photo else text, from_staff=from_staff, quote=quote))
+            if reply.photos and not from_staff and (retry_photo or re.search(r"\bгде\s+(?:же\s+)?фото",text,re.I)):
+                links = _section_links(reply.city or db.get_city(client),[it["code"] for it in reply.photos])
+                reply.text = "Отправляю фотографии ещё раз 🌸" + ("\nПосмотреть на сайте\n" + "\n".join(links) if links else "")
+                if db.get_setting(f"roses:{client}") == "роза":
+                    reply.text += "\nНапишите номер фото и количество роз."
+                db.add_message(client,"assistant",reply.text)
             if (not from_staff and not reply.order and not reply.photos and not reply.handoff
                     and not reply.question and not reply.staff_note and db.get_city(client)
                     and db.get_setting(f"roses:{client}") == "роза"
