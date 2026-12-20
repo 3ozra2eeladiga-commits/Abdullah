@@ -888,6 +888,11 @@ def deliver(client, text, from_staff=False, quote=""):
             telegram_bot.notify_staff_order(client, items, card, buttons=_check_buttons(order_id), order_id=order_id)
             telegram_bot.ring(order_id, lambda oid=order_id: db.get_setting(f"ostatus:{oid}") == "check", client,
                               quiet=brain.shops_closed_now(db.get_city(client)))
+            if order_city in catalog.city_names:
+                try:
+                    db.set_setting(f"cardshop:{order_id}", order_city)
+                except Exception:
+                    log.warning("Не удалось сохранить магазин карточки %s", order_id)
         elif reply.order_raw:
             log.warning("Заказ не распознан (%s): %s", client, reply.order_raw)
         if order_id and reply.text:
@@ -1612,7 +1617,107 @@ def _on_qa(arg):
             f"Отчёт пришлю сюда, когда закончится.\nСмотреть вживую: {qa_link()}")
 
 
-def on_show(chat, order_id):
+def _compact(value, limit):
+    text = " ".join(str(value or "").split())
+    return text if len(text) <= limit else text[:limit-1] + "…"
+
+
+def _card_rows(chat, user):
+    # Повторно проверяем доступ и даты при каждом нажатии, в том числе в старых сообщениях.
+    if not user or (str(chat) != str(user) and str(chat) != str(config.TELEGRAM_ORDERS_CHAT)):
+        return []
+    staff = telegram_bot.staff_city(user)
+    today = _biz_today()
+    rows = []
+    for oid, client, o, created in db.recent_orders(time.time() - 7 * 86400):
+        day = _order_day(o, created)
+        if day not in (today, today + datetime.timedelta(days=1)):
+            continue
+        shop = db.get_setting(f"cardshop:{oid}") or catalog.match_city(str(o.get("город") or ""))
+        if staff == "off" or (staff != "all" and staff != shop):
+            continue
+        rows.append((day, oid, client, o, shop))
+    return sorted(rows, key=lambda r: (r[0], -r[1]))
+
+
+def _card_text(row, letter):
+    day, oid, client, o, shop = row
+    pickup = o.get("получение") == "самовывоз"
+    when = o.get("время")
+    if not pickup:
+        when = "⚡ срочно" if o.get("_срочно") else brain._delivery_window(o.get("дата"), when, shop) or when
+    items = o.get("товары") or []
+    first = items[0] if items else {}
+    more = f" +{len(items)-1}" if len(items) > 1 else ""
+    pack = _compact(o.get("упаковка"), 16)
+    status = _MARKS.get(db.get_setting(f"ostatus:{oid}"), "статус неизвестен")
+    if db.get_setting(f"odelivered:{oid}"):
+        status = "✅ выдан" if pickup else "✅ доставлен"
+    price = o.get("сумма_товаров")
+    cost = f"{price} ₽" if price is not None else "сумма уточняется"
+    if not pickup:
+        fee = str(o.get("доставка_цена"))
+        cost += f" + {fee} ₽" if fee.isdigit() else " + доставка"
+    changed = " 🔔 Изменения" if db.get_setting(f"cardlog:{oid}") else ""
+    return (f"{letter} · {_num(oid)} · {day:%d.%m} · {_compact(when, 20) or 'время уточнить'}\n"
+            f"{'🏪 Самовывоз' if pickup else '🚗 Доставка'} · {_compact(o.get('город') or shop, 22)}\n"
+            f"{first.get('кол-во', 1)} × {_compact(first.get('название') or 'Товар', 24)}{more}"
+            f"{' · 🎀 ' + pack if pack and pack != '—' else ''}\n{cost} · {status}{changed}")
+
+
+def on_cards(chat, user, action="page", number=0, message_id=None):
+    rows = _card_rows(chat, user)
+    if action != "page":
+        row = next((r for r in rows if r[1] == number), None)
+        if not row:
+            return telegram_bot.send(chat, "Заказ недоступен. Обновите список.")
+        day, oid, client, o, shop = row
+        label = f"{_num(oid)} · {day:%d.%m} · {_compact(o.get('город'), 24)}"
+        if action == "detail":
+            return on_show(chat, oid, compact=True)
+        if action == "reply":
+            msg = telegram_bot.send(chat, f"✍️ {label}\nОтвет на это сообщение уйдёт клиенту.",
+                                    reply_markup={"force_reply": True, "input_field_placeholder": "Ответ клиенту…"})
+            if msg:
+                db.link_staff_message(chat, msg["message_id"], client)
+        if action == "photo":
+            sent = set()
+            for item in o.get("товары") or []:
+                code = str(item.get("код") or "").strip().lower()
+                obj = catalog.get(code, shop) if code and shop in catalog.city_names else None
+                if not code and shop in catalog.city_names:
+                    title = str(item.get("название") or "").strip().casefold()
+                    matches = [it for it in catalog.get_city(shop).by_code.values()
+                               if title and it["title"].strip().casefold() == title]
+                    if len(matches) == 1:
+                        obj = matches[0]
+                        code = obj["code"]
+                if obj and obj.get("images") and code not in sent:
+                    if telegram_bot.send_photo(chat, obj, caption=f"{telegram_bot.STAFF_PHOTO_MARK} {label}\n{obj['title']}", link=False):
+                        sent.add(code)
+            if not sent:
+                telegram_bot.send(chat, f"{label} · Фото из каталога недоступно.")
+        return
+
+    page = min(number, max(0, (len(rows)-1)//2))
+    cards, buttons = [], []
+    for letter, row in zip(("А", "Б"), rows[2*page:2*page+2]):
+        cards.append(_card_text(row, letter))
+        buttons.append([{"text": f"{letter} · {title}", "callback_data": f"cards:{key}:{row[1]}"}
+                        for key, title in (("photo", "Фото"), ("detail", "Детали"), ("reply", "Ответить"))])
+    nav = [{"text": f"↻ Обновить · {page+1}/{max(1,(len(rows)+1)//2)}", "callback_data": f"cards:page:{page}"}]
+    if page:
+        nav.insert(0, {"text": "←", "callback_data": f"cards:page:{page-1}"})
+    if 2*page+2 < len(rows):
+        nav.append({"text": "→", "callback_data": f"cards:page:{page+1}"})
+    markup = {"inline_keyboard": buttons + [nav]}
+    text = "\n\n".join(cards) or "На сегодня и завтра доступных заказов нет."
+    if message_id:
+        return telegram_bot.call("editMessageText", chat_id=chat, message_id=message_id, text=text, reply_markup=markup)
+    return telegram_bot.send(chat, text, reply_markup=markup)
+
+
+def on_show(chat, order_id, compact=False):
     """Кнопка «№17» под списком — присылаем эту заявку целиком; не разобрана — снова с кнопками."""
     row = db.get_order(order_id)
     if not row:
@@ -1621,6 +1726,12 @@ def on_show(chat, order_id):
     client, o = row
     card = _format_order(order_id, client, type("R", (), {"order": o})())
     st = db.get_setting(f"ostatus:{order_id}") or ""
+    if compact:
+        if st != "check":
+            card = card.rsplit("👉 Клиенту НЕ подтверждали заказ", 1)[0].rstrip()
+        history = db.get_setting(f"cardlog:{order_id}")
+        if history:
+            card = "🔔 Последние изменения\n" + history + "\n\n" + card
     if st and st != "check":
         who = db.get_setting(f"owho:{order_id}") or ""
         card += f"\n\n✅ Уже отмечено: {CHECK_ACTIONS.get(st, (st,))[0]}" + (f" — {who}" if who else "")
@@ -2559,7 +2670,7 @@ def main():
     threading.Thread(target=_catalog_watch_loop, daemon=True).start()
     threading.Thread(target=qa_resume_after_restart, daemon=True).start()
     telegram_bot.start(deliver_debounced, on_check, on_photo=on_client_photo, on_photo_button=on_photo_button, on_more=on_more,
-                       on_pay=on_pay, on_report=on_report, on_show=on_show, counts=staff_counts, on_delivered=on_delivered,
+                       on_pay=on_pay, on_report=on_report, on_show=on_show, on_cards=on_cards, counts=staff_counts, on_delivered=on_delivered,
                        on_fare=lambda cq: delivery_quote.handle(cq, _client_locks, _send_text, _resume_total_search),
                        on_question=on_question, on_resume=on_resume, on_qa=on_qa, on_shield=shield_text,
                        agent_link=agent_link)

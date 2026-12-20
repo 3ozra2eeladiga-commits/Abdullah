@@ -3286,6 +3286,17 @@ def _address_warning(old, new):
     return ""
 
 
+def _card_change(order_id, label):
+    """Только отметки для флориста, без копий адресов, телефонов и переписки."""
+    try:
+        key = f"cardlog:{order_id}"
+        stamp = datetime.datetime.now(_MSK).strftime("%d.%m %H:%M")
+        lines = (db.get_setting(key) or "").splitlines()
+        db.set_setting(key, "\n".join([f"{stamp} · {label}"] + lines[:4]))
+    except Exception:
+        log.warning("Не удалось сохранить отметку карточки %s", order_id)
+
+
 def _apply_order_edit(client, city, order_id, field, value):
     """Изменение в отправленном заказе: правим заказ, флористу — уведомление, клиенту — короткое «передала»."""
     row = db.get_order(order_id)
@@ -3316,6 +3327,8 @@ def _apply_order_edit(client, city, order_id, field, value):
         db.update_order(order_id, data)
     names = {"адрес": "Новый адрес", "время": "Новые дата/время", "получатель": "Новый получатель",
              "заказчик": "Новые данные заказчика", "комментарий": "Клиент просит изменить"}
+    if row:
+        _card_change(order_id, names.get(field, "Изменение"))
     text = f"Готово 🌸 Передала флористу изменение в заказе №{db.order_no(order_id)}: «{value.strip()}»." + warning
     db.add_message(client, "assistant", text)
     note = (f"✏️ ИЗМЕНЕНИЕ В ЗАКАЗЕ №{db.order_no(order_id)}\n{names.get(field, 'Изменение')}: {value.strip()}\n"
@@ -3350,6 +3363,7 @@ def _finish_addon(client, city, order_id):
         except (TypeError, ValueError):
             pass
         db.update_order(order_id, data)
+        _card_change(order_id, "Добавлена открытка")
     _clear_addon(client)
     words = "без текста" if text_card == "без текста" else f"текст «{text_card}»"
     text = f"Готово 🌸 Открытку добавили к заказу (+{c0['price']} ₽), {words}."

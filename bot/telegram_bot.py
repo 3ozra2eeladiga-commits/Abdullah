@@ -766,10 +766,14 @@ def _handle(msg, deliver):
         ring_all(_staff_name(msg.get("from")))
         send(chat_id, "🔔 Звоню всем ~15 секунд.", reply_markup=staff_kb())
         return
+    if text == "/cards" and _hooks.get("on_cards"):
+        return _hooks["on_cards"](chat_id, user_id)
     if (_btn(text, NOANSWER_BTN) or _btn(text, TODAY_BTN)) and _hooks.get("on_report"):
         rep, ids = _hooks["on_report"]("noanswer" if _btn(text, NOANSWER_BTN) else "today")
         # Под списком — кнопки «№17», «№19»…: нажал — бот присылает эту заявку целиком (с кнопками).
         rows = [[{"text": f"№{db.order_no(i)}", "callback_data": f"show:x:{i}"} for i in ids[k:k + 4]] for k in range(0, len(ids[:24]), 4)]
+        if _btn(text, TODAY_BTN) and _hooks.get("on_cards"):
+            rows.insert(0, [{"text": "🗂 Компактно · по два заказа", "callback_data": "cards:open:0"}])
         kb = staff_kb()
         if rows and db.get_setting(f"kbshown:{chat_id}") != json.dumps(kb, ensure_ascii=False):
             # Цифры на кнопках внизу устарели — обновить их можно только новым сообщением с кнопками:
@@ -1034,6 +1038,15 @@ def _handle_callback(cq, on_check):
     parts = (cq.get("data") or "").split(":")
     m = cq.get("message") or {}
     who = cq.get("from", {}).get("first_name") or "сотрудник"
+    if parts[0] == "cards":
+        call("answerCallbackQuery", callback_query_id=cq["id"])
+        chat = m.get("chat", {}).get("id")
+        if (chat and _hooks.get("on_cards") and len(parts) == 3 and re.fullmatch(r"[0-9]{1,19}", parts[2])
+                and parts[1] in ("open", "page", "detail", "reply", "photo")):
+            if parts[1] == "open":
+                return _hooks["on_cards"](chat, user_id)
+            return _hooks["on_cards"](chat, user_id, parts[1], int(parts[2]), m.get("message_id"))
+        return
     if parts[0] == "fare" and _hooks.get("on_fare"):
         return _hooks["on_fare"](cq)
     if parts[0] == "write":
@@ -1234,8 +1247,8 @@ def run_polling(deliver, on_check):
 
 def start(deliver, on_check, on_photo=None, on_photo_button=None, on_question=None, on_more=None, on_pay=None,
           on_report=None, on_show=None, counts=None, on_delivered=None, on_resume=None, on_qa=None, agent_link=None,
-          on_shield=None, on_fare=None):
-    _hooks.update(on_fare=on_fare, on_photo=on_photo, on_photo_button=on_photo_button, on_question=on_question, on_more=on_more,
+          on_shield=None, on_fare=None, on_cards=None):
+    _hooks.update(on_cards=on_cards, on_fare=on_fare, on_photo=on_photo, on_photo_button=on_photo_button, on_question=on_question, on_more=on_more,
                   on_pay=on_pay, on_report=on_report, on_show=on_show, counts=counts, on_delivered=on_delivered,
                   on_resume=on_resume, on_qa=on_qa, agent_link=agent_link, on_shield=on_shield)
     if not config.TELEGRAM_TOKEN:
