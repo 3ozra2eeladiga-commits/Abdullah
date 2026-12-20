@@ -69,6 +69,25 @@ class Reliability(unittest.TestCase):
             brain.system_prompt([], self.a)
             get.assert_not_called()
 
+    def test_after_two_identical_clarifications_offers_florist(self):
+        client = "dana-82-repeat"
+        question = "Подскажите, пожалуйста, на какую сумму подобрать букет? 🌸"
+        db.set_city(client, self.a)
+
+        def duplicate(_, incoming, from_staff=False, quote=""):
+            db.add_message(client, "user", incoming)
+            db.add_message(client, "assistant", question)
+            return brain.Reply(text=question, city=self.a)
+
+        with patch.object(brain, "_respond", side_effect=duplicate):
+            self.assertEqual(brain.respond(client, "Не знаю").text, question)
+            self.assertEqual(brain.respond(client, "Я не понял").text, question)
+            reply = brain.respond(client, "Повторите ещё раз")
+
+        self.assertIn("повторяю один и тот же вопрос", reply.text)
+        self.assertIn("напишите «флорист»", reply.text)
+        self.assertEqual(db.get_setting(f"lastq:{client}"), reply.text)
+
     def test_retry(self):
         for oid, failure in enumerate([TimeoutError(), None], 1):
             key = f"outbox:{oid}"

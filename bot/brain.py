@@ -4560,7 +4560,29 @@ def _clarify_checkout(client,city,t):
     return _DOT_CLOCK.sub(r"\1\2:\3",t)
 
 
+def _avoid_repeated_clarification(client, previous, reply):
+    """После двух уже отправленных одинаковых уточнений предлагает помощь сотрудника."""
+    if (len(previous) < 2 or not reply or not reply.text or reply.photos or reply.order or reply.question
+            or reply.handoff or reply.staff_note or len(reply.text) > 240
+            or any("?" not in text or len(text) > 240 for text in previous) or "?" not in reply.text):
+        return reply
+    normalize = lambda text: re.sub(r"[^0-9a-zа-яё]+", " ", text.lower()).strip()
+    if any(normalize(text) != normalize(reply.text) for text in previous) or "флорист" in reply.text.lower():
+        return reply
+    text = "Похоже, я повторяю один и тот же вопрос 🙏 Если хотите, напишите «флорист» — подключим сотрудника."
+    reply.text = text
+    db.set_setting(f"lastq:{client}", text)
+    db.add_message(client, "assistant", text)
+    return reply
+
+
 def respond(client, incoming, from_staff=False, quote=""):
+    previous = [] if from_staff else [m["content"] for m in db.history(client, 8) if m["role"] == "assistant"][-2:]
+    reply = _respond_flow(client, incoming, from_staff, quote)
+    return reply if from_staff else _avoid_repeated_clarification(client, previous, reply)
+
+
+def _respond_flow(client, incoming, from_staff=False, quote=""):
     if from_staff:
         return _respond(client, incoming, from_staff, quote)
     old = db.get_city(client)
