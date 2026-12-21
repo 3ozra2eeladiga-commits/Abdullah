@@ -129,6 +129,42 @@ class Photos(unittest.TestCase):
         self.call.side_effect = self.api
         self.assertIn("sendMediaGroup", [m for m, _ in self.deliver("Алло")])
 
+    def test_where_flowers_after_pickup_then_photo_number(self):
+        self.interrupted_album()
+        brain.llm.complete.side_effect = None
+        brain.llm.complete.return_value = brain.WAY_Q
+        self.deliver("Самовывоз сегодня")
+        events = self.deliver("Где цветы?")
+        self.assertIn("sendMediaGroup", [m for m, _ in events], events[-1][1].get("text"))
+        self.assertFalse(db.get_setting("chosen:" + self.c))
+        code = db.get_setting("album_all:" + self.c).split(",")[1]
+        with patch.object(app, "_avail_request", return_value=True):
+            answer = self.deliver("2")[-1][1]["text"]
+        self.assertEqual(db.get_setting("chosen:" + self.c), code, answer)
+        self.assertNotIn("Доставка или самовывоз", answer)
+        self.assertRegex(answer, "магазина|забирать букет")
+        self.assertFalse(db.last_order_id(self.c))
+
+    def test_where_flowers_after_interruption(self):
+        self.interrupted_album()
+        events = self.deliver("Где цветы?")
+        self.assertIn("sendMediaGroup", [m for m, _ in events])
+        brain.llm.complete.assert_not_called()
+
+    def test_where_flowers_does_not_repeat_checkout_for_delivery(self):
+        self.interrupted_album()
+        brain.llm.complete.side_effect = None
+        brain.llm.complete.return_value = brain.WAY_Q
+        self.deliver("Доставка завтра с 12 до 13")
+        events = self.deliver("Где букеты?")
+        self.assertIn("sendMediaGroup", [m for m, _ in events])
+        code = db.get_setting("album_all:" + self.c).split(",")[1]
+        with patch.object(app, "_avail_request", return_value=True):
+            answer = self.deliver("2")[-1][1]["text"]
+        self.assertEqual(db.get_setting("chosen:" + self.c), code, answer)
+        self.assertNotIn("Доставка или самовывоз", answer)
+        self.assertFalse(db.last_order_id(self.c))
+
     def test_pickup_before_photos_keeps_shop_and_name(self):
         self.interrupted_album()
         brain.llm.complete.side_effect = None
@@ -488,6 +524,83 @@ class Photos(unittest.TestCase):
             app.deliver(self.c,"11")
             staff.assert_not_called()
             self.assertFalse(db.get_setting("replacement:"+self.c))
+
+    def _draft_replacement(self):
+        import json
+        old = self.items[0]["code"]
+        db.set_setting("chosen:" + self.c, old)
+        db.set_setting("phq:" + self.c, json.dumps({"client": self.c, "item": old}))
+        self.enterContext(patch.object(tg, "notify_staff_wait", return_value=[("test", 11)]))
+        staff = self.enterContext(patch.object(tg, "notify_staff_photo", return_value=[("test", 12)]))
+        app.on_photo_button(self.c, "no")
+        return staff
+
+    def test_draft_replacement_collects_details(self):
+        staff = self._draft_replacement()
+        out = self.deliver("11")[-1][1]["text"]
+        self.assertIn("Доставка или самовывоз", out)
+        self.assertFalse(db.is_paused(self.c))
+        staff.assert_called_once()
+        self.assertIn("ph:ok:", str(staff.call_args.kwargs["buttons"]))
+        self.assertIn("ph:no:", str(staff.call_args.kwargs["buttons"]))
+        self.assertEqual(db.get_setting("chosen:" + self.c), db.get_setting("album_all:" + self.c).split(",")[10])
+        brain.llm.complete.side_effect = None
+        brain.llm.complete.return_value = brain.WAY_Q
+        self.assertIn("Орджоникидзе", self.deliver("2")[-1][1]["text"])
+        self.assertFalse(db.last_order_id(self.c))
+
+    def test_draft_replacement_asks_card_once(self):
+        db.add_message(self.c, "user", "Самовывоз завтра в 15:00")
+        db.set_setting("pickup_shop:" + self.c, brain._shop_full(brain._city_shops(self.city)[0][0]))
+        db.set_setting("contacts:" + self.c, '{"pickup":true,"me_name":"Анна","nophone":true}')
+        self._draft_replacement()
+        out = self.deliver("11")[-1][1]["text"]
+        self.assertIn("Открытку", out)
+        self.assertNotRegex(out, "телефон|Доставка или самовывоз")
+        qid = db.get_setting("phq_seq")
+        app.on_photo_button(qid, "ok")
+        self.assertIn("есть в наличии", self.events[-1][1]["text"])
+        self.assertNotIn("Открытку", self.events[-1][1]["text"])
+        self.assertFalse(db.last_order_id(self.c))
+
+    def test_draft_replacement_failed_send_keeps_choice_open(self):
+        staff = self._draft_replacement()
+        staff.return_value = []
+        out = self.deliver("11")[-1][1]["text"]
+        self.assertIn("не удалось", out)
+        self.assertFalse(db.get_setting("chosen:" + self.c))
+        self.assertTrue(db.get_setting("replacement:" + self.c))
+
+    def test_rejected_replacement_keeps_draft_without_unavailable_flowers(self):
+        self._draft_replacement()
+        self.deliver("11")
+        rejected = db.get_setting("chosen:" + self.c)
+        app.on_photo_button(db.get_setting("phq_seq"), "no")
+        new = db.get_setting("album_all:" + self.c).split(",")[13:]
+        self.assertTrue(new)
+        self.assertNotIn(rejected, new)
+        self.assertNotIn(self.items[0]["code"], new)
+        self.assertFalse(db.get_setting("chosen:" + self.c))
+        self.assertFalse(db.last_order_id(self.c))
+
+    def test_stale_replacement_answer_ignored(self):
+        self._draft_replacement()
+        self.deliver("11")
+        db.set_setting("chosen:" + self.c, self.items[8]["code"])
+        self.events.clear()
+        app.on_photo_button(db.get_setting("phq_seq"), "ok")
+        self.assertFalse(self.events)
+
+    def test_replacement_summary_needs_stock_check(self):
+        self._draft_replacement()
+        self.deliver("11")
+        order = {"город": self.city, "получение": "самовывоз", "товары": []}
+        db.set_pending_order(self.c, order)
+        shown = brain._order_summary(order)
+        self.assertFalse(app._confirm_summary(self.c, "да", shown).order)
+        self.assertFalse(db.last_order_id(self.c))
+        app.on_photo_button(db.get_setting("phq_seq"), "ok")
+        self.assertEqual(app._confirm_summary(self.c, "да", shown).order, order)
 
     def test_replacements_require_florist_check(self):
         original=self.items[0]

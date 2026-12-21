@@ -239,6 +239,10 @@ def _confirm_summary(client, text, shown):
         return None
     db.add_message(client, "user", text)
     city = db.get_city(client) or o.get("город")
+    check = db.get_setting(f"replacement_check:{client}")
+    if check and json.loads(db.get_setting(f"phq:{check}") or "{}").get("item") == db.get_setting(f"chosen:{client}"):
+        db.set_setting(f"summary_sent:{client}", shown)
+        return brain.Reply(text="Данные записала 🌸 Когда флорист подтвердит замену, напишите «да» ещё раз.", city=city)
     msg = brain.DELIV_SENT_TEXT if o.get("_цена_доставки_вопрос") else brain.CHECK_SENT_TEXT
     if brain.shops_closed_now(city):
         msg = "Спасибо! Заказ записан 🌸 Флорист проверит наличие и подтвердит заказ после открытия магазина."
@@ -949,7 +953,10 @@ def _resume_album(client, text):
         r"\W*(?:ал+о+|ау+|(?:ну[ ,]+)?(?:(?:вы|ты) )?(?:мне )?не (?:отправ|скин|присл)\w* (?:мне )?"
         r"(?:букет|цвет|вариант|фото)\w*|вы (?:тут|здесь|там)|я жду|ну что|где варианты|ничего нет|"
         r"я (?:ещ[её] )?ничего не выбрал[аи]?)\W*|\s*\?+\s*", text, re.I)
-    if not ping and not re.fullmatch(r"\s*\d{1,2}\s*", text):
+    where = re.fullmatch(
+        r"\W*(?:(?:ну|а)\W+)?где (?:же )?(?:сами )?(?:цветы|букеты|фото(?:графии)? (?:букетов|цветов))\W*",
+        " ".join(text.split()), re.I)
+    if not where and not ping and not re.fullmatch(r"\s*\d{1,2}\s*", text):
         return None
     if (any(db.get_setting(f"{k}:{client}") for k in
             ("chosen", "cardstep", "editorder", "active_order", "await", "ownref"))
@@ -963,11 +970,11 @@ def _resume_album(client, text):
     missing = db.get_setting(f"photo_retry:{client}")
     shown = db.get_setting(f"shown:{client}") or ""
     last = db.get_setting(f"lastq:{client}")
-    if last and last != brain.WAY_Q and not (ping and missing and not album and not batch):
-        return None
     # Старые диалоги могли сохранить только список намеченных фото.
     interrupted = not album and not batch and (missing or ("," in shown and brain._night_target(client)))
-    if interrupted or (ping and missing):
+    if last and last != brain.WAY_Q and not ((ping or where) and interrupted) and not (where and batch):
+        return None
+    if interrupted or (ping and missing) or (where and (batch or missing)):
         if interrupted and shown:
             db.del_setting(f"shown:{client}")
             if not missing:
@@ -1167,6 +1174,8 @@ def deliver(client, text, from_staff=False, quote="", question_id=None, staff_na
                 return
             if isinstance(guard, str):
                 text = guard                         # «2 — новый заказ»: обрабатываем первую фразу клиента
+            if not from_staff and not quote and db.get_setting(f"replacement:{client}") and _replacement_choice(client, text):
+                return
             if not from_staff and (_compare_photos(client,text) or _zoom_photo(client,text,quote)):
                 return
             city_turn = not from_staff and brain.CITY_QUESTION.search(brain._last_bot_text(client, ""))
@@ -1538,7 +1547,7 @@ def _confirmed_delivery(o):
     return "Доставка — " + (brain._rub(amount) if int(amount) else "бесплатно")
 
 
-def _offer_replacements(client, codes, oid=None):
+def _offer_replacements(client, codes, oid=None, *, unavailable=()):
     """Показываем только альтернативы. Состав заявки меняет флорист после согласования."""
     key = f"replacement:{client}"
     db.del_setting(key)
@@ -1559,7 +1568,7 @@ def _offer_replacements(client, codes, oid=None):
         if section not in sections:
             continue
         for it in items:
-            if (it["code"] in codes or not it.get("images") or it["images"][0] in seen
+            if (it["code"] in codes or it["code"] in unavailable or not it.get("images") or it["images"][0] in seen
                     or not it.get("price") or (it.get("stock") is not None and it["stock"] <= 0)
                     or (piece and not brain._is_piece_rose(it, city))):
                 continue
@@ -1586,7 +1595,11 @@ def _offer_replacements(client, codes, oid=None):
             line += (" (та же цена)" if not delta else
                      f" ({'дороже' if delta > 0 else 'дешевле'} на {brain._rub(abs(delta))})")
         choices[str(n)] = line
-    db.set_setting(key, json.dumps(dict(choices=choices, oid=oid, active=active, city=city,
+    draft_codes = {}
+    if not (oid or active or piece or db.is_paused(client) or db.get_setting(f"cardstep:{client}")):
+        draft_codes = dict(zip(choices, sent))
+    db.set_setting(key, json.dumps(dict(choices=choices, draft_codes=draft_codes, unavailable=sorted(set(unavailable) | set(codes) - {None}),
+                                         oid=oid, active=active, city=city,
                                          until=time.time() + config.HUMAN_PAUSE_HOURS * 3600)))
     return ("Часть цветов недоступна 🌸 Вот варианты замены из каталога.\n"
             + "\n".join(choices.values()) + "\nНапишите номер фото. Флорист проверит наличие выбранного варианта.")
@@ -1607,6 +1620,35 @@ def _replacement_choice(client, text):
     choice = data["choices"].get(match[1]) if match else None
     if not choice:
         return False
+    if not db.is_paused(client):
+        code = data.get("draft_codes", {}).get(match[1])
+        item = catalog.get(code, data["city"]) if code else None
+        if not item or db.get_setting(f"chosen:{client}") or db.get_setting(f"ocheck:{client}"):
+            return False
+        db.add_message(client, "user", text)
+        photo = images.public_url(item) if config.PUBLIC_BASE_URL else item["images"][0]
+        qid = _avail_request(client, photo, f"Замена · {choice}\nПроверяем наличие, пока клиент оформляет заказ.",
+                             {"item": code, "title": item["title"], "replacement": True,
+                              "unavailable": data.get("unavailable", [])})
+        if not qid:
+            reply = "Пока не удалось передать выбор флористу. Пожалуйста, повторите номер фото 🌸"
+        else:
+            db.del_setting(key)
+            db.clear_pending_order(client)
+            db.del_setting(f"upsize:{client}")
+            db.set_setting(f"chosen:{client}", code)
+            db.set_setting(f"availq:{client}", code)
+            db.set_setting(f"replacement_check:{client}", str(qid))
+            users = [m["content"] for m in db.history(client, 1000) if m["role"] == "user"]
+            question = (brain._continue_known_way(client, data["city"]) or
+                        brain._next_question(users, data["city"], brain._known_order(client)))
+            if question.startswith("Открытку добавим?"):
+                question = brain.CARD_ASK_Q.format(min=min((c["price"] for c in catalog.cards(data["city"])), default=50))
+            db.set_setting(f"lastq:{client}", question)
+            reply = f"Передала флористу вариант №{match[1]} на проверку 🌸\n\n{question}"
+        _send_text(client, reply)
+        db.add_message(client, "assistant", reply)
+        return True
     ref = f"Заявка №{db.order_no(data['oid'])}" if data["oid"] else "Замена по фото"
     if telegram_bot.notify_staff_wait(client, f"{ref} · Клиент выбрал замену {choice}\nПроверьте наличие и ответьте клиенту."):
         db.del_setting(key)
@@ -2553,10 +2595,19 @@ def _avail_request(client, photo, head, rec):
     db.set_setting(f"phq:{qid}", json.dumps(rec, ensure_ascii=False))
     text = f"{head}\n{_label(client)}\n{_brief(client)}\n\nЕсть в наличии?"
     buttons = _availability_buttons(qid)
-    if photo:
-        sent = telegram_bot.notify_staff_photo(client, photo, text, buttons=buttons)
-    else:
-        sent = telegram_bot.notify_staff(client, text, buttons=buttons)
+    try:
+        if photo:
+            sent = telegram_bot.notify_staff_photo(client, photo, text, buttons=buttons)
+        else:
+            sent = telegram_bot.notify_staff(client, text, buttons=buttons)
+    except Exception as exc:
+        if not rec.get("replacement"):
+            raise
+        log.warning("Не удалось передать замену: %s", type(exc).__name__)
+        sent = []
+    if not sent and rec.get("replacement"):
+        db.del_setting(f"phq:{qid}")
+        return None
     for chat,mid in sent or []:
         db.set_setting(f"phref:{qid}:{chat}",str(mid))
     return qid
@@ -2662,13 +2713,18 @@ def on_photo_button(qid, action):
         photos = []
         chosen = db.get_setting(f"chosen:{client}") or ""
         in_progress = not db.get_setting(f"ocheck:{client}") and not db.get_setting(f"active_order:{client}")
+        if rec.get("replacement"):
+            if (db.get_setting(f"replacement_check:{client}") != str(qid)
+                    or chosen != rec.get("item") or not in_progress):
+                return "Клиент уже изменил выбор."
+            db.del_setting(f"replacement_check:{client}")
         if action == "ok" and rec.get("card"):
             text = "Такая открытка есть 🌸 Добавим?"
         elif action == "ok" and rec.get("item"):
             # Букет из каталога есть — подтверждаем и продолжаем (или уже ждём итог/заявку).
             text = f"Флорист подтвердила: {rec.get('title') or 'букет'} есть в наличии 🌸"
             lq = db.get_setting(f"lastq:{client}") or ""
-            if in_progress and chosen == rec["item"] and lq and lq != brain.ALMOST_DONE_Q:
+            if in_progress and chosen == rec["item"] and lq and lq != brain.ALMOST_DONE_Q and not rec.get("replacement"):
                 text += f"\n\n{lq}"
         elif action == "ok":
             # Букет с фото есть — он и есть выбранный букет: оформляем его (цену в заявке подтвердит флорист).
@@ -2685,7 +2741,7 @@ def on_photo_button(qid, action):
         else:
             offer = ""
             if not rec.get("card") and in_progress and chosen in ("", rec.get("item"), f"photo:{qid}"):
-                offer = _offer_replacements(client, {rec.get("item")})
+                offer = _offer_replacements(client, {rec.get("item")}, unavailable=rec.get("unavailable", []))
             if chosen in (rec.get("item"), f"photo:{qid}"):
                 db.del_setting(f"chosen:{client}")
                 db.del_setting(f"photo_item:{client}")
@@ -2697,6 +2753,11 @@ def on_photo_button(qid, action):
             text = offer or text
             _send_text(client, text)
             db.add_message(client, "assistant", text)
+            if offer and json.loads(db.get_setting(f"replacement:{client}") or "{}").get("draft_codes"):
+                db.clear_pending_order(client)
+                for field in ("lastq", "summary_sent", "summary_display", "summary_previous"):
+                    db.del_setting(f"{field}:{client}")
+                return "Показаны варианты замены. После выбора пришлю фото на проверку."
             db.pause(client, config.HUMAN_PAUSE_HOURS)
             if offer:
                 telegram_bot.notify_staff_wait(client, "Показаны варианты замены. После выбора клиента проверьте наличие.")
