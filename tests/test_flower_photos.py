@@ -1,6 +1,7 @@
 """Проверки подбора и отправки без живых клиентов и сетевых вызовов."""
 import datetime
 import os
+import threading
 import unittest
 from unittest.mock import patch
 from contextlib import ExitStack
@@ -28,9 +29,9 @@ class Photos(unittest.TestCase):
         self.assertEqual(db.get_setting("chosen:"+self.c),code)
         self.assertEqual(db.get_setting("lastq:"+self.c),"Сколько штук собрать?")
 
-    def night_menu(self, hour=5):
+    def night_menu(self, hour=5, enter=None):
         now = datetime.datetime(2026, 12, 21, hour, 5, tzinfo=brain._MSK)
-        clock = self.enterContext(patch.object(brain.datetime, "datetime", wraps=datetime.datetime))
+        clock = (enter or self.enterContext)(patch.object(brain.datetime, "datetime", wraps=datetime.datetime))
         clock.now.return_value = now
         self.c += "_empty"
         self.assertIn("закрыты", self.deliver("Привет")[-1][1]["text"])
@@ -53,6 +54,56 @@ class Photos(unittest.TestCase):
         self.assertIn("sendMediaGroup", [m for m, _ in events])
         self.assertFalse(db.get_setting("chosen:" + self.c))
         self.assertFalse(db.last_order_id(self.c))
+
+    def test_city_after_silence(self):
+        for delay in (120, 180, 600):
+            with self.subTest(delay=delay), ExitStack() as stack:
+                self.c = f"tgb:night_wait_{delay}"
+                now = datetime.datetime(2026, 12, 21, 5, 5, tzinfo=brain._MSK)
+                with patch.object(app.time, "time", return_value=now.timestamp()) as wall:
+                    self.night_menu(enter=stack.enter_context)
+                    wall.return_value += delay
+                    brain.datetime.datetime.now.return_value = now + datetime.timedelta(seconds=delay)
+                    self.events.clear()
+                    with patch.object(app, "_typing_slots") as slots:
+                        slots.acquire.return_value = False
+                        app.deliver_debounced(self.c, "1")
+                        self.assertEqual(app.threading.Timer.call_args.args[0], 2)
+                        app._flush_pending(self.c)
+                self.assertEqual(db.get_city(self.c), self.city)
+                self.assertIn("sendMediaGroup", [m for m, _ in self.events])
+                self.assertFalse(db.get_setting("chosen:" + self.c))
+
+    def test_typing_does_not_hold_polling_thread(self):
+        started, release, finished = threading.Event(), threading.Event(), threading.Event()
+        def slow_typing(client):
+            started.set()
+            release.wait(3)
+            finished.set()
+        with patch.object(tg, "typing", side_effect=slow_typing), patch.object(app, "deliver") as deliver:
+            try:
+                app.deliver_debounced(self.c, "один")
+                self.assertTrue(started.wait(1))
+                self.assertFalse(finished.is_set())
+                with patch.object(app, "_typing_slots", threading.BoundedSemaphore(0)):
+                    app.deliver_debounced(self.c, "букет")
+                app._flush_pending(self.c)
+                deliver.assert_called_once_with(self.c, "один\nбукет", quote="")
+            finally:
+                release.set()
+                finished.wait(1)
+                app._pending.pop(self.c, None)
+
+    def test_nudge_rechecks_after_waiting_for_chat(self):
+        class BusyChat:
+            def __enter__(lock):
+                app._last_incoming[self.c] = 121
+            def __exit__(lock, *args):
+                pass
+        with patch.dict(app._client_locks, {self.c: BusyChat()}), patch.dict(app._last_incoming, {self.c: 0}):
+            app._album_nudge(self.c, 1)
+        self.assertFalse(self.events)
+        self.assertFalse(db.get_setting("albumnudge:" + self.c))
 
     def test_night_next_day_second_city(self):
         self.night_menu(23)

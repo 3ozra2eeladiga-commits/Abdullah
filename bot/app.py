@@ -826,14 +826,28 @@ _last_incoming = {}
 
 
 def _album_nudge(client, sent_at):
-    if _last_incoming.get(client, 0) > sent_at or db.is_paused(client) or db.get_setting(f"chosen:{client}"):
-        return                                          # клиент уже написал / выбрал / ведёт флорист
-    if db.get_setting(f"albumnudge:{client}") == str(int(sent_at)):
-        return
-    db.set_setting(f"albumnudge:{client}", str(int(sent_at)))
     with _client_locks[client]:
+        # Пока ждали завершения предыдущего ответа, клиент уже мог написать.
+        if _last_incoming.get(client, 0) > sent_at or db.is_paused(client) or db.get_setting(f"chosen:{client}"):
+            return
+        if db.get_setting(f"albumnudge:{client}") == str(int(sent_at)):
+            return
+        db.set_setting(f"albumnudge:{client}", str(int(sent_at)))
         _send_text(client, ALBUM_NUDGE)
         db.add_message(client, "assistant", ALBUM_NUDGE)
+
+
+# Медленный sendChatAction не должен останавливать приём следующих сообщений.
+_typing_slots = threading.BoundedSemaphore(4)
+
+
+def _show_typing(client):
+    try:
+        telegram_bot.typing(client)
+    except Exception:
+        pass
+    finally:
+        _typing_slots.release()
 
 
 def deliver_debounced(client, text, from_staff=False, quote="", question_id=None, staff_name=""):
@@ -852,10 +866,11 @@ def deliver_debounced(client, text, from_staff=False, quote="", question_id=None
         b["timer"] = threading.Timer(delay, _flush_pending, args=(client,))
         b["timer"].daemon = True
         b["timer"].start()
-    try:
-        telegram_bot.typing(client)                 # «печатает…», пока ждём
-    except Exception:
-        pass
+    if client.startswith(("tg:", "tgb:")) and _typing_slots.acquire(blocking=False):
+        try:
+            threading.Thread(target=_show_typing, args=(client,), daemon=True).start()
+        except RuntimeError:
+            _typing_slots.release()
 
 
 def _flush_pending(client):
