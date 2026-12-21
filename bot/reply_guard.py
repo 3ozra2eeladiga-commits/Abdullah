@@ -42,8 +42,16 @@ def _asserts(pattern, text):
     return False
 
 
+_FUTURE_STAFF = re.compile(
+    r"\bкак только (?:флорист(?:ка)?|коллега|сотрудник) (?:ответит|уточнит|проверит)\b"
+    r"|\bжд[уёе]м? ответа (?:от )?(?:флориста|коллеги|сотрудника)\b", re.I)
+
+
 def model_copy(text, *, routing):
+
     """Review only free prose before it enters the history, never card text or actual receipts."""
+    if not routing and _FUTURE_STAFF.search(text):
+        return "Подтверждения от флориста пока нет."
     if _asserts(_DISPATCH, text):
         answer = "Статус и время доставки нужно уточнить у флориста."
     elif _asserts(_STATUS, text):

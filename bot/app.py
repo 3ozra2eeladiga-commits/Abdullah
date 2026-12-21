@@ -1096,6 +1096,35 @@ def _current_question(client, qid):
                for m in json.loads(db.get_setting(f"awaitmsgs:{client}") or "[]"))
 
 
+# These complete utterances are social turns, not data, actions or authorizations.
+# Deliberately do not match substrings such as «Спасибо, беру №2» or «Да, спасибо».
+_COURTESY_WORD = r"(?:спасибо|спс|благодарю|большое спасибо|спасибо большое|огромное спасибо|спасибо огромное|спасибо вам|вам спасибо|спасибо за (?:фото|фотографии|помощь|варианты|подборку))"
+_PAUSE_WORD = r"(?:минутку|секундочку|секунду|одну минуту|я подумаю|подумаю|я посмотрю|посмотрю|я пока посмотрю|пока посмотрю|я ещё выбираю|ещё выбираю)"
+_UNCLEAR_WORD = r"(?:что|непонятно|ничего не поня(?:л|ла)|не поня(?:л|ла)|не понимаю|уточните|в смысле|что вы имеете в виду|о ч[её]м вы)"
+_LIGHT_REACTION = re.compile(r"[\s.!?,…🌸💐🌷🌹🙏❤️♥❤☺😊🙂🥰😍✨]+")
+
+
+def _small_customer_turn(client, text, quote=""):
+    """Respond without mutating the draft, waiting state, or actual preceding prompt."""
+    t = " ".join((text or "").casefold().replace("ё", "е").split()).strip(" .!?,…🌸💐🌷🌹🙏❤️♥❤☺😊🙂🥰😍✨")
+    if re.fullmatch(_COURTESY_WORD, t):
+        if (db.get_setting(f"album_all:{client}") or db.get_setting(f"shown:{client}")) and not any(
+                db.get_setting(f"{key}:{client}") for key in ("chosen", "cardstep", "active_order", "await")
+        ) and not db.get_pending_order(client):
+            return "Пожалуйста 🌸 Если какой-то вариант понравится, напишите номер фото или ответьте на него."
+        return "Пожалуйста 🌸"
+    if re.fullmatch(_PAUSE_WORD.replace("ё", "е"), t) or re.fullmatch(r"(?:спасибо|благодарю),? (?:я )?(?:подумаю|посмотрю)", t):
+        return "Конечно, не торопитесь. Если появится вопрос, напишите 🌸"
+    if not quote and not re.fullmatch(r"\s*[?]+\s*", text or "") and (
+            re.fullmatch(_UNCLEAR_WORD, t) or bool(text and _LIGHT_REACTION.fullmatch(text))):
+        return "Подскажите, пожалуйста, что именно уточнить?"
+    if not quote and re.fullmatch(r"\s*[?]+\s*", text or "") and not (
+            db.get_setting(f"photo_retry:{client}") and brain._last_bot_text(client, "").startswith(
+                ("Часть фото не загрузилась", "Не удалось отправить фотографии"))):
+        return "Подскажите, пожалуйста, что именно уточнить?"
+    return None
+
+
 def deliver(client, text, from_staff=False, quote="", question_id=None, staff_name=""):
     """Главная функция: сообщение (от клиента или от сотрудника) -> ответ клиенту.
     quote — текст сообщения, на которое клиент ответил (reply), для распознавания букета."""
@@ -1107,8 +1136,6 @@ def deliver(client, text, from_staff=False, quote="", question_id=None, staff_na
         if from_staff and question_id and not _current_question(client, question_id):
             return False
         shown = db.get_setting(f"summary_sent:{client}")
-        if shown:
-            db.del_setting(f"summary_sent:{client}")
         skip_review = False
         if not from_staff:
             handled, new_text = _review_digit_choice(client, text)
@@ -1118,6 +1145,13 @@ def deliver(client, text, from_staff=False, quote="", question_id=None, staff_na
             text = new_text
         if not from_staff and not skip_review and _review_reply(client, text):
             return                                           # оценка после доставки (1–5) и «почему плохо»
+        if not from_staff and not db.is_paused(client):
+            small_reply = _small_customer_turn(client, text, quote)
+            if small_reply:
+                _send_text(client, small_reply)
+                return
+        if shown:
+            db.del_setting(f"summary_sent:{client}")
         # Ответ на «1 — покажу другие варианты / 2 — флорист подберёт замену» (после «🤖 Вернуть бота»).
         if not from_staff and not db.is_paused(client) and db.get_setting(f"resumeq:{client}"):
             db.del_setting(f"resumeq:{client}")
