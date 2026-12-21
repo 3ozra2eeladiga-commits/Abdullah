@@ -1,4 +1,5 @@
 """No scheduler is started during discovery. The real workers are tested by lab/run.py."""
+import datetime
 import json
 import os
 from pathlib import Path
@@ -95,24 +96,55 @@ class OfflineLabTests(unittest.TestCase):
                 lab._run_once(self.plan)
             kill.assert_called_once_with(12345, lab.signal.SIGKILL)
 
-    def test_hourly_after_failure_and_no_private_details(self):
+    def test_slots_across_opening_and_closing(self):
+        day = datetime.datetime(2026, 12, 21, tzinfo=lab._MSK)
+        for hour, minute, expected in (
+            (6, 1, "07:00"), (7, 1, "07:30"), (7, 30, "07:30"),
+            (7, 31, "07:40"), (21, 59, "22:00"), (22, 1, "23:00"),
+            (23, 1, "00:00"),
+        ):
+            with self.subTest(hour=hour, minute=minute):
+                now = day.replace(hour=hour, minute=minute)
+                slot = lab._next_slot(now, datetime.time(7, 30), datetime.time(22))
+                self.assertGreaterEqual(slot, now)
+                self.assertEqual(slot.strftime("%H:%M"), expected)
+
+    def test_daytime_retry_after_failure_and_no_private_details(self):
         sleeps = []
         states = []
+        now = datetime.datetime(2026, 12, 21, 9, 59, 30, tzinfo=lab._MSK)
+
+        class Clock(datetime.datetime):
+            @classmethod
+            def now(cls, tz=None):
+                return now.astimezone(tz)
 
         def wait(seconds):
+            nonlocal now
             sleeps.append(seconds)
             states.append(lab.status())
             if len(sleeps) == 3:
                 raise StopLoop()
+            now += datetime.timedelta(seconds=seconds)
+
+        def check(plan):
+            nonlocal now
+            if len(sleeps) == 1:
+                now += datetime.timedelta(seconds=5)
+                raise RuntimeError("private")
+            now += datetime.timedelta(seconds=9)
+            return 10
 
         with patch.object(lab, "_status", "waiting"), \
+                patch.object(lab.config, "DAY_OPEN", "07:30"), \
+                patch.object(lab.config, "DAY_CLOSE", "22:00"), \
                 patch.object(lab.time, "sleep", side_effect=wait), \
-                patch.object(lab.time, "monotonic", side_effect=[100, 105, 3700, 3709]), \
-                patch.object(lab, "_run_once", side_effect=[RuntimeError("private"), 10]) as run:
+                patch.object(lab.datetime, "datetime", Clock), \
+                patch.object(lab, "_run_once", side_effect=check) as run:
             with self.assertRaises(StopLoop):
                 lab.run_hourly()
             self.assertEqual(run.call_count, 2)
-        self.assertEqual(sleeps, [30, 3595, 3591])
+        self.assertEqual(sleeps, [30, 595, 591])
         self.assertIn("не пройдена", states[1])
         self.assertNotIn("private", states[1])
         self.assertIn("10/10", states[2])
