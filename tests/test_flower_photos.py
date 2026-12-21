@@ -1,4 +1,5 @@
 """Проверки подбора и отправки без живых клиентов и сетевых вызовов."""
+import datetime
 import os
 import unittest
 from unittest.mock import patch
@@ -26,6 +27,50 @@ class Photos(unittest.TestCase):
         self.assertIn("Сколько штук собрать?",self.dialogue("Привет"))
         self.assertEqual(db.get_setting("chosen:"+self.c),code)
         self.assertEqual(db.get_setting("lastq:"+self.c),"Сколько штук собрать?")
+
+    def night_menu(self, hour=5):
+        now = datetime.datetime(2026, 12, 21, hour, 5, tzinfo=brain._MSK)
+        clock = self.enterContext(patch.object(brain.datetime, "datetime", wraps=datetime.datetime))
+        clock.now.return_value = now
+        self.c += "_empty"
+        self.assertIn("закрыты", self.deliver("Привет")[-1][1]["text"])
+        return self.deliver("1")[-1][1]["text"]
+
+    def test_night_order_asks_only_city(self):
+        menu = self.night_menu()
+        self.assertIn("21.12", menu)
+        self.assertIn("1 — Пятигорск", menu)
+        self.assertNotRegex(menu, "какую дату|завтра")
+
+    def test_night_one_then_one_sends_album_without_model(self):
+        self.night_menu()
+        events = self.deliver("1")
+        brain.llm.complete.assert_not_called()
+        self.assertEqual(db.get_city(self.c), self.city)
+        self.assertEqual(brain._night_target(self.c), "21.12")
+        self.assertEqual(events[0][0], "sendMessage")
+        self.assertIn(self.city, events[0][1]["text"])
+        self.assertIn("sendMediaGroup", [m for m, _ in events])
+        self.assertFalse(db.get_setting("chosen:" + self.c))
+        self.assertFalse(db.last_order_id(self.c))
+
+    def test_night_next_day_second_city(self):
+        self.night_menu(23)
+        with patch.dict(brain.catalog.by_city, {"Минеральные Воды": self.cc}):
+            events = self.deliver("2")
+        brain.llm.complete.assert_not_called()
+        self.assertEqual(db.get_city(self.c), "Минеральные Воды")
+        self.assertEqual(brain._night_target(self.c), "22.12")
+        self.assertIn("sendMediaGroup", [m for m, _ in events])
+
+    def test_night_empty_catalog_does_not_promise_photos(self):
+        self.night_menu()
+        with patch.dict(brain.catalog.by_city, {self.city: catalog.Catalog("mock")}):
+            events = self.deliver("1")
+        brain.llm.complete.assert_not_called()
+        self.assertEqual([m for m, _ in events], ["sendMessage"])
+        self.assertIn("каталог", events[0][1]["text"].lower())
+        self.assertNotIn("Вот варианты", events[0][1]["text"])
 
     def test_intro_closed(self):
         self.c += "_night"

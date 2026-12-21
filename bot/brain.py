@@ -1091,11 +1091,11 @@ def _intro(t):
     return f"{greeting} {who} магазина 🌿"
 
 
-def _anketa(incoming, city):
+def _anketa(incoming, city, *, date_known=False):
     """Приветствие + минимум вопросов: город (с какого сайта показывать) и когда нужны цветы. Остальное
     (доставка, адрес, имена, телефоны) — после выбора букета. Очень коротко."""
     t = incoming or ""
-    has_date = any(f.startswith("дата") for f in _known_facts([t]))
+    has_date = date_known or any(f.startswith("дата") for f in _known_facts([t]))
     # Честно и коротко: это онлайн-помощник (отвечает сразу), а не живой флорист — но без слова «бот».
     who = f"Я {config.FLORIST_NAME}, онлайн-помощник" if config.FLORIST_NAME else "Я онлайн-помощник"
     shop = f" {config.SHOP_NAME}" if config.SHOP_NAME else ""
@@ -6166,7 +6166,7 @@ def _respond(client, incoming, from_staff=False, quote=""):
                 db.del_setting(f"lastq:{client}")
                 db.add_message(client, "assistant", text)
                 return Reply(text=text, city=city, photos=photos)
-            text = f"Отлично 🌸 Оформляем на {target}. " + _anketa("", city).split("\n", 1)[-1]
+            text = f"Отлично 🌸 Оформляем на {target}. " + _anketa("", city, date_known=True).split("\n", 1)[-1]
             db.set_setting(f"lastq:{client}", text)
             db.add_message(client, "assistant", text)
             return Reply(text=text, city=city)
@@ -6310,8 +6310,12 @@ def _respond(client, incoming, from_staff=False, quote=""):
                     and db.get_setting(f"anketa_date:{client}")
                     and incoming == "сегодня, как можно скорее"
                     and not db.get_setting(f"chosen:{client}") and not db.get_pending_order(client))
+    # Ночью дата уже выбрана. Одиночный ответ на меню городов не требует ИИ.
+    night_city = (menu and city_new and not quote and incoming.casefold() == city.casefold()
+                  and _night_target(client) and not db.get_setting(f"chosen:{client}")
+                  and not db.get_pending_order(client))
     # Всё, что клиент сообщил (в любом порядке), копим в черновике заказа — чтобы потом НИЧЕГО не переспрашивать.
-    if not urgent_album and not from_staff and city and any(m["role"] == "assistant" for m in db.history(client, 6)):
+    if not (urgent_album or night_city) and not from_staff and city and any(m["role"] == "assistant" for m in db.history(client, 6)):
         _update_draft(client, city, incoming,
                       " ".join(m["content"] for m in db.history(client) if m["role"] == "user"))
     # Клиент прислал номер без нескольких цифр (8990019) — сразу просим полный, а не гадаем, чей он.
@@ -7030,7 +7034,7 @@ def _respond(client, incoming, from_staff=False, quote=""):
             return Reply(text=text, city=city, staff_note=f"💬 Клиент пишет, пока ждёт подтверждения заявки: «{incoming}»")
         return Reply(text="", city=city, staff_note=f"💬 Клиент пишет, пока ждёт подтверждения заявки: «{incoming}»")
     # Один клиент не может «съесть» деньги на ИИ: больше N ответов ИИ за сутки без заказа — дальше флорист.
-    catalog_only = urgent_album and after_anketa
+    catalog_only = (urgent_album or night_city) and after_anketa
     if not catalog_only and not from_staff and not client.startswith("tg:"):
         key = f"aicalls:{client}:{datetime.datetime.now(_MSK):%Y-%m-%d}"
         n_ai = int(db.get_setting(key) or 0) + 1
@@ -7043,7 +7047,8 @@ def _respond(client, incoming, from_staff=False, quote=""):
                               f"🚫 Бот остановил переписку: больше {config.AI_REPLIES_PER_CLIENT} ответов ИИ клиенту за сутки "
                               "без заказа (бережём деньги на ИИ). Ответьте клиенту сами.")
     if catalog_only:
-        raw = "Поняла, нужно как можно скорее 🌸"
+        raw = ("Поняла, нужно как можно скорее 🌸" if urgent_album else
+               f"{city} 🌸 Подойдёт этот букет?")
     else:
         raw = llm.complete(system_prompt(history, city, picked, flower_block + up_block + addon_block, size_change,
                                          known=None if from_staff else _known_order(client)),
@@ -7086,6 +7091,8 @@ def _respond(client, incoming, from_staff=False, quote=""):
         else:
             raw = "Секундочку 🌸 Уточните, пожалуйста, чуть подробнее — и я помогу подобрать."
     reply = parse(raw, city)
+    if night_city and after_anketa:
+        reply.city = city
     reviewed = ""
     if not from_staff and reply.text and not reply.order and not db.get_setting(f"cardstep:{client}"):
         checked = reply_guard.model_copy(reply.text, routing=bool(reply.question or reply.handoff))
@@ -7480,6 +7487,8 @@ def _respond(client, incoming, from_staff=False, quote=""):
         bud = next((catalog_budget(m["content"]) for m in reversed(history)
                     if m["role"] == "user" and catalog_budget(m["content"])), None)
         reply.text = f"Вот варианты{f' до {bud} ₽' if bud else ''} 🌸 Какой нравится? Ответьте «этот» на фото."
+    elif night_city and after_anketa and not reply.photos:
+        reply.text = f"{city} 🌸 Пока не могу показать фото из каталога. Какие цветы вы ищете?"
     elif new_order and len(reply.photos) >= 2:
         reply.text = "Вот другие варианты 🌸 Какой нравится?"
     elif wants_photos and not picked and len(reply.photos) >= 2 and ("₽" not in (reply.text or "") or re.search(
