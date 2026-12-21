@@ -1850,6 +1850,27 @@ def _form_q(items):
     return FORM_HEAD + "\n" + "\n".join(f"{i}. {FORM_ITEMS[n]}" for i, n in enumerate(items, 1)) + "\n\n" + FORM_TAIL
 
 
+def _shown_fields(question):
+    return {int(m[1]): next((k for k, v in FORM_ITEMS.items() if v == m[2].strip()), 0)
+            for m in re.finditer(r"(?m)^(\d)\. (.+)$", question)}
+
+
+def _form_fields(text, shown):
+    """Match complete line-by-line replies before parsing inline numbered answers."""
+    lines = [line.strip() for line in text.splitlines() if line.strip()]
+    if len(lines) >= 2:
+        numbered = [re.fullmatch(r"([1-5])(?:\s*[.):\-—]\s*|\s+)(.+)", line) for line in lines]
+        if all(numbered) and len({m[1] for m in numbered}) == len(lines):
+            return {shown[int(m[1])]: m[2] for m in numbered if shown.get(int(m[1]))}
+        if len(lines) == len(shown) and all(shown.values()) and not any(numbered):
+            fields = dict(zip(shown.values(), lines))
+            if (2 in fields and (PHONE_RE.fullmatch(fields[2]) or re.fullmatch(r"[89]\d{9}", fields[2]))
+                    and (1 not in fields or _name_from(fields[1]))
+                    and (3 not in fields or PHONE_RE.search(fields[3]))):
+                return fields
+    return {shown[i]: v for i, v in _parse_form_answer(text).items() if shown.get(i)}
+
+
 def _parse_form_answer(text):
     """«1. Иванова Мария 2. 8900… 3. Аня 8928… 5. к 15:00, Крайнего 90» → {номер: текст}. Пусто — не по пунктам."""
     t = " " + (text or "").replace("\n", " ") + " "
@@ -4664,6 +4685,11 @@ def _delivery_detail(client, city, text, quote=""):
     phones = list(PHONE_RE.finditer(text))
     if len(phones)>=2:
         db.del_setting(key)
+        form = db.get_setting(f"lastq:{client}") or ""
+        if len(phones) == 2 and form.startswith(FORM_HEAD):
+            fields = _form_fields(text, _shown_fields(form))
+            if PHONE_RE.fullmatch(fields.get(2, "")) and PHONE_RE.search(fields.get(3, "")):
+                return
         if len(phones)!=2 or re.search(r"\b[123][.)]\s|получател|заказчик|мой номер|мой телефон|мне|мам[аеу]|\bя\b",text,re.I):
             return
         roles = _contacts_from_text(text)
@@ -5043,7 +5069,76 @@ def _checkout_side_reply(client, incoming):
             return ask("Хорошо, " + way + " 🌸", q or _contacts_next_q(st) or ALMOST_DONE_Q)
 
 
+def _album_price(client, incoming, quote):
+    """Цена — справка по выданному альбому, без выбора букета или запроса наличия."""
+    t = " ".join(incoming.lower().replace("ё", "е").split())
+    if not re.search(r"\b(?:цен[аыуе]?|ценник|стоимост\w*|стоит|стоят|стоить|по\s*чем|за сколько|сколько|скока|скок|сколька|почом|прайс)\b", t):
+        return
+    if (re.search(r"достав|курьер|скид|открытк|упаков|шарик|заказ|предоплат|аванс|рассроч|самовывоз|"
+                  r"\d\s*(?:штук|шт\b|роз|тюльпан|пион|см|руб|₽|цвет|минут|час|[:.]\d)|"
+                  r"сколько (?:штук|цвет|роз|там|в нем|в букете|стебл|дней)|\b(?:до|от|бюджет)\s*\d", t)
+            or db.get_setting(f"cardstep:{client}")):
+        return
+    numbers = re.findall(r"(?<!\d)\d{1,5}(?!\d)", t)
+    raw = db.get_setting(f"album_all:{client}")
+    album = raw.split(",") if raw else []
+    city = db.get_city(client)
+    shop = catalog.get_city(city)
+    site = "сайт" in t or "артикул" in t or "каталог" in t
+    photo = "фото" in t or "сним" in t or "вариант" in t
+    if not numbers and not (quote or album):
+        return
+    if not numbers and not re.fullmatch(r"(?:а )?(?:сколько (?:он |этот |это )?(?:стоит|будет стоить)|цена|почем|стоимость)[?!. ]*", t):
+        return
+    if numbers and not (album or photo or site or re.search(r"букет|№|#", t)
+                        or re.fullmatch(r"(?:а )?(?:\d+ (?:сколько стоит|цена|почем)|(?:сколько стоит|цена|почем) \d+)[?! .]*", t)):
+        return
+
+    def answer(msg):
+        db.add_message(client, "user", incoming)
+        db.add_message(client, "assistant", msg)
+        return Reply(text=msg, city=city)
+
+    unclear = "Не могу точно определить цену 🌸 Ответьте на фото букета или пришлите ссылку на него."
+    if not shop or len(numbers) > 5:
+        return answer(unclear)
+    if not numbers:
+        match = re.match(r"^\s*(\d+)\.\s+", quote or "")
+        if match:
+            numbers = [match[1]]
+        elif not quote and len(album) == 1:
+            numbers = ["1"]
+        else:
+            return answer(unclear)
+    lines = []
+    for value in dict.fromkeys(numbers):
+        n = int(value)
+        if not n:
+            return answer(unclear)
+        label = ""
+        if not site and n <= len(album):
+            item = shop.get(album[n-1])
+            if str(n) in json.loads(db.get_setting(f"rose_options:{client}") or "{}"):
+                return answer("Уточните букву варианта рядом с длиной стебля на фото 🌸")
+            label = f"Фото №{n} · "
+        elif not photo and (site or re.search(r"букет|№|#", t) or (n >= 100 and not album)):
+            matches = [it for it in list(shop.by_code.values()) if re.search(rf"№\s*0*{n}\b", it["title"])]
+            item = matches[0] if len(matches) == 1 else None
+        else:
+            return answer(unclear)
+        if (not item or not item.get("title") or not isinstance(item.get("price"), (int, float)) or item["price"] <= 0
+                or (quote and item["title"].casefold() not in quote.casefold())):
+            return answer(unclear)
+        unit = " за 1 шт." if _is_piece_flower(item, city) else ""
+        lines.append(f"{label}{item['title']} — {_rub(item['price'])}{unit}")
+    return answer("\n".join(lines))
+
+
 def respond(client, incoming, from_staff=False, quote=""):
+    if not from_staff:
+        price = _album_price(client, incoming or "", quote)
+        if price:
+            return price
     previous = [] if from_staff else [m["content"] for m in db.history(client, 8) if m["role"] == "assistant"][-2:]
     token = catalog_mod.selection_month.set(None if from_staff else order_month(client, incoming))
     try:
@@ -5669,22 +5764,27 @@ def _respond(client, incoming, from_staff=False, quote=""):
     asked_before = last_q                       # какой вопрос бот задал в прошлый раз (для вежливого переспроса)
     # Ответ на анкету «Для оформления заказа нам понадобится: 1… 2… 3… 5…» по пунктам — раскладываем по местам
     # и дальше разбираем как обычную фразу (имена/телефоны/время/адрес — существующей логикой).
+    form_contacts = False
     if not from_staff and last_q.startswith(FORM_HEAD):
         # Распознаём прежние анкеты по точной подписи поля, не изменяя текст ответа клиента.
         last_q = re.sub(r"(?m)^(\d+\. )(?:Ваши ФИО|Ваше имя)$", lambda m: m[1] + FORM_ITEMS[1], last_q)
         last_q = last_q.replace("Время и адрес: улица, дом (интервал 1 час)", FORM_ITEMS[5]).replace("Время доставки (интервал 1 час)", FORM_ITEMS[7])
         last_q = last_q.replace("Время или интервал доставки", FORM_ITEMS[7]).replace("Адрес доставки (улица, дом)", FORM_ITEMS[8])
-        ans = _parse_form_answer(incoming)
-        # номер в ответе → настоящий пункт анкеты (по тексту строк в нашем вопросе)
-        shown_map = {int(m.group(1)): next((k for k, v in FORM_ITEMS.items() if v == m.group(2).strip()), 0)
-                     for m in re.finditer(r"(?m)^(\d)\. (.+)$", last_q)}
-        ans = {shown_map.get(k, k): v for k, v in ans.items() if shown_map.get(k, k)}
+        shown_map = _shown_fields(last_q)
+        ans = _form_fields(incoming, shown_map)
         if ans:
             ct = _contacts(client)
             if ans.get(1):
                 if name := _name_from(ans[1]):
                     ct["me_name"] = name
-            ph1 = PHONE_RE.search(ans.get(2, "") or (ans.get(1, "") if not ans.get(2) else ""))
+            own = ans.get(2, "").strip()
+            digits = re.sub(r"\D", "", own) if re.fullmatch(r"[+\d() -]+", own) else ""
+            if re.fullmatch(r"9\d{9}", digits):
+                own = "+7" + digits
+            elif re.fullmatch(r"7\d{10}", digits):
+                own = "+" + digits
+            ph1 = PHONE_RE.fullmatch(own) if digits else PHONE_RE.search(own or ans.get(1, ""))
+            form_contacts = bool(ans.get(3) and PHONE_RE.search(ans[3]))
             if ph1:
                 ct["me_phone"] = ph1.group(0).strip()
             if ans.get(3):
@@ -5695,7 +5795,7 @@ def _respond(client, incoming, from_staff=False, quote=""):
                 else:
                     ct["to_where"] = ans[3]
                     ct["to_name"] = ans[3].split(",")[0].strip()[:60]
-            if not ct.get("me_phone"):        # свой номер клиент написал раньше (в первом сообщении) — берём его
+            if not digits and not ct.get("me_phone"):        # свой номер клиент написал раньше (в первом сообщении) — берём его
                 early = [p.group(0).strip() for m in db.history(client, 60) if m["role"] == "user"
                          for p in PHONE_RE.finditer(m["content"])]
                 to_d = re.sub(r"\D", "", ct.get("to_phone") or "")[-10:]
@@ -5724,6 +5824,14 @@ def _respond(client, incoming, from_staff=False, quote=""):
                 t6 = ans[6] if re.search(r"\b(?:к|в)\s*\d", ans[6]) else "к " + ans[6]
                 bits.append("Самовывоз, заберу " + t6)
             incoming = ". ".join(bits) + "." if bits else incoming
+            if digits and not ph1:
+                field = next(i for i, k in shown_map.items() if k == 2)
+                q = (f"В пункте {field} вижу {len(digits)} цифр. Проверьте, пожалуйста, ваш телефон 🌸 "
+                     "Пришлите только исправленный номер с 8 или +7, всего 11 цифр.")
+                db.add_message(client, "user", incoming)
+                db.set_setting(f"lastq:{client}", q)
+                db.add_message(client, "assistant", q)
+                return Reply(text=q, city=city)
             content = incoming          # в историю — разобранный текст: по нему код видит адрес, имя, способ
     # Ответ на уточнение «собрать на 3000 или на 3000 дешевле?» (1 / 2).
     # A branch number belongs to the active pickup menu, even if a past
@@ -6273,7 +6381,7 @@ def _respond(client, incoming, from_staff=False, quote=""):
         return Reply(text=text, city=city)
     # Имена и телефоны — добиваемся ВСЕХ четырёх: имя и телефон заказчика, имя и телефон получателя. Клиент может
     # присылать по частям («мой телефон …», «Абдулла») — спрашиваем ровно недостающее, дальше не идём.
-    if not from_staff and CONTACT_Q_RE.search(_last_bot_text(client, last_q)) and len(PHONE_RE.findall(incoming or "")) < 2 \
+    if not from_staff and not form_contacts and CONTACT_Q_RE.search(_last_bot_text(client, last_q)) and len(PHONE_RE.findall(incoming or "")) < 2 \
             and (not re.search(r"\?", incoming or "") or CONTACT_REFUSE_RE.search(incoming or "")) \
             and not db.get_setting(f"surprise:{client}"):
         st = _contacts(client)
