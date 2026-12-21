@@ -384,12 +384,31 @@ class Photos(unittest.TestCase):
         self.assertIn("Я Дана",reply.text)
         self.assertFalse(brain.CITY_QUESTION.search(reply.text))
 
+    def test_baseline_from_greeting_to_method_after_choice(self):
+        self.c += "_baseline_fresh"
+        first = self.dialogue("Здравствуйте!")
+        self.assertIn("Я Дана", first)
+        self.assertIn("В каком городе", first)
+        self.assertNotIn("дату", first)
+        second = self.dialogue("Пятигорск")
+        self.assertIn("дату", second)
+        self.assertFalse(any(m == "sendMediaGroup" for m, _ in self.events))
+        self.dialogue("На завтра")
+        self.assertTrue(any(m == "sendMediaGroup" for m, _ in self.events))
+        self.assertFalse(db.get_setting("chosen:" + self.c))
+        shown = db.get_setting("album_all:" + self.c).split(",")
+        with patch.object(app, "_avail_request", return_value=True):
+            text = self.dialogue("1")
+        self.assertEqual(db.get_setting("chosen:" + self.c), shown[0])
+        self.assertIn(brain.WAY_Q, text)
+        self.assertFalse(db.last_order_id(self.c))
+
     def test_short_intro_with_city(self):
         self.c += "_known"
         db.set_city(self.c,self.city)
         reply = self.dialogue("Привет")
         self.assertIn("Я Дана, онлайн-помощник магазина",reply)
-        self.assertIn("Какие цветы ищете?",reply)
+        self.assertIn(brain.DATE_ONLY_Q,reply)
         self.assertFalse(brain.CITY_QUESTION.search(reply))
 
     def test_short_intro_without_city(self):
@@ -397,7 +416,8 @@ class Photos(unittest.TestCase):
             self.c += "_new"
             reply = self.dialogue(greeting)
             self.assertIn("Я Дана, онлайн-помощник магазина",reply)
-            self.assertIn("город и дату",reply)
+            self.assertIn("В каком городе нужны цветы?",reply)
+            self.assertNotIn("дату",reply)
             self.assertIn("1 — Пятигорск",reply)
             self.assertEqual(reply.count("Я Дана"),1)
             self.dialogue("1")
@@ -488,7 +508,8 @@ class Photos(unittest.TestCase):
         self.c += "_new"
         self.cc.sections=[(catalog.SOURCES[5][0],self.items)]
         self.assertIn("город",self.dialogue("Я же просила розы, зачем вы мне букеты шлёте?"))
-        self.dialogue("Пятигорск")
+        self.assertIn(brain.DATE_ONLY_Q,self.dialogue("Пятигорск"))
+        self.dialogue("На завтра")
         self.assertEqual(db.get_setting("roses:"+self.c),"роза")
         self.assertTrue(any(m=="sendMediaGroup" for m,k in self.events))
 
@@ -501,7 +522,8 @@ class Photos(unittest.TestCase):
         self.c += "_fresh"
         intro = self.dialogue("Здравствуйте! Хочу заказать цветы")
         self.assertIn("Я Дана",intro)
-        self.assertIn("город и дату",intro)
+        self.assertIn("В каком городе нужны цветы?",intro)
+        self.assertNotIn("дату",intro)
         self.assertTrue(brain.CITY_QUESTION.search(intro))
 
     def test_dana_urgent_roses(self):

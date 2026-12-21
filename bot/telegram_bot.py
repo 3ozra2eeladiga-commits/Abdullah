@@ -113,13 +113,25 @@ def send_client_photo(client, item):
     kind, cid = client.split(":", 1)
     conn = _biz_conn_id() if kind == "tgb" else None
     extra = {"business_connection_id": conn} if conn else {}
-    msg = send_photo(cid, item, **extra)
+    caption = _with_catalog_description(f"{item['title']} — {item['price']} ₽", item)
+    msg = send_photo(cid, item, caption=caption, **extra)
     if msg and kind == "tgb":
         db.remember_sent(f"biz:{cid}:{msg['message_id']}")
     return msg
 
 
 _album_downloads = ThreadPoolExecutor(max_workers=8, thread_name_prefix="album-images")
+
+
+def _with_catalog_description(caption, item):
+    """Use a short catalog description, never an invented composition."""
+    desc = re.sub(r"<[^>]*>", " ", str(item.get("description") or ""))
+    desc = " ".join(desc.split())
+    if not desc or desc.casefold() == item["title"].casefold():
+        return caption[:1000]
+    if len(desc) > 160:
+        desc = (desc[:159].rsplit(" ", 1)[0] or desc[:159]) + "…"
+    return f"{caption}\n{desc}"[:1000]
 
 
 def _album_caption(item, number):
@@ -141,7 +153,7 @@ def _album_caption(item, number):
     if qty:
         total = f"{int(item['price']) * qty:,}".replace(",", " ")
         caption += f" за 1 шт.\n{qty} шт. — {total} ₽ без упаковки"
-    return caption[:1000]
+    return _with_catalog_description(caption, item)
 
 
 def send_client_album(client, items, start=0):

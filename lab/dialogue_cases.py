@@ -69,7 +69,11 @@ def checkout(self, rng, city, index):
     opening = rng.choice(("Мне нужны розы на завтра", "Покажите розы", "Нужны розы побыстрее"))
     self.assertIn("город", self.say((greeting + " " + opening).strip()).lower())
     self.now(17, rng.choice((1, 2, 9)))
-    self.say(str(CITIES.index(city) + 1))
+    city_reply = self.say(str(CITIES.index(city) + 1))
+    if opening == "Покажите розы":
+        self.assertIn(brain.DATE_ONLY_Q, city_reply)
+        album.assert_not_called()
+        self.say("На завтра")
     album.assert_called_once()
     shown = db.get_setting("album_all:" + self.c).split(",")
     number = rng.randint(1, len(shown))

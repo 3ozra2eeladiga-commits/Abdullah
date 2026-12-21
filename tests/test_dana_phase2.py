@@ -46,7 +46,7 @@ class PhaseTwo(unittest.TestCase):
 
     def test_first_greeting_known_city(self):
         r=b.respond(self.c,"Привет")
-        self.assertIn("Какие цветы ищете?",r.text)
+        self.assertIn(b.DATE_ONLY_Q,r.text)
         self.assertFalse(r.photos)
 
     def test_two_destinations(self):

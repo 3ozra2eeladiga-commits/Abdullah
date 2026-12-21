@@ -23,8 +23,13 @@ def exercise(self, seed):
     route = seed % 4
     if route == 0:
         rose_catalog(self, rng, city, 120, rng.randint(90, 150))
-        self.say(rng.choice(("Покажите розы", "Нужны розы побыстрее")))
-        self.say(str(CITIES.index(city) + 1))
+        opening = rng.choice(("Покажите розы", "Нужны розы побыстрее"))
+        self.say(opening)
+        city_reply = self.say(str(CITIES.index(city) + 1))
+        if opening == "Покажите розы":
+            self.assertIn(b.DATE_ONLY_Q, city_reply)
+            self.assertFalse(db.get_setting("album_all:" + self.c))
+            self.say("На завтра")
         first = db.get_setting("album_all:" + self.c).split(",")
         n = rng.randint(1, len(first))
         self.say(f"Фото {n}")

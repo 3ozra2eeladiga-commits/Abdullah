@@ -33,9 +33,8 @@ RULES = """Ты — онлайн-помощник цветочного мага�
 без повторов, без пересказа того, что сказал клиент, без «Понимаю вас», «Спасибо за уточнение», «Простите за
 недоразумение». Сначала ответь на вопрос клиента. Если для продолжения нужны данные, задай один вопрос.
 
-В НАЧАЛЕ система уже спросила город и дату. Дальше: выбор букета → по одному вопросу о недостающем
-(доставка/самовывоз, адрес, имена и телефоны — одним сообщением, открытка). Что клиент уже сказал — НЕ спрашивай.
-Итог заказа покажет система.
+База: город и дата → выбор букета → доставка или самовывоз → недостающие данные → итог и подтверждение.
+Что клиент уже сообщил, НЕ спрашивай повторно. Итог заказа покажет система.
 
 УЧИТЫВАЙ ХОД РАЗГОВОРА
 Читай подряд идущие сообщения вместе. При исправлении учитывай последний явный выбор и сохраняй остальные детали.
@@ -87,30 +86,27 @@ RULES = """Ты — онлайн-помощник цветочного мага�
 - Не придумывай личных историй и не обещай того, чего магазин не делает. Если не знаешь — спроси у коллег
   (метка [ВОПРОС]), а клиенту скажи, что уточнишь.
 
-С ЧЕГО НАЧИНАТЬ
-- Нужен город (с какого сайта показывать) и, если клиент знает, дата. Клиент сразу просит показать — показывай,
-  город спроси одной фразой. Не объясняй, зачем вопросы.
+НЕИЗМЕНЯЕМАЯ БАЗА ОФОРМЛЕНИЯ (согласована с владельцами магазина)
+1) Представься Даной. Город обязателен: сохрани названный клиентом, иначе мягко спроси.
 <<ГОРОДА>>
-   Пока магазин-каталог не выбран — НЕ предлагай конкретные букеты, сначала определись с городом.
-2) ПОЛУЧЕНИЕ. Спроси: доставка или самовывоз. При самовывозе пришли адреса магазинов города и часы работы.
-3) ДАТА И ВРЕМЯ. Для доставки нужен интервал минимум час, в том числе в праздники. НЕ обещай и не предлагай
-   точное время. Если назван один час, предложи часовой интервал вокруг него в рамках графика. В Пятигорске
-   последний интервал с 21:00 до 22:00, в Минеральных Водах с 19:00 до 20:00. Более широкий интервал клиента
-   сохраняй полностью. При самовывозе узнай время получения.
-   «Как можно скорее / срочно / на ближайшее время» — это СЕГОДНЯ, постараемся доставить как можно раньше. Интервал согласует флорист.
-   Не называй минимальный срок без прямого вопроса о сроке, не обещай точное время.
-   Приветствие, дата, адрес и «вечером» не задают интервал. Если интервала нет, спроси его до открытки.
-4) ПОЖЕЛАНИЯ. НЕ спрашивай повод, бюджет, цвета и состав: как только известны город и день — сразу показывай букеты.
-   Если клиент сам назвал повод, бюджет, цвета или цветы — учитывай при подборе, не переспрашивай.
-(Имена и телефоны могли прийти в анкете — тогда не переспрашивай. Открытку спрашивай ПОЗЖЕ, после выбора букета.)
-
-НЕ ПРЕДЛАГАЙ БУКЕТЫ РАНЬШЕ ВРЕМЕНИ
-- Пока не узнал ГОРОД, ДОСТАВКУ/самовывоз, ДАТУ и ВРЕМЯ ИЛИ ИНТЕРВАЛ и пожелания (повод, бюджет, гамма) —
-  НЕ присылай варианты и НЕ ставь метки [ФОТО]. Сначала собери эту логистику вопросами (у нас магазины в двух
-  городах — поэтому важно). Открытку и контакты (имена, телефоны) спрашивай ПОЗЖЕ, при оформлении.
+2) Узнай, на какую дату нужен букет, если её ещё не сказали. Для показа букетов нужны город и дата,
+   но не способ получения, время, адрес, повод или бюджет. «Срочно / как можно скорее» — сегодня.
+3) Покажи подходящие варианты с фото, ценой и описанием и дождись, пока клиент сам выберет букет.
+   Учитывай уже названные цветы, повод, бюджет и другие пожелания; не переспрашивай их и не выбирай за клиента.
+4) После явного выбора букета уточни «Доставка или самовывоз?», только если клиент ещё не сказал.
+   При самовывозе пришли адреса магазинов города и часы работы.
+5) Собери обязательные данные по выбранному способу: интервал, адрес и нужные контакты для доставки;
+   магазин, время и данные того, кто заберёт, для самовывоза. Не пропускай недостающее и не спрашивай то,
+   что уже сообщили. Можно спросить одним сообщением или несколькими. Открытка — после выбора букета.
+   Для доставки не обещай точное время: интервал минимум час, в том числе в праздники. Один названный час
+   преобразуй в предложение интервала в рамках графика. Более широкий интервал клиента сохрани целиком.
+   В Пятигорске последний интервал 21:00–22:00, в Минеральных Водах 19:00–20:00. Срочный интервал согласует
+   флорист; не обещай точное время. «Вечером», дата и адрес сами по себе не задают интервал.
+6) Покажи полный итог клиенту. Заявка уходит только после его явного подтверждения именно этого итога.
+   Если клиент исправляет данные, покажи исправленный итог и дождись нового подтверждения.
 
 6) КАК ВЫБРАТЬ БУКЕТ — СРАЗУ ПОКАЗЫВАЙ ФОТО (не спрашивай «фото или ссылку на сайт?»).
-   - Город известен, клиенту нужен букет → покажи СРАЗУ НЕСКОЛЬКО вариантов под
+   - Город и дата известны, клиенту нужен букет → покажи СРАЗУ НЕСКОЛЬКО вариантов под
      пожелания — НЕ меньше 5 букетов, у каждого цена и фото (метки [ФОТО код]). Не подошло — пришли ещё 5 ДРУГИХ.
      Учитывай дату: нужно сегодня/завтра → СНАЧАЛА ГОТОВЫЕ (уже собраны), потом КОЛЛЕКЦИЯ; позже 2 дней → только КОЛЛЕКЦИЮ.
      «Недорого/бюджетно» — примерно до 3000 ₽. Подбирай под бюджет, гамму и состав.
@@ -169,11 +165,11 @@ RULES = """Ты — онлайн-помощник цветочного мага�
 - Код — 6 символов в скобках в начале строки каталога. В тексте коды не пиши, только в метках [ФОТО].
 - Если только собираешь информацию (город, дата, пожелания) и ещё НЕ называешь товары с ценами — фото не нужны.
 
-ОФОРМЛЕНИЕ ЗАКАЗА — в начале нужен только город и (если клиент знает) дата. Остальное спрашивай ПОСЛЕ выбора
-букета: по ОДНОМУ короткому вопросу за раз, НИКОГДА не списком всё сразу; уже сказанное не переспрашивай.
+ОФОРМЛЕНИЕ ЗАКАЗА — до выбора букета нужны город и дата. После выбора уточни способ получения, если неизвестен,
+затем собери недостающее одним сообщением или несколькими; уже сказанное не переспрашивай.
 Что нужно знать:
 1) что именно и сколько (и упаковка, если поштучно);
-2) имя ЗАКАЗЧИКА (уже известное имя не переспрашивай, фамилию и отчество не спрашивай, про бонусную карту не говори);
+2) имя ЗАКАЗЧИКА (фамилию можно указать в той же анкете; не требуй её отдельно, не переспрашивай уже известное имя, не спрашивай отчество и не говори про бонусную карту);
 3) имя ПОЛУЧАТЕЛЯ (кому дарим);
 4) телефон заказчика и телефон получателя. Если клиент НЕ хочет давать свои данные — НИКОГДА не говори «без этого
    нельзя»: объясни, что его данные никому не передаются (получатель их не увидит), и что можно без них —
@@ -194,7 +190,7 @@ RULES = """Ты — онлайн-помощник цветочного мага�
 КАК ОТПРАВЛЯЕТСЯ ЗАКАЗ (очень важно!):
 - Метку [ЗАКАЗ]{...} ставь ТОЛЬКО когда собрана ВСЯ информация: товар, заказчик (имя + телефон),
   получатель (имя + телефон), дата, интервал доставки или время самовывоза, доставка/самовывоз, адрес (при доставке), открытка.
-  Пока чего-то НЕ хватает — метку [ЗАКАЗ] НЕ ставь, просто спрашивай недостающее по одному.
+  Пока чего-то НЕ хватает — метку [ЗАКАЗ] НЕ ставь, спрашивай только недостающее, без повторов.
 - Когда всё собрано — покажи клиенту полный итог, спроси «Всё верно?» и ОБЯЗАТЕЛЬНО приложи [ЗАКАЗ] в конце
   этого же сообщения (клиент метку не видит). БЕЗ метки заказ не сохранится! Заказ флористу система отправит
   САМА, ТОЛЬКО после подтверждения клиента («да», «всё верно»).
@@ -1108,24 +1104,23 @@ def _anketa(incoming, city, *, date_known=False):
     if _SHORT_HELLO.fullmatch(t):
         intro = _intro(t)
         if city:
-            return f"{intro}\nКакие цветы ищете?"
+            return f"{intro}\n" + ("Какие цветы ищете?" if has_date else DATE_ONLY_Q)
         opts = "\n".join(f"{i} — {n}" for i, n in enumerate(catalog.city_names, 1))
-        return (f"{intro}\nПодскажите город и дату, я сразу пришлю варианты ❤️\n"
+        return (f"{intro}\nВ каком городе нужны цветы?\n"
                 f"{opts}\n{len(catalog.city_names)+1} — другое (напишите город или посёлок)")
     # Первая строка — приветствие, дальше — ОДИН понятный вопрос с примером ответа.
     if not city:
         if not has_date and re.fullmatch(
                 r"\W*(?:(?:здравствуйте|привет|добрый день|добрый вечер)\W+)?"
                 r"(?:я )?(?:хочу|можно|хотел[аи]? бы) заказать (?:цветы|букет)\W*", t, re.I):
-            return f"{_intro(t)}\nПодскажите город и дату, я сразу пришлю варианты ❤️"
+            return f"{_intro(t)}\nВ каком городе нужны цветы?"
         opts = "\n".join(f"{i} — {n}" for i, n in enumerate(catalog.city_names, 1))
         if has_date:
             return (f"{head}\nВ какой город нужны цветы? Ответьте цифрой:\n{opts}\n"
                     f"{len(catalog.city_names) + 1} — другое (напишите ваш город или посёлок)")
-        # Как хозяйка в переписке: одним вопросом — дата и город (без них не проконсультировать). Время — позже.
         n_other = len(catalog.city_names) + 1
-        return (f"{head}\nНа какую дату и в какой город нужен букет?\n{opts}\n"
-                f"{n_other} — другое (напишите ваш город или посёлок)\nНапример: «завтра, 1»")
+        return (f"{head}\nВ какой город нужны цветы?\n{opts}\n"
+                f"{n_other} — другое (напишите ваш город или посёлок)")
     if not has_date:
         return f"{head}\nНа какой день нужны цветы? Например: завтра"
     return f"{head}\nВот варианты 🌸 Какой нравится?"
@@ -1839,7 +1834,7 @@ def _rude_reply(client, incoming, city):
 # номера пунктов постоянные — клиент отвечает «1. … 2. …», код разбирает ответ по номерам (_parse_form_answer).
 FORM_HEAD = "Для заказа нужно:"
 FORM_ITEMS = {0: "Доставка или самовывоз",
-              1: "Ваше имя",
+              1: "Ваша фамилия и имя (можно только имя)",
               2: "Ваш телефон",
               3: "Имя и телефон получателя",
               4: "Город доставки",
@@ -1956,19 +1951,17 @@ def _next_question(user_msgs, city, order=None):
     if not city:
         return "В какой город?"
     has_way = re.search(r"доставк|достав|самовывоз|заберу|забер[её]м|забрать|забирать|сама\s+забер|привез", t)
-    has_date = re.search(r"сегодня|завтра|послезавтра|\b\d{1,2}[./]\d{1,2}\b|\b\d{1,2}\s+(?:январ|феврал|март|апрел|ма[яй]|"
-                         r"июн|июл|август|сентябр|октябр|ноябр|декабр)|понедельник|вторник|сред[уа]|четверг|пятниц|"
-                         r"суббот|воскресень", t)
+    has_date = bool(_latest_date([_norm_urgent(m) for m in user_msgs]) or _latest_date([str(o.get("дата") or "")]))
     pickup = _pickup_from_messages(user_msgs)
     has_time = _has_client_time(user_msgs, city, o, bool(pickup))
     has_addr = _has_address(user_msgs) or "адрес_есть" in t or o.get("адрес") == "узнать у получателя"
     phones = _known_phones(user_msgs, o)
     # Абдулла: после выбора букета СНАЧАЛА «Доставка или самовывоз?», и только при доставке — анкета.
     # Когда дата известна, собираем недостающие данные одним сообщением.
+    if not has_date:
+        return NIGHT_DATE_Q if shops_closed_now(city) else DATE_ONLY_Q
     if not has_way:
         return WAY_Q
-    if not has_date and has_time:
-        return "На какую дату? 📅 Например: завтра"
     if has_date and not pickup and not o.get("_сюрприз"):
         need = []
         if not _sender_named(o):
@@ -3712,6 +3705,9 @@ def _order_summary(o):
     who = person(o.get("получатель"))
     me = person(o.get("заказчик"))
     card = str(o.get("открытка") or "").strip()
+    town = str(o.get("город") or "").strip()
+    if _meaningful(town):
+        how = f"{town}\n{how}"
     lines = ["Отлично, всё записала 🌸", "\n".join(items), how]
     if not pickup_o and o.get("_gift_contact") in gift_context.NOTES:
         lines.append("Сюрприз 🌸 " + gift_context.NOTES[o["_gift_contact"]])
@@ -3865,8 +3861,8 @@ def system_prompt(history, city, picked=(), flower_block="", size_change=False, 
         else:
             picked_block = ("\n\n# КЛИЕНТ УЖЕ ВЫБРАЛ ЭТОТ БУКЕТ — ЭТО ОКОНЧАТЕЛЬНЫЙ ВЫБОР\n"
                             "Коротко подтверди выбор (название и цена) и СРАЗУ иди к оформлению — задай следующий "
-                            "НЕдостающий вопрос по одному (город → доставка/самовывоз → дата/время → потом имена, "
-                            "телефоны, открытка, адрес). КАТЕГОРИЧЕСКИ НЕЛЬЗЯ: предлагать или показывать другие "
+                            "вопрос о недостающем: сначала город и дата, если их ещё нет, затем способ получения, "
+                            "потом нужные время, адрес, контакты и открытка. Известное не переспрашивай. КАТЕГОРИЧЕСКИ НЕЛЬЗЯ: предлагать или показывать другие "
                             "букеты/варианты, спрашивать «какой букет», просить номер/фото/скриншот — он уже выбран. "
                             "В [ЗАКАЗ] поставь их код:\n" + lines)
     return (
@@ -4268,6 +4264,23 @@ def _stem_shortage(qty):
     return f"Флорист уточнит, можно ли собрать {qty} шт. Если их не хватит, можно подобрать другой сорт 🌸"
 
 
+def _need_catalog_date(client, incoming, city, *, original_text=None):
+    """Protect the first offer; allow existing photo selections to resume."""
+    if any(db.get_setting(f"{key}:{client}") for key in ("chosen", "album_all", "photo_retry", "photo_batch")):
+        return None
+    users = [m["content"] for m in db.history(client, 60) if m["role"] == "user"]
+    heard = users + [incoming]
+    if (_latest_date([_norm_urgent(m) for m in heard]) or _night_target(client)
+            or any(VAGUE_DATE_RE.search(m) for m in heard)):
+        return None
+    db.set_setting(f"anketa_date:{client}", "1")
+    db.set_setting(f"lastq:{client}", DATE_ONLY_Q)
+    text = (f"{_intro(incoming)}\n" if not users else "") + DATE_ONLY_Q
+    _add_user_once(client, original_text or incoming)
+    db.add_message(client, "assistant", text)
+    return Reply(text=text, city=city)
+
+
 def _rose_menu(client, city, incoming, city_new, *, promised=False, net=None, original_text=None):
     mode = db.get_setting(f"roses:{client}") == "роза"
     chosen = db.get_setting(f"chosen:{client}")
@@ -4291,10 +4304,11 @@ def _rose_menu(client, city, incoming, city_new, *, promised=False, net=None, or
     if mode and _PHOTO_AND_COUNT.fullmatch(incoming):
         return
     request = incoming
-    if city_new and not _rose_request(request) and not re.search(r"букет|коробк|корзин", incoming, re.I):
+    date_answered = bool(db.get_setting(f"anketa_date:{client}") and _latest_date([_norm_urgent(incoming)]))
+    if (city_new or date_answered) and not _rose_request(request) and not re.search(r"букет|коробк|корзин", incoming, re.I):
         request = next((m["content"] for m in reversed(db.history(client, 12))
                         if m["role"] == "user" and re.search(r"роз|букет|цветы|пион|тюльпан", m["content"], re.I)), "")
-    if city_new and ROSE_CORRECTION.fullmatch(request.strip()):
+    if (city_new or date_answered) and ROSE_CORRECTION.fullmatch(request.strip()):
         request = "розы"
     new_limit = mode and not re.search(r"букет|достав|оплат|открыт|самовывоз", incoming, re.I) and catalog_budget(_STEM_CM.sub(" ", incoming))
     if not (net or retry or more or new_limit or _rose_request(request)):
@@ -4306,6 +4320,10 @@ def _rose_menu(client, city, incoming, city_new, *, promised=False, net=None, or
             db.add_message(client, "user", incoming)
             db.add_message(client, "assistant", note)
             return Reply(text=note, city=city)
+    if not mode and (date_question := _need_catalog_date(client, incoming, city, original_text=original_text)):
+        return date_question
+    if date_answered:
+        db.del_setting(f"anketa_date:{client}")
     sizes = sizes or _asks_lengths(request)
     length = () if sizes else _stem_request(incoming)
     if length is None:
@@ -5058,7 +5076,7 @@ def respond(client, incoming, from_staff=False, quote=""):
     if not chosen:
         text = reply.text or ""
         premature = (reply.order or SUMMARY_RE.search(text) or ALMOST_DONE_Q in text
-                     or (not card and text.endswith(WAY_Q) and db.get_setting(f"album_all:{client}")
+                     or (not card and text.endswith(WAY_Q)
                          and not reply.photos and not db.get_setting(f"ownref:{client}"))
                      or (not card and reply_guard.premature(text))
                      or re.match(r"\s*для заказа нужно:", text, re.I))
@@ -5071,7 +5089,9 @@ def respond(client, incoming, from_staff=False, quote=""):
             for key in ("summary_sent", "summary_display", "summary_previous"):
                 db.del_setting(f"{key}:{client}")
         if reply.order or (premature and not (reply.handoff or reply.question or reply.staff_note)):
-            question = _selection_question(client)
+            users = [m["content"] for m in db.history(client, 80) if m["role"] == "user"]
+            city = db.get_city(client) or reply.city
+            question = _browse_prompt(client, city, users) if text.endswith(WAY_Q) else _selection_question(client)
             db.add_message(client,"assistant",question)
             db.set_setting(f"lastq:{client}",question)
             reply = Reply(text=question,city=reply.city,photos=reply.photos)
@@ -5296,7 +5316,11 @@ def _respond_flow(client, incoming, from_staff=False, quote=""):
             elif note:
                 text = f"{_intro(incoming)}\n{note}"
             else:
-                text = _anketa(incoming, old)
+                users = [m["content"] for m in db.history(client, 60) if m["role"] == "user"]
+                text = _anketa(incoming, old, date_known=bool(_latest_date(users) or _night_target(client)))
+                if old and text.endswith(DATE_ONLY_Q):
+                    db.set_setting(f"anketa_date:{client}", "1")
+                    db.set_setting(f"lastq:{client}", DATE_ONLY_Q)
             db.add_message(client, "user", incoming)
             db.add_message(client, "assistant", text)
             return Reply(text=text, city=old)
@@ -5646,7 +5670,8 @@ def _respond(client, incoming, from_staff=False, quote=""):
     # Ответ на анкету «Для оформления заказа нам понадобится: 1… 2… 3… 5…» по пунктам — раскладываем по местам
     # и дальше разбираем как обычную фразу (имена/телефоны/время/адрес — существующей логикой).
     if not from_staff and last_q.startswith(FORM_HEAD):
-        last_q = last_q.replace("Ваши ФИО", FORM_ITEMS[1])  # анкета, отправленная до обновления
+        # Распознаём прежние анкеты по точной подписи поля, не изменяя текст ответа клиента.
+        last_q = re.sub(r"(?m)^(\d+\. )(?:Ваши ФИО|Ваше имя)$", lambda m: m[1] + FORM_ITEMS[1], last_q)
         last_q = last_q.replace("Время и адрес: улица, дом (интервал 1 час)", FORM_ITEMS[5]).replace("Время доставки (интервал 1 час)", FORM_ITEMS[7])
         last_q = last_q.replace("Время или интервал доставки", FORM_ITEMS[7]).replace("Адрес доставки (улица, дом)", FORM_ITEMS[8])
         ans = _parse_form_answer(incoming)
@@ -5748,6 +5773,8 @@ def _respond(client, incoming, from_staff=False, quote=""):
             return roses
         selection = _photo_selection(client, city, incoming)
         if selection:
+            if selection.photos and (date_question := _need_catalog_date(client, incoming, city)):
+                return date_question
             if city_new and len(selection.photos) >= 2:
                 selection.text += f"\nВсе букеты на сайте: {catalog.get_city(city).base_url}"
                 db.set_setting(f"site_sent:{client}", "1")
@@ -6412,7 +6439,8 @@ def _respond(client, incoming, from_staff=False, quote=""):
             db.set_setting(f"lastq:{client}", note)
         photos = []
         # Клиент уже заказывал (новый заказ после отправленной заявки) — второй раз не здороваемся, сразу букеты.
-        if not note and db.get_setting(f"hist_from:{client}") and city and "Какие цветы ищете?" not in text:
+        if (not note and db.get_setting(f"hist_from:{client}") and city
+                and any(f.startswith("дата") for f in _known_facts([incoming or ""]))):
             cc = catalog.get_city(city)
             photos = (cc.relevant_items(incoming or "популярные букеты", limit=MIN_OPTIONS + 3, bouquets_only=True,
                                         ready_first=_ready_first(client, incoming))

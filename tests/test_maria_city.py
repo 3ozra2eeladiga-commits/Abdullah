@@ -69,7 +69,7 @@ class City(unittest.TestCase):
         cc.sections=[(catalog.SOURCES[5][0],[item])]
         cc.by_code={item["code"]:item}
         with patch.dict(b.catalog.by_city,{P:cc}):
-            b.respond(self.c,"51 роза")
+            b.respond(self.c,"51 роза на завтра")
             r=b.respond(self.c,"Птг")
             self.assertIn(P,r.text)
             self.assertEqual(len(r.photos),1)
@@ -94,7 +94,7 @@ class City(unittest.TestCase):
         cc.sections=[(catalog.SOURCES[5][0],roses)]
         cc.by_code={x["code"]:x for x in roses}
         with patch.dict(b.catalog.by_city,{P:cc}):
-            b.respond(self.c,"51 роза 60 см до 9000 рублей")
+            b.respond(self.c,"51 роза 60 см на завтра до 9000 рублей")
             r=b.respond(self.c,"1")
             self.assertEqual([it["code"] for it in r.photos],["000001"])
             self.assertIn("точную длину",r.text)

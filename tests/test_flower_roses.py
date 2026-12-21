@@ -133,7 +133,7 @@ class Roses(unittest.TestCase):
 
     def test_more_and_retry(self):
         db.set_city(self.c,self.city)
-        self.deliver("Какие розы есть?")
+        self.deliver("Какие розы есть на завтра?")
         first=db.get_setting("photo_batch:"+self.c)
         self.deliver("Ещё")
         second=db.get_setting("photo_batch:"+self.c)
@@ -148,7 +148,11 @@ class Roses(unittest.TestCase):
 
     def test_unknown_city_question(self):
         self.assertIn("какой город",self.deliver("Какие есть розы?")[0][1]["text"])
-        self.assertEqual(self.deliver("1")[0][0],"sendMediaGroup")
+        event = self.deliver("1")[0]
+        self.assertEqual(event[0], "sendMessage")
+        self.assertIn(brain.DATE_ONLY_Q, event[1]["text"])
+        self.assertFalse(db.get_setting("album_all:" + self.c))
+        self.assertEqual(self.deliver("На завтра")[0][0], "sendMediaGroup")
 
     def test_no_roses(self):
         self.start()
@@ -161,7 +165,7 @@ class Roses(unittest.TestCase):
 
     def test_quantity_and_amount(self):
         db.set_city(self.c,self.city)
-        self.deliver("15 роз до 3000 рублей")
+        self.deliver("15 роз на завтра до 3000 рублей")
         self.assertEqual(db.get_setting("roseqty:"+self.c),"15")
         for code in db.get_setting("album_all:"+self.c).split(","):
             self.assertLessEqual(brain.catalog.get(code,self.city)["price"]*15,3000)
@@ -234,7 +238,7 @@ class Roses(unittest.TestCase):
             self.assertIn(brain.PACK_Q, self.deliver(question)[0][1]["text"])
             self.assertFalse(db.get_setting("pack:"+self.c))
         form = self.deliver("пышная")[0][1]["text"]
-        self.assertIn("Ваше имя", form)
+        self.assertIn("Ваша фамилия и имя", form)
         self.assertNotIn("ФИО", form)
         self.assertEqual(db.get_setting("pack:"+self.c), "lush")
         order = {"город": self.city, "товары": []}
@@ -299,7 +303,8 @@ class Roses(unittest.TestCase):
         for i,it in enumerate(self.pools[0]):
             it["title"] = f"Роза PINK {i}" if i<20 else f"Роза RED {i}"
         self.deliver("Нужны 15 розовых роз до 4000 рублей")
-        events=self.deliver("1")
+        self.assertIn(brain.DATE_ONLY_Q,self.deliver("1")[0][1]["text"])
+        events=self.deliver("На завтра")
         self.assertTrue(all("PINK" in p["caption"] for p in events[0][1]["media"]))
         self.assertEqual(db.get_setting("rose_colors:"+self.c),"розовые")
         self.deliver("А белые?")

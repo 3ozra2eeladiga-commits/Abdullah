@@ -17,12 +17,12 @@ class NameQuestions(unittest.TestCase):
         self.enterContext(patch.object(b.llm, "complete", return_value="Хорошо"))
         self.enterContext(patch.object(b, "_closed_now_note", return_value=""))
 
-    def test_only_first_name_in_new_forms(self):
+    def test_name_form_offers_surname_but_accepts_first_name(self):
         for method in ("Доставка", "Самовывоз"):
             with self.subTest(method=method):
                 text = b._next_question([method + " завтра"], self.city)
-                self.assertIn("1. Ваше имя\n2. Ваш телефон", text)
-                self.assertNotRegex(text.lower(), "фамил|фио|отчеств")
+                self.assertIn("1. Ваша фамилия и имя (можно только имя)\n2. Ваш телефон", text)
+                self.assertNotRegex(text.lower(), "фио|отчеств")
 
     def test_legacy_form_keeps_name_and_phone(self):
         db.add_message(self.c, "user", "Доставка завтра")
@@ -93,7 +93,7 @@ class CombinedForm(unittest.TestCase):
 
     def test_delivery(self):
         q = """Для заказа нужно:
-1. Ваше имя
+1. Ваша фамилия и имя (можно только имя)
 2. Ваш телефон
 3. Имя и телефон получателя
 4. Адрес доставки (улица, дом, квартира, подъезд, этаж)
