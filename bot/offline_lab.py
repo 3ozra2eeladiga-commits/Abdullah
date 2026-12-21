@@ -1,4 +1,4 @@
-"""Hourly synthetic checks for the single-process Linux bot. No chat or AI clients."""
+"""Scheduled synthetic checks for the single-process Linux bot. No chat or AI clients."""
 import datetime
 import json
 import logging
@@ -10,11 +10,11 @@ import sys
 import tempfile
 import time
 
-from . import lab_plan
+from . import config, lab_plan
 
 _RUNNER = Path(__file__).resolve().parents[1] / "lab" / "run.py"
 _MSK = datetime.timezone(datetime.timedelta(hours=3))
-_INTERVAL = 3600
+_INTERVAL = 600
 _START_DELAY = 30
 _TIMEOUT = 390  # Two sequential workers with independent 180s limits.
 _log = logging.getLogger(__name__)
@@ -75,12 +75,52 @@ def _run_once(plan):
         return _check_report(data)
 
 
+def _next_slot(now, opens, closes):
+    """First slot at or after now: every ten minutes open, hourly closed."""
+    start = datetime.datetime.combine(now.date(), opens, tzinfo=_MSK)
+    end = datetime.datetime.combine(now.date(), closes, tzinfo=_MSK)
+    if start >= end:
+        raise ValueError("Invalid same-day store hours")
+    day = datetime.timedelta(days=1)
+    for lower, upper, interval in (
+        (end - day, start, 3600),
+        (start, end, _INTERVAL),
+        (end, start + day, 3600),
+    ):
+        step = datetime.timedelta(seconds=interval)
+        elapsed = max(now - lower, datetime.timedelta(0))
+        whole, remainder = divmod(elapsed, step)
+        slot = lower + (whole + bool(remainder)) * step
+        if slot < upper:
+            return slot
+    return start + day
+
+
 def run_hourly():
-    """Run sequentially, starting after bot startup. Failure never stops the bot."""
+    """Run sequentially on open and closed cadences (legacy entrypoint name)."""
     global _status
-    time.sleep(_START_DELAY)
+    try:
+        opens = datetime.time.fromisoformat(config.DAY_OPEN)
+        closes = datetime.time.fromisoformat(config.DAY_CLOSE)
+        if opens >= closes or any(t.tzinfo for t in (opens, closes)):
+            raise ValueError("Invalid store hours")
+    except (ValueError, TypeError):
+        _status = "проверка не запущена: неверные часы работы"
+        _log.error("Offline lab could not schedule: invalid store hours")
+        return
+
+    now = datetime.datetime.now(_MSK)
+    due = _next_slot(now + datetime.timedelta(seconds=_START_DELAY), opens, closes)
+    last_result = "ожидание первого запуска"
     while True:
-        started = time.monotonic()
+        _status = (f"{last_result} · каждые 10 мин днём, каждый час после закрытия · "
+                   f"следующая {due:%d.%m в %H:%M} МСК")
+        while (delay := (due - datetime.datetime.now(_MSK)).total_seconds()) > 0:
+            time.sleep(min(delay, 600))
+        started = datetime.datetime.now(_MSK)
+        if started - due >= datetime.timedelta(seconds=_INTERVAL):
+            due = _next_slot(started, opens, closes)
+            continue
         _status = "идёт проверка"
         try:
             plan = lab_plan.Rotation()
@@ -92,8 +132,6 @@ def run_hourly():
         except Exception as exc:
             result = "проверка не пройдена"
             _log.error("Offline lab could not complete: %s", type(exc).__name__)
-        delay = max(1, _INTERVAL - (time.monotonic() - started))
         now = datetime.datetime.now(_MSK)
-        due = now + datetime.timedelta(seconds=delay)
-        _status = f"{result} · {now:%d.%m %H:%M} МСК · следующая в {due:%H:%M} МСК"
-        time.sleep(delay)
+        last_result = f"{result} · {now:%d.%m %H:%M} МСК"
+        due = _next_slot(max(now, due + datetime.timedelta(microseconds=1)), opens, closes)
