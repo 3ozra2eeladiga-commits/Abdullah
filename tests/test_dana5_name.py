@@ -77,3 +77,54 @@ class NameQuestions(unittest.TestCase):
         missing = b._order_missing(order, "Доставка завтра с 10 до 11\nАнна\nМария 89000000002\nБез открытки")
         self.assertIn("Ваш телефон", missing)
         self.assertNotIn("имя", missing.lower())
+
+
+class CombinedForm(unittest.TestCase):
+    def setUp(self):
+        self.enterContext(patch.object(b, "shops_closed_now", return_value=False))
+        self.c = "tg:combo_" + self._testMethodName
+        db.set_city(self.c, "Пятигорск")
+        db.set_setting("chosen:" + self.c, "demo")
+        self.enterContext(patch.object(b.llm, "complete", return_value="Как вас зовут?"))
+        self.enterContext(patch.object(b, "_closed_now_note", return_value=""))
+        db.add_message(self.c, "user", "Букет" if self._testMethodName == "test_date_after_way" else "Букет на завтра")
+        db.add_message(self.c, "assistant", b.WAY_Q)
+        db.set_setting("lastq:" + self.c, b.WAY_Q)
+
+    def test_delivery(self):
+        q = """Для заказа нужно:
+1. Ваше имя
+2. Ваш телефон
+3. Имя и телефон получателя
+4. Адрес доставки (улица, дом, квартира, подъезд, этаж)
+5. Интервал доставки от часа (например, с 18:00 до 19:00)
+
+Ответьте по пунктам, с цифрами 🌸"""
+        self.assertIn(q, b.respond(self.c, "1").text)
+        self.assertEqual(db.get_setting("lastq:" + self.c), q)
+        b.respond(self.c, "1. Анна\n2. 80000000001\n3. Олег 80000000002\n4. ул. Мира, 10\n5. с 14 до 16")
+        self.assertEqual(b._contacts(self.c).get("me_name"), "Анна")
+        self.assertEqual(b._contacts(self.c).get("to_phone"), "80000000002")
+
+    def test_pickup(self):
+        self.assertIn("Украинская", b.respond(self.c, "2").text)
+        self.assertIn(b._form_q([1, 2, 6]), b.respond(self.c, "1").text)
+
+    def test_surname(self):
+        q = b._form_q([1, 2, 3, 8, 7])
+        db.add_message(self.c, "user", "Доставка")
+        db.add_message(self.c, "assistant", q)
+        db.set_setting("lastq:" + self.c, q)
+        self.assertIn("Достаточно имени", b.respond(self.c, "Фамилию не дам").text)
+        self.assertFalse(db.get_setting("ownref:" + self.c))
+
+    def test_partial(self):
+        b.respond(self.c, "Доставка")
+        out = b.respond(self.c, "Анна").text
+        self.assertEqual(b._contacts(self.c).get("me_name"), "Анна")
+        self.assertIn("телефон", out.lower())
+        self.assertNotIn("Ваше имя", out)
+
+    def test_date_after_way(self):
+        self.assertIn(b.DATE_Q, b.respond(self.c, "1").text)
+        self.assertIn(b._form_q([1, 2, 3, 8, 7]), b.respond(self.c, "Завтра").text)

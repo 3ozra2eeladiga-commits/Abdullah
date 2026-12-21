@@ -148,7 +148,7 @@ class OfflineLabTests(unittest.TestCase):
         self.assertIn("не пройдена", states[1])
         self.assertNotIn("private", states[1])
         self.assertIn("10/10", states[2])
-        self.assertIn("вариаций 448, из них цепочек 128", states[2])
+        self.assertIn("вариаций 512, из них цепочек 192", states[2])
         self.assertIn("МСК", states[2])
 
     def test_health_is_read_only(self):
@@ -162,7 +162,7 @@ class OfflineLabTests(unittest.TestCase):
         plan = self.plan
         self.assertEqual(len(plan.fresh), len(set(plan.fresh)))
         self.assertEqual(plan.fresh, lab_plan.batch_ids(0))
-        self.assertEqual(len(plan.fresh), 448)
+        self.assertEqual(len(plan.fresh), 512)
         self.assertEqual({lab_plan.parse(i)[0] for i in plan.fresh}, set(lab_plan.FAMILIES))
         plan.record(complete_report(plan))
         other = lab_plan.Rotation()

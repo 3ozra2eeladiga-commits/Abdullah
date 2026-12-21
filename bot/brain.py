@@ -1964,7 +1964,7 @@ def _next_question(user_msgs, city, order=None):
     has_addr = _has_address(user_msgs) or "адрес_есть" in t or o.get("адрес") == "узнать у получателя"
     phones = _known_phones(user_msgs, o)
     # Абдулла: после выбора букета СНАЧАЛА «Доставка или самовывоз?», и только при доставке — анкета.
-    # Спрашиваем ПО ОДНОМУ коротко, как живой флорист, — не списком всё сразу (Абдулла просил так не писать).
+    # Когда дата известна, собираем недостающие данные одним сообщением.
     if not has_way:
         return WAY_Q
     if not has_date and has_time:
@@ -2233,6 +2233,12 @@ def _pickup_schedule_question(client, city, incoming, selecting=False):
                 return "Сегодня магазин уже закрыт 🌸 На какую дату и к какому времени подготовить букет для самовывоза?"
             if left <= 60:
                 return f"Сегодня работаем до {close[0].strip()} 🌸 Когда сможете забрать букет? Флорист уточнит, успеем ли собрать его сегодня."
+        if (selecting and day and shop and db.get_setting(f"chosen:{client}")
+                and not db.get_pending_order(client) and not db.get_setting(f"active_order:{client}")
+                and not db.get_setting(f"surprise:{client}")):
+            form = _next_question(users + ["самовывоз"], city, _known_order(client))
+            if form.startswith(FORM_HEAD) and FORM_ITEMS[6] in form:
+                return form
         return prompt
     passed = _time_already_passed("сегодня", tm)
     if not day:
@@ -4928,6 +4934,21 @@ def _checkout_side_reply(client, incoming):
         msg = (answer + "\n\n" + question).strip()
         db.add_message(client, "assistant", msg)
         return Reply(text=msg, city=city)
+
+    if (db.get_setting(f"chosen:{client}") and not db.get_pending_order(client)
+            and not db.get_setting(f"active_order:{client}") and not db.get_setting(f"surprise:{client}")):
+        if (FORM_HEAD in last and FORM_ITEMS[1] in last and re.fullmatch(
+                r"(?:я )?(?:фамилию (?:не дам|не скажу|не хочу (?:писать|указывать))|"
+                r"(?:можно |давайте )?без фамилии|не хочу (?:писать|указывать) фамилию)[?!.]*", text)):
+            return ask("Достаточно имени 🌸", last[last.index(FORM_HEAD):])
+        if last.endswith(WAY_Q) and re.fullmatch(r"1|(?:нужна |давайте )?доставк[ау][.!]?", text):
+            users = [m["content"] for m in db.history(client, 1000) if m["role"] == "user"]
+            form = _next_question(users + ["доставка"], city, _known_order(client))
+            if form.startswith(FORM_HEAD) and FORM_ITEMS[6] not in form:
+                _add_user_once(client, "доставка")
+                db.set_setting(f"lastq:{client}", form)
+                db.add_message(client, "assistant", form)
+                return Reply(text=form, city=city)
 
     waiting = db.get_setting(f"lastq:{client}") == RECIPIENT_PHONE_Q
     unknown_address = (NO_ADDR_RE.search(text) or re.search(
@@ -7931,7 +7952,16 @@ def _respond(client, incoming, from_staff=False, quote=""):
                  or (asks_addr and _has_address(user_msgs) and not (asks_way and not known_way)
                      and not (asks_when and not known_when))
                  or (asks_way and known_way) or (asks_when and known_when))
-        if (nxt == TIME_Q or (nxt.startswith(FORM_HEAD) and FORM_ITEMS[7] in nxt)) and not wants_photos and (
+        if (nxt.startswith(FORM_HEAD) and not from_staff and not wants_photos
+                and asked_before in (DATE_Q, NIGHT_DATE_Q) and _latest_date([incoming])
+                and "?" not in incoming and not db.get_pending_order(client)
+                and not db.get_setting(f"active_order:{client}") and not db.get_setting(f"surprise:{client}")
+                and (not _is_pickup(client) or db.get_setting(f"pickup_shop:{client}"))
+                and re.fullmatch(r"(?:как вас зовут|ваш[еи]? (?:имя(?: и телефон)?|телефон)|имя и телефон заказчика)[?!. 🌸]*",
+                                 reply.text.strip(), re.I)):
+            reply.text = nxt
+            db.set_setting(f"lastq:{client}", nxt)
+        elif (nxt == TIME_Q or (nxt.startswith(FORM_HEAD) and FORM_ITEMS[7] in nxt)) and not wants_photos and (
                 re.search(r"открытк|точное время|привез[её]м к|вс[её] верно", reply.text, re.I)
                 or asked_before == TIME_Q):
             answer = " ".join(p for p in _SENT_SPLIT_RE.split(reply.text.strip())
