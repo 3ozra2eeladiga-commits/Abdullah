@@ -99,3 +99,24 @@ class AlbumForm(unittest.TestCase):
         fields = b._shown_fields(b._form_q([2, 3, 8]))
         answer = b._form_fields("1 89000000001\n2 Елена 89000000002\n3 Ул. Мира 2", fields)
         self.assertEqual(answer, {2: "89000000001", 3: "Елена 89000000002", 8: "Ул. Мира 2"})
+
+    def test_delivery_interval_survives_phone_correction(self):
+        self.ai.return_value = "Открытку добавим?"
+        for i, window in enumerate(("18-19", "18 – 19", "18—19", "18:00-19:00", "с 18 до 19", "18-20")):
+            with self.subTest(window=window):
+                c = self.c + str(i)
+                db.add_message(c, "user", "Доставка завтра, ул. Мира, 10")
+                db.set_city(c, "Пятигорск")
+                db.set_setting("chosen:"+c, "abc672")
+                q = b._form_q([1, 2, 3, 7])
+                db.add_message(c, "assistant", q)
+                db.set_setting("lastq:"+c, q)
+                reply = b.respond(c, f"1. Анна Петрова\n2. 8900000001\n3. Елена 89000000002\n4. {window}")
+                self.assertIn("10 цифр", reply.text)
+                out = b.respond(c, "89000000001").text
+                self.assertNotIn(b.TIME_Q, out)
+                order = {"получение": "доставка", "адрес": "ул. Мира, 10"}
+                b._apply_client_state(order, c, "Пятигорск")
+                expected = "с 18:00 до 20:00" if window == "18-20" else "с 18:00 до 19:00"
+                self.assertEqual(order.get("время"), expected)
+                self.assertIn(expected, b._order_summary(order))

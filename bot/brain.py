@@ -5818,7 +5818,10 @@ def _respond(client, incoming, from_staff=False, quote=""):
             if ans.get(5):
                 bits.append(f"Доставка, время и адрес: {ans[5]}")
             if ans.get(7):
-                t7 = ans[7] if re.search(r"\b(?:к|в|с|до)\s*\d", ans[7]) else "к " + ans[7]
+                if _SPAN.fullmatch(ans[7].strip(" .!?")):
+                    t7 = _span_text(_time_span(ans[7]))
+                else:
+                    t7 = ans[7] if re.search(r"\b(?:к|в|с|до)\s*\d", ans[7]) else "к " + ans[7]
                 bits.append("Доставка " + t7)
             if ans.get(6):
                 t6 = ans[6] if re.search(r"\b(?:к|в)\s*\d", ans[6]) else "к " + ans[6]
