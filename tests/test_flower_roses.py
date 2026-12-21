@@ -7,6 +7,61 @@ brain, db, catalog = base.brain, base.db, base.catalog
 
 
 class Roses(unittest.TestCase):
+    def test_recipient_phone_and_address_together(self):
+        import json
+        db.set_city(self.c, self.city)
+        self.deliver("Нужны розы на завтра")
+        for item in self.pools[0]:
+            item["stock"] = 120
+        self.deliver("3, 101 шт")
+        self.deliver("Давайте на ваш вкус")
+        code = db.get_setting("chosen:"+self.c)
+        db.add_message(self.c, "user", "Доставка завтра")
+        db.set_setting("contacts:"+self.c, json.dumps({"me_name":"Анна","me_phone":"80000000001"}))
+        db.set_setting("surprise:"+self.c, "2")
+        db.add_message(self.c, "assistant", "Напишите имя получателя и где её найти")
+        text = self.deliver("Её номер телефона 80000000002 адрес сами узнайте")[-1][1]["text"]
+        self.assertIn("Адрес уточним", text)
+        self.assertNotIn("номер фото", text)
+        self.assertNotIn("Адрес доставки", text)
+        self.assertIn("интервал", text.lower())
+        self.assertEqual(db.get_setting("chosen:"+self.c),code)
+        self.assertEqual(db.get_setting("roseqty:"+self.c),"101")
+        self.assertEqual(brain._contacts(self.c)["to_phone"], "80000000002")
+        self.assertEqual(brain._contacts(self.c)["me_phone"], "80000000001")
+        self.assertFalse(db.get_setting("surprise:"+self.c))
+        self.assertFalse(db.last_order_id(self.c))
+
+    def test_delegated_pack(self):
+        self.start()
+        self.deliver("1")
+        self.deliver("3, 15 шт")
+        for phrase in ("Что посоветуете?", "А пышная сколько?", "Какая лучше?", "Пышная?"):
+            self.assertIn(brain.PACK_Q, self.deliver(phrase)[0][1]["text"])
+            self.assertFalse(db.get_setting("pack:"+self.c))
+        out = self.deliver("Давайте на ваш вкус")[0][1]["text"]
+        self.assertIn("без доплаты", out)
+        self.assertEqual(db.get_setting("pack:"+self.c), "free")
+        self.assertIn(brain.WAY_Q, out)
+
+    def test_discount_does_not_replace_customer(self):
+        self.start()
+        self.deliver("1")
+        for item in self.pools[0]:
+            item["stock"] = 120
+        self.deliver("3, 101 шт")
+        self.deliver("на ваше усмотрение")
+        db.add_message(self.c,"assistant","Как вас зовут?")
+        db.set_setting("lastq:"+self.c, "Как вас зовут?")
+        self.deliver("Анна")
+        self.assertEqual(brain._contacts(self.c).get("me_name"), "Анна")
+        for message in ("Скажите пожалуйста скидку сделаете", "Скидочка будет?", "А уступите"):
+            out = self.deliver(message)[-1][1]["text"]
+            self.assertIn("флорист",out)
+            self.assertIn("телефон",out)
+            self.assertEqual(brain._contacts(self.c).get("me_name"), "Анна")
+            self.assertFalse(brain._name_from(message))
+
     api = base.Photos.api
     deliver = base.Photos.deliver
 

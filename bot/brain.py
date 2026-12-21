@@ -177,7 +177,7 @@ RULES = """Ты — онлайн-помощник цветочного мага�
 3) имя ПОЛУЧАТЕЛЯ (кому дарим);
 4) телефон заказчика и телефон получателя. Если клиент НЕ хочет давать свои данные — НИКОГДА не говори «без этого
    нельзя»: объясни, что его данные никому не передаются (получатель их не увидит), и что можно без них —
-   тогда достаточно имени и телефона получателя (позвоним сами) или имени и где найти получателя;
+   для доставки номер телефона получателя обязателен. Адрес можем уточнить у получателя сами;
 5) что написать на открытке (если нужна);
 6) дата и время получения;
 7) адрес доставки (или из какого магазина самовывоз). Спрашивая адрес, ВСЕГДА дай пример: «улица, дом, подъезд,
@@ -505,7 +505,7 @@ def _piece_flowers(city, flower="роза", qty=0, limit=10):
         if "поштучно" not in name.lower():
             continue
         for it in items:
-            if not it.get("images") or not pat.search(it["title"]):
+            if not catalog_mod.in_season(it) or not it.get("images") or not pat.search(it["title"]):
                 continue
             if it.get("stock") is not None and it["stock"] < max(qty, 1):
                 continue
@@ -530,7 +530,7 @@ def _count_bouquets(city, flower="роза", qty=0, ready=False, limit=10):
             continue
         for it in items:
             m = pat.search(it["title"].lower())
-            if not m or not it.get("images") or (it.get("stock") is not None and it["stock"] <= 0):
+            if not m or not catalog_mod.in_season(it) or not it.get("images") or (it.get("stock") is not None and it["stock"] <= 0):
                 continue
             out.append((int(m.group(1)), it))
     if qty:
@@ -1636,6 +1636,8 @@ _NAME_STOP = set("жду ждём ждем дальнейших инструкц
 
 def _name_from(text):
     """Имя из сообщения клиента («Абдулла», «меня зовут Анна Смирнова», «имя получателя: Анна»)."""
+    if _DISCOUNT.search(text or "") or re.search(r"\b(?:скажите|подскажите|промокод|акци[яию]|сделаете|сделайте|посоветуйте|почем|цена|стоимость)\b", text or "", re.I):
+        return ""
     t = PHONE_RE.sub(" ", text or "")
     head = re.split(r"[.,;—-]?\s*\b(?:получател\w*|для\s+получател\w*)", t, maxsplit=1, flags=re.I)[0]
     if re.search(r"[А-ЯЁа-яё]{2}", re.sub(r"(?i)\b(?:меня\s+зовут|имя|я)\b", "", head)):
@@ -1954,7 +1956,7 @@ def _next_question(user_msgs, city, order=None):
                          r"суббот|воскресень", t)
     pickup = _pickup_from_messages(user_msgs)
     has_time = _has_client_time(user_msgs, city, o, bool(pickup))
-    has_addr = _has_address(user_msgs) or "адрес_есть" in t
+    has_addr = _has_address(user_msgs) or "адрес_есть" in t or o.get("адрес") == "узнать у получателя"
     phones = _known_phones(user_msgs, o)
     # Абдулла: после выбора букета СНАЧАЛА «Доставка или самовывоз?», и только при доставке — анкета.
     # Спрашиваем ПО ОДНОМУ коротко, как живой флорист, — не списком всё сразу (Абдулла просил так не писать).
@@ -1998,9 +2000,9 @@ def _next_question(user_msgs, city, order=None):
     if pickup and not o.get("_сюрприз"):    # самовывоз: получателя нет — нужен только тот, кто заберёт
         if not o.get("_самовывоз_контакт") and len(phones) < 1:
             return _pickup_phone_q("") if _sender_named(o) else PICKUP_CONTACT_Q
-    elif o.get("_сюрприз"):                 # сюрприз: свой номер не нужен, получатель — телефон или «где найти»
+    elif o.get("_сюрприз"):                 # сюрприз: свой номер не нужен, телефон получателя обязателен
         if not o.get("_получатель_есть"):
-            return SURPRISE_Q1 if o["_сюрприз"] == "1" else SURPRISE_Q2
+            return SURPRISE_Q1 if o["_сюрприз"] == "1" else RECIPIENT_PHONE_Q
     elif len(phones) < 1:
         return "Ваш телефон? 🌸" if _sender_named(o) else CONTACTS_Q
     elif len(phones) < 2:
@@ -2316,16 +2318,14 @@ SURPRISE_RE = re.compile(
 SURPRISE_Q = ("Ваши данные мы никому не передаём — получатель их не увидит, они нужны только для связи с вами "
               "по заказу 🌸 Не хотите давать — тоже можно. Как сделаем?\n"
               "1 — дам свой номер (только для связи со мной)\n"
-              "2 — без моих данных: пришлю имя и телефон получателя, позвоните ей сами\n"
-              "3 — без телефонов: пришлю имя получателя и где её найти\nОтветьте цифрой")
+              "2 — без моих данных: пришлю имя и телефон получателя, позвоните сами\nОтветьте цифрой")
+RECIPIENT_PHONE_Q = "Пришлите, пожалуйста, номер телефона получателя, когда узнаете его."
 # Отказ давать данные в ответ на вопрос о контактах: «можно без этого?», «могу не сообщать?», «зачем вам номер?».
 CONTACT_REFUSE_RE = re.compile(
     r"без\s+(?:этого|них|данных|номера|телефона|имени|моих|своих)|не\s+(?:хочу|буду|могу|стану)\b|"
     r"не\s+сообща|не\s+скажу|не\s+дам|не\s+давать|обязательно\s*\?|зачем\s+(?:вам\s+)?(?:мо[йиё]\s+)?"
     r"(?:номер|телефон|данн|имя)|можно\s+без|не\s+(?:называть|указывать|оставлять)", re.I)
-# Предупреждение, когда при доставке нет чьего-то телефона (текст магазина).
-DELIVERY_WARN = ("Хорошо 🌸 Но доставка может усложниться без номера телефона, поэтому оставайтесь, пожалуйста, "
-                 "на связи. Если получателя не найдём и букет вернётся в магазин, повторную доставку придётся оплатить.")
+DELIVERY_WARN = "Хорошо 🌸 По заказу будем на связи здесь."
 OWN_PHONE_REFUSE_RE = re.compile(r"не\s+(?:хочу|буду|могу)\s+(?:да(?:ва)?ть|оставл\w*|отправ\w*|писать|написать|сообщ\w*|"
                                  r"говорить|сказать|называть|назвать|скидывать|скинуть)\s+(?:свой|мой|свои|мои)\s+"
                                  r"(?:номер|телефон|данн|имя)|без\s+моего\s+(?:номера|телефона)|"
@@ -2342,7 +2342,6 @@ NO_ADDR_TIME_RE = re.compile(r"нет\s+(?:ни\s+)?адреса\s*,?\s*(?:и|н
                              r"(?:узна|спрос|уточн)\w*[^.?!]{0,30}(?:врем\w*\s+и\s+адрес|адрес\w*\s+и\s+врем)|"
                              r"(?:врем\w*\s+и\s+адрес|адрес\w*\s+и\s+врем)\w*[^.?!]{0,25}(?:узна|спрос|уточн)", re.I)
 SURPRISE_Q1 = "Хорошо 🌸 Имя и телефон получателя? Флорист позвонит и всё уточнит."
-SURPRISE_Q2 = "Хорошо 🌸 Напишите имя получателя и где её найти: адрес, место (магазин, аптека, офис), как узнать."
 # По одному вопросу за раз (два вопроса в одном сообщении клиенты путают), с ответами цифрами.
 WAY_Q = "Доставка или самовывоз? 🚗\n1 — доставка\n2 — самовывоз"
 PICKUP_TIME_Q = "К какому времени подготовить букет для самовывоза?"
@@ -2794,8 +2793,6 @@ def _order_missing(o, client_text, client=None):
             return _pickup_phone_q(str(o.get("заказчик")).split(",")[0].strip())
     if o.get("_сюрприз"):                   # сюрприз: заказчик может не называться — связь в этом чате
         need_me = False
-        if o["_сюрприз"] == "2":            # телефона получателя нет — достаточно имени и где её найти
-            need_to = not (o.get("получатель") or "").strip()
     for key, question in (("заказчик", "Как вас зовут? 🌸"), ("получатель", "Как зовут получателя? 🌸")):
         if (key == "получатель" and pickup) or (key == "заказчик" and o.get("_сюрприз")):
             continue
@@ -3103,11 +3100,8 @@ def _apply_client_state(order, client, city):
         order["_сюрприз"] = sur
         if not (ct_.get("me_name") and ct_.get("me_phone")):
             order["заказчик"] = "не оставил(а) свой номер — связь через этот чат"
-        if sur == "2" and ct_.get("to_where"):
-            order["получатель"] = f"{ct_['to_where']} (телефона нет — найти по адресу/описанию)"
         # Не «сюрприз», а по-человечески: что нужно сделать флористу.
-        note = ("Заказчик не оставил свой номер. Позвоните получателю и уточните адрес/время"
-                if sur == "1" else "Заказчик не оставил номера. Найти получателя по адресу/описанию")
+        note = "Позвоните получателю и уточните адрес/время"
         c = str(order.get("комментарий") or "").strip()
         if note not in c:
             order["комментарий"] = (c + "; " if c else "") + note
@@ -3263,7 +3257,7 @@ def _known_order(client):
     nt = _night_target(client)
     if nt and not re.search(r"\d{1,2}[./]\d{1,2}|завтра|послезавтра", str(d.get("дата") or "")):
         d["дата"] = nt
-    if db.get_setting(f"noaddr:{client}") and len(str(d.get("адрес") or "").strip()) < 6:
+    if db.get_setting(f"noaddr:{client}") and (db.get_setting(f"noaddr:{client}") == "replace" or len(str(d.get("адрес") or "").strip()) < 6):
         d["адрес"] = "узнать у получателя"
         d["получение"] = d.get("получение") or "доставка"
     if db.get_setting(f"notime:{client}"):
@@ -3289,7 +3283,7 @@ def _known_order(client):
     if sur in ("1", "2"):
         d["_сюрприз"] = sur
         ct = _contacts(client)
-        d["_получатель_есть"] = bool(ct.get("to_phone") or ct.get("to_where"))
+        d["_получатель_есть"] = bool(ct.get("to_phone"))
     _time_flags(d, client)
     return d
 
@@ -4477,7 +4471,7 @@ def _photo_selection(client, city, incoming, *, net=None):
         pop = catalog_mod.SOURCES[1][0]
         categories = {pop, catalog_mod.SOURCES[2][0],catalog_mod.SOURCES[3][0]}
         pool = [x for name, items in cc.sections if name in categories for x in items
-                if low <= x["price"] <= high and x.get("images") and
+                if low <= x["price"] <= high and catalog_mod.in_season(x) and x.get("images") and
                 (x.get("stock") is None or x["stock"]>0) and not CARD_RE.search(x["title"])
                 and not (no_dried and DRIED_RE.search(x["title"]))
                 and (not wanted or any(pat.search(x["title"]) for _,pat in wanted))]
@@ -4901,9 +4895,113 @@ def _continue_known_way(client, city):
     return question if question != WAY_Q else ""
 
 
+def order_month(client, incoming="", date=None):
+    users = [m["content"] for m in db.history(client, 60) if m["role"] == "user"]
+    day = _resolve_date(str(date or _latest_date(users + [incoming or ""]) or _known_order(client).get("дата") or ""))
+    return (day or datetime.datetime.now(_MSK)).month
+
+
+_DISCOUNT = re.compile(r"\b(?:скидк|скидоч|скидок|уступ|скинете|скиньте\s+цен|подешевле\s+за\s+(?:объ[её]м|количеств))", re.I)
+
+
+def _large_discount(client, city):
+    code = db.get_setting(f"chosen:{client}") or ""
+    item = catalog.get(code, city) if code and not code.startswith("photo:") else None
+    qty = int(db.get_setting(f"roseqty:{client}") or 0)
+    return qty >= 51 or bool(item and item["price"] * (max(qty, 1) if _is_piece_flower(item, city) else 1) >= 7000)
+
+
+def _checkout_side_reply(client, incoming):
+    city = db.get_city(client)
+    if not city or db.get_setting(f"cardstep:{client}"):
+        return
+    last = _last_bot_text(client, "") or db.get_setting(f"lastq:{client}") or ""
+    text = incoming.strip().lower().replace("ё", "е")
+    def ask(answer, question):
+        _add_user_once(client, incoming)
+        db.set_setting(f"lastq:{client}", question)
+        msg = (answer + "\n\n" + question).strip()
+        db.add_message(client, "assistant", msg)
+        return Reply(text=msg, city=city)
+
+    waiting = db.get_setting(f"lastq:{client}") == RECIPIENT_PHONE_Q
+    unknown_address = (NO_ADDR_RE.search(text) or re.search(
+        r"не знаю (?:какой |точный )?адрес|адрес.{0,15}(?:узна|уточн)|(?:узна|уточн)\w*.{0,15}адрес", text))
+    missing_phone = NO_TO_PHONE_RE.search(text) or re.search(
+        r"(?:нет|не знаю|неизвестен) (?:номера?|телефона?)|(?:номер|телефон)\w* (?:не знаю|неизвестен|нет)", text)
+    phone = PHONE_RE.search(text)
+    recipient = re.search(r"\b(?:е[её]|его)\s+(?:номер|телефон)|(?:номер|телефон)\w*\s+(?:получател|е[её]\b|его\b)|получател\w*\s*[:—-]?\s*(?:\+7|8)", text)
+    own = re.search(r"\b(?:мой|свой|мне)\b", text)
+    if ((waiting or missing_phone or recipient or unknown_address)
+            and not _is_pickup(client) and not re.search(r"самовывоз|сам[а]? заберу|отмен|передумал|другой букет", text)
+            and (waiting or re.search(r"получател|адрес доставки", last, re.I) or "получател" in text or recipient)):
+        st = _contacts(client)
+        if (phone and len(PHONE_RE.findall(text)) == 1 and not own and not missing_phone
+                and (recipient or (waiting and (unknown_address or PHONE_RE.fullmatch(text))))
+                and not re.search(r"\bне\s+(?:е[её]|его|получатель)|не звоните", text)):
+            st["to_phone"] = phone.group()
+            st["to_name"] = st.get("to_name") or "получатель"
+            db.set_setting(f"contacts:{client}", json.dumps(st, ensure_ascii=False))
+            if db.get_setting(f"surprise:{client}") == "2":
+                db.del_setting(f"surprise:{client}")
+            if unknown_address:
+                db.set_setting(f"noaddr:{client}", "replace")
+            _add_user_once(client, incoming)
+            users = [m["content"] for m in db.history(client, 60) if m["role"] == "user"]
+            q = _next_question(users, city, _known_order(client))
+            answer = "Спасибо, номер получателя записала 🌸"
+            if db.get_setting(f"noaddr:{client}"):
+                answer += " Адрес уточним у получателя сами."
+            return ask(answer, q or ALMOST_DONE_Q)
+        if waiting and phone and own and not recipient:
+            return ask("Это ваш номер. Для доставки нужен контакт того, кому дарите цветы 🌸", RECIPIENT_PHONE_Q)
+        if not waiting and not missing_phone and not re.search(r"имя|имени|свой номер|мой номер", text):
+            return
+        if not PHONE_RE.search(text) and (missing_phone or unknown_address or
+                (waiting and re.fullmatch(r"(?:нет|не знаю|нету|не могу|без него|не знаю его)[.!? ]*", text))):
+            if unknown_address:
+                db.set_setting(f"noaddr:{client}", "1")
+            if st.get("to_phone"):
+                return ask("Номер получателя уже есть 🌸", "Уточнить адрес по этому номеру?")
+            if waiting:
+                if unknown_address:
+                    return ask("Да, мы сами уточним адрес. Для этого нужно связаться с получателем 🌸", RECIPIENT_PHONE_Q)
+                return ask("Без номера доставку оформить не получится. Можно вернуться позже или выбрать самовывоз 🌸", RECIPIENT_PHONE_Q)
+            return ask("Чтобы связаться с получателем и уточнить адрес, нам нужен его телефон 🌸",
+                       RECIPIENT_PHONE_Q)
+    if CONTACT_Q_RE.search(last) and (_DISCOUNT.search(text) or re.search(r"промокод|акци[яию]", text)):
+        if _DISCOUNT.search(text) and _large_discount(client, city):
+            noted = db.get_setting(f"discount_ask:{client}")
+            db.set_setting(f"discount_ask:{client}", "1")
+            answer = ("Просьба о скидке уже в заказе. Её рассмотрит флорист 🌸" if noted else
+                      "Отмечу просьбу о скидке в заказе 🌸 Решение примет флорист при подтверждении.")
+        else:
+            answer = "Сейчас скидок у нас, к сожалению, нет 🌸"
+        st = dict(_contacts(client), pickup=_is_pickup(client))
+        return ask(answer, _contacts_next_q(st) or last)
+    if WAY_Q in last and "получател" not in last.lower():
+        lines = [line.strip() for line in incoming.splitlines() if line.strip()]
+        if len(lines) == 2 and lines[1] in ("1", "2") and PHONE_RE.fullmatch(lines[0]):
+            pickup = lines[1] == "2"
+            st = dict(_contacts(client), me_phone=lines[0], pickup=pickup)
+            db.set_setting(f"contacts:{client}", json.dumps(st, ensure_ascii=False))
+            way = "самовывоз" if pickup else "доставка"
+            _add_user_once(client, way)
+            draft = _draft(client)
+            draft["получение"] = way
+            _save_draft(client, draft)
+            users = [m["content"] for m in db.history(client, 60) if m["role"] == "user"]
+            q = _continue_known_way(client, city) or _next_question(users, city, _known_order(client))
+            return ask("Хорошо, " + way + " 🌸", q or _contacts_next_q(st) or ALMOST_DONE_Q)
+
+
 def respond(client, incoming, from_staff=False, quote=""):
     previous = [] if from_staff else [m["content"] for m in db.history(client, 8) if m["role"] == "assistant"][-2:]
-    reply = _respond_flow(client, incoming, from_staff, quote)
+    token = catalog_mod.selection_month.set(None if from_staff else order_month(client, incoming))
+    try:
+        reply = (not from_staff and not quote and _checkout_side_reply(client, incoming or "")) or _respond_flow(client, incoming, from_staff, quote)
+    finally:
+        catalog_mod.selection_month.reset(token)
     if from_staff or not reply:
         return reply
     card = db.get_setting(f"cardstep:{client}")
@@ -5529,7 +5627,8 @@ def _respond(client, incoming, from_staff=False, quote=""):
         if ans:
             ct = _contacts(client)
             if ans.get(1):
-                ct["me_name"] = re.sub(r"\s+", " ", PHONE_RE.sub(" ", ans[1])).strip(" ,.")[:60]
+                if name := _name_from(ans[1]):
+                    ct["me_name"] = name
             ph1 = PHONE_RE.search(ans.get(2, "") or (ans.get(1, "") if not ans.get(2) else ""))
             if ph1:
                 ct["me_phone"] = ph1.group(0).strip()
@@ -5994,18 +6093,18 @@ def _respond(client, incoming, from_staff=False, quote=""):
             db.add_message(client, "assistant", q)
             return Reply(text=q, city=city)
         if sur == "ask" and re.match(r"^\W*[23]\b", t_in):
-            sur = "1" if t_in.strip(" .!)")[0] == "2" else "2"   # 2 → позвоним получателю, 3 → найдём по адресу
+            sur = "1"  # В старом меню был вариант 3 без телефона. Теперь нужен номер получателя.
             _ct = _contacts(client)
-            if _ct.get("to_phone") or _ct.get("to_where"):
+            if _ct.get("to_phone"):
                 return _surprise_done(sur)
             db.set_setting(f"surprise:{client}", sur)
-            q = (SURPRISE_Q1 if sur == "1" else SURPRISE_Q2)
+            q = SURPRISE_Q1
             text = f"{DELIVERY_WARN}\n\n{q}"
             db.set_setting(f"lastq:{client}", q)
             db.add_message(client, "assistant", text)
             return Reply(text=text, city=city)
         ct_known = _contacts(client)
-        to_known = bool(ct_known.get("to_phone") or ct_known.get("to_where"))
+        to_known = bool(ct_known.get("to_phone"))
         delivery = not _is_pickup(client)
         # «Адреса нет, есть только телефон» — позвоним получателю и узнаем адрес сами.
         both = delivery and NO_ADDR_TIME_RE.search(t_in)
@@ -6058,17 +6157,15 @@ def _respond(client, incoming, from_staff=False, quote=""):
             db.add_message(client, "assistant", OWN_EXPLAIN)
             return Reply(text=OWN_EXPLAIN, city=city)
         if delivery and not sur and not PHONE_RE.search(t_in) and NO_TO_PHONE_RE.search(t_in):
-            sur = "2"
-            db.set_setting(f"surprise:{client}", sur)
-            q = SURPRISE_Q1 if sur == "1" else SURPRISE_Q2
-            text = f"{DELIVERY_WARN}\n\n{q}"
+            q = RECIPIENT_PHONE_Q
+            text = "Для доставки нужен номер телефона получателя. Адрес можем уточнить сами 🌸\n\n" + q
             db.set_setting(f"lastq:{client}", q)
             db.add_message(client, "assistant", text)
             return Reply(text=text, city=city)
-        if sur in ("1", "2") and last_q in (SURPRISE_Q1, SURPRISE_Q2):
+        if sur in ("1", "2") and last_q in (SURPRISE_Q1, RECIPIENT_PHONE_Q):
             st = _contacts(client)
             phone = PHONE_RE.search(t_in)
-            if sur == "1" and not phone:
+            if not phone:
                 q = "Пришлите, пожалуйста, телефон получателя — без него не сможем договориться о доставке 📞"
                 db.set_setting(f"lastq:{client}", SURPRISE_Q1)
                 db.add_message(client, "assistant", q)
@@ -6081,9 +6178,6 @@ def _respond(client, incoming, from_staff=False, quote=""):
                 if NO_ADDR_TIME_RE.search(t_in):          # «адрес и время узнайте у неё» — флорист позвонит получателю
                     db.set_setting(f"noaddr:{client}", "1")
                     db.set_setting(f"notime:{client}", "1")
-            else:
-                st["to_where"] = t_in
-                st["to_name"] = st.get("to_name") or (_name_from(t_in.split(",")[0]) or "получатель")
             db.set_setting(f"contacts:{client}", json.dumps(st, ensure_ascii=False))
             db.del_setting(f"lastq:{client}")
             incoming = (f"Сюрприз. Получатель: {st.get('to_name')}, {st.get('to_phone') or t_in}. "
@@ -6163,10 +6257,9 @@ def _respond(client, incoming, from_staff=False, quote=""):
             q = _contacts_next_q(st)
             if not st["pickup"] and NO_TO_PHONE_RE.search(incoming or "") and not st.get("to_phone") \
                     and st.get("me_phone"):
-                # «Мои данные …, а номер получателя не дам» — без телефона получателя: имя и где её найти + предупреждение.
-                db.set_setting(f"surprise:{client}", "2")
-                text = f"{DELIVERY_WARN}\n\n{SURPRISE_Q2}"
-                db.set_setting(f"lastq:{client}", SURPRISE_Q2)
+                # При доставке нужен телефон получателя.
+                text = RECIPIENT_PHONE_Q
+                db.set_setting(f"lastq:{client}", RECIPIENT_PHONE_Q)
                 db.add_message(client, "assistant", text)
                 return Reply(text=text, city=city)
             if q:
@@ -6547,6 +6640,27 @@ def _respond(client, incoming, from_staff=False, quote=""):
                      and _is_piece_rose(catalog.get(db.get_setting(f"chosen:{client}") or "", city), city))
         if rose_pack:
             lush = re.search(r"пышн|красив|нарядн|поинтерес|покрасив|получше", incoming or "", re.I)
+        phrase = (incoming or "").strip().lower().replace("ё", "е")
+        advice = re.search(r"посовету|советуете|рекомендуете|что лучше|какая лучше|как думаете|чем отлич|сколько|почем", phrase)
+        delegated = re.fullmatch(
+            r"(?:ну |давай(?:те)? |сделайте |упакуйте )?(?:на (?:ваш|твой) (?:вкус|выбор)|на (?:ваше|твое) усмотрение|"
+            r"как (?:лучше|красивее|хотите|скажете|считаете нужным)|доверяю(?: вам| флористу)?|вам виднее|"
+            r"выберите сами|решите сами|пусть флорист (?:решит|выберет)|мне (?:все равно|без разницы)|любую)"
+            r"(?:,? пожалуйста)?[.! ]*", phrase)
+        no_fee = re.search(r"без (?:доплат|переплат)|не (?:хочу )?доплачивать|не (?:надо )?пышн|подешевле|без доп цены", phrase)
+        if advice or "?" in phrase or re.search(r"\bне (?:прост|бесплат|обычн)", phrase):
+            _add_user_once(client, incoming)
+            db.set_setting(f"lastq:{client}", last_q)
+            tip = "Я бы предложила простую упаковку без доплаты 🌸"
+            if "сколько" in phrase or "почем" in phrase:
+                tip = "Стоимость обоих вариантов с цветами указана ниже 🌸"
+            elif "пышн" in phrase:
+                tip = "Пышная упаковка идёт с доплатой. Подтвердите, если выбираете её 🌸"
+            msg = tip + "\n\n" + last_q
+            db.add_message(client, "assistant", msg)
+            return Reply(text=msg, city=city)
+        if delegated or no_fee:
+            lush, free = False, True
         if rose_pack and (re.fullmatch(r"\W*да\W*", incoming or "", re.I)
                           or re.search(r"сколько|поч[её]м|как упакова|какие упаков|чем отлич", incoming or "", re.I)
                           or (lush and free)):
@@ -6564,7 +6678,7 @@ def _respond(client, incoming, from_staff=False, quote=""):
                 if nq and nq != ALMOST_DONE_Q:
                     db.set_setting(f"lastq:{client}", nq)
                     db.add_message(client, "assistant", nq)
-                    return Reply(text=nq, city=city)
+                    return Reply(text=("Выберем простую упаковку без доплаты 🌸\n\n" if delegated or no_fee else "") + nq, city=city)
             db.clear_pending_order(client)
             incoming = "Упаковка выбрана, продолжаем оформление."
             card_done = True
@@ -7399,13 +7513,8 @@ def _respond(client, incoming, from_staff=False, quote=""):
             reply.photos = [] if not keep_photos else reply.photos
     # Про скидки отвечаем сразу сами: сейчас скидок нет (коллег не беспокоим).
     big = False
-    if not from_staff and re.search(r"скидк|скидоч|уступ|подешевле\s+за\s+(?:объ[её]м|количеств)", incoming or "", re.I):
-        ch_d = db.get_setting(f"chosen:{client}") or ""
-        it_d = catalog.get(ch_d, city) if ch_d and not ch_d.startswith("photo:") else None
-        rq_d = int(db.get_setting(f"roseqty:{client}") or 0)
-        piece_d = bool(it_d) and _is_piece_flower(it_d, city)
-        total_d = (it_d["price"] * (max(rq_d, 1) if piece_d else 1)) if it_d else 0
-        big = rq_d >= 51 or total_d >= 7000
+    if not from_staff and _DISCOUNT.search(incoming or ""):
+        big = _large_discount(client, city)
         if big:     # крупный заказ (Абдулла 18.11): скидок нет, но просьбу передаём флористу — пусть решит сама
             db.set_setting(f"discount_ask:{client}", "1")
             nq_d = _next_question([m["content"] for m in history if m["role"] == "user"], city, _known_order(client))

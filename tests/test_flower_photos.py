@@ -16,6 +16,90 @@ def bouquet(i, price):
 
 
 class Photos(unittest.TestCase):
+    def test_phone_and_way(self):
+        for digit, way in (("1","доставка"), ("2","самовывоз")):
+            self.c += digit
+            db.set_city(self.c, self.city)
+            db.set_setting("chosen:"+self.c, self.items[0]["code"])
+            db.add_message(self.c, "user", "Букет на завтра")
+            db.add_message(self.c, "assistant", "Ваш номер телефона?\n\n" + brain.WAY_Q)
+            text = self.deliver("80000000001\n"+digit)[-1][1]["text"]
+            self.assertNotIn(brain.WAY_Q, text)
+            self.assertEqual(brain._contacts(self.c)["me_phone"], "80000000001")
+            self.assertEqual(brain._draft(self.c)["получение"], way)
+
+    def test_delivery_needs_recipient_number(self):
+        code = self.items[0]["code"]
+        db.set_setting("chosen:"+self.c, code)
+        db.add_message(self.c,"user","Доставка завтра")
+        db.add_message(self.c,"assistant","Имя и телефон получателя? Адрес доставки?")
+        for phrase in ("Я не знаю имя но я могу дать свой номер телефона и не знаю какой адрес",
+                       "Нет нет я не знаю её номер телефона вы можете адрес сами узнать",
+                       "Нет номера", "Не знаю"):
+            text = self.deliver(phrase)[-1][1]["text"]
+            self.assertIn("номер телефона получателя", text)
+            self.assertNotIn("номер фото",text)
+            self.assertFalse(db.get_setting("surprise:"+self.c))
+            self.assertEqual(db.get_setting("chosen:"+self.c),code)
+            self.assertFalse(db.last_order_id(self.c))
+        self.deliver("80000000002")
+        self.assertEqual(brain._contacts(self.c).get("to_phone"),"80000000002")
+        self.assertTrue(db.get_setting("noaddr:"+self.c))
+
+    def test_december_replacements(self):
+        import json
+        self.items[0]["title"] = "Композиция в коробке / белая роза"
+        self.items[1]["title"] = "Композиция / тюльпаны и роза"
+        self.items[2]["description"] = "Состав: пионы"
+        self.items[4]["title"] = "Композиция в коробке / белая роза и диантус"
+        self.items[5]["images"] = self.items[4]["images"]
+        db.add_message(self.c, "user", "На 21 декабря")
+        text = app._offer_replacements(self.c, {self.items[0]["code"]})
+        codes = db.get_setting("album_all:"+self.c).split(",")[10:]
+        self.assertEqual(len(codes), 10)
+        self.assertEqual(codes[0], self.items[4]["code"])
+        self.assertTrue(all(self.items[i]["code"] not in codes for i in (0,1,2,5)))
+        self.assertIn("https://naromashke.ru", text)
+        self.assertEqual(json.loads(db.get_setting("replacement:"+self.c))["draft_codes"]["20"], codes[-1])
+
+    def test_season_by_order_date(self):
+        self.items[0]["title"] = "Букет с тюльпанами"
+        for date, available in [("21 декабря", False), ("8 марта", True)]:
+            db.add_message(self.c, "user", "Нужны цветы на " + date)
+            text = app._offer_replacements(self.c, {self.items[1]["code"]})
+            self.assertEqual("тюльпан" in text, available)
+        self.assertTrue(catalog.in_season({"title":"Пионовидные розы"}, 12))
+        self.assertFalse(catalog.in_season({"title":"Подсолнухи"}, 3))
+
+    def test_city_link_and_season_in_selection(self):
+        self.items[0]["title"] = "Тюльпаны"
+        db.add_message(self.c, "user", "Нужны на 21 декабря")
+        events = self.deliver("Букет до 1500 рублей")
+        self.assertNotIn(self.items[0]["code"], db.get_setting("album_all:"+self.c).split(","))
+        self.assertEqual(events[-1][1]["text"].count("https://naromashke.ru"), 1)
+        self.assertIn("https://mw.naromashke.ru", app._catalog_footer("Фото", "Минеральные Воды"))
+
+    def test_stock_reminder_until_reply(self):
+        import json
+        old = self.items[0]["code"]
+        db.set_setting("chosen:"+self.c, old)
+        db.set_setting("phq:"+self.c, json.dumps({"client": self.c, "item": old}))
+        with patch.object(tg,"staff_chats",return_value=[123]), patch.object(tg,"send",return_value={"message_id":88}) as send:
+            app.on_photo_button(self.c,"no")
+            self.assertIn("КЛИЕНТ ЖДЁТ ОТВЕТА", send.call_args.args[1])
+            button = send.call_args.kwargs["reply_markup"]["inline_keyboard"][0][0]
+            self.assertEqual(button["text"], "💬 Ответить клиенту")
+            self.assertFalse(db.is_paused(self.c))
+            with patch.object(tg.config,"is_staff",return_value=True), patch.object(tg,"call") as api:
+                tg._handle_callback({"id":"cb","data":button["callback_data"],"from":{"id":123},
+                                     "message":{"chat":{"id":123},"message_id":88}}, None)
+                self.assertTrue(send.call_args.kwargs["reply_markup"]["force_reply"])
+                self.assertTrue(db.get_setting("await:"+self.c))
+                tg.staff_answered(self.c,"Флорист")
+                self.assertFalse(db.get_setting("await:"+self.c))
+                self.assertNotIn("КЛИЕНТ ЖДЁТ", str(api.call_args))
+                self.assertEqual(api.call_args.kwargs["reply_markup"]["inline_keyboard"], [])
+
     def test_returning_greeting(self):
         self.assertIn("Я Дана", self.dialogue("Привет!"))
         self.assertEqual(db.get_setting("album_all:"+self.c), self.old)
@@ -610,6 +694,7 @@ class Photos(unittest.TestCase):
         db.set_setting(f"ostatus:{oid}","check")
         with patch.object(tg,"notify_staff_wait",return_value=[("1",1)]) as staff:
             app.on_check(oid,"no")
+            self.assertTrue(staff.call_args.kwargs["stock_reminder"])
             codes=db.get_setting("album_all:"+self.c).split(",")[10:]
             self.assertTrue(codes)
             self.assertNotIn(original["code"],codes)

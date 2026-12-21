@@ -416,8 +416,14 @@ def _answer_buttons(client):
     return rows + ANSWER_BUTTON + RESUME_BUTTON
 
 
-def notify_staff_wait(client, text, buttons=None, *, question_id=None):
-    sent = notify_staff(client, text, buttons=buttons or _answer_buttons(client))
+def notify_staff_wait(client, text, buttons=None, *, question_id=None, stock_reminder=False):
+    display = text
+    if stock_reminder:
+        display = "🔴 КЛИЕНТ ЖДЁТ ОТВЕТА\nПожалуйста, свяжитесь с клиентом и согласуйте дальнейшие действия.\n\n" + text
+        buttons = [[{"text": "💬 Ответить клиенту", "callback_data": "write:x:0"}]]
+        if db.is_paused(client):
+            buttons += RESUME_BUTTON
+    sent = notify_staff(client, display, buttons=buttons or _answer_buttons(client))
     if not sent:
         return []
     try:

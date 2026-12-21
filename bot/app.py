@@ -18,7 +18,7 @@ from flask import Flask, Response, abort, redirect, request, send_from_directory
 from waitress import serve
 
 from . import brain, config, db, images, instagram, llm, payments, telegram_bot
-from .catalog import SOURCES, catalog
+from .catalog import SOURCES, catalog, in_season, selection_month
 from . import delivery_quote, dialogue, offline_lab
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
@@ -140,10 +140,14 @@ def _resume_total_search(client, city, dest, amount):
     reply = None
     if left > 0:
         request = state["request"]
-        if brain._rose_request(request) or (db.get_setting(f"roses:{client}")=="роза" and "букет" not in request.lower()):
-            reply = brain._rose_menu(client,city,request,False,net=left)
-        else:
-            reply = brain._photo_selection(client,city,f"Покажите букеты до {left} ₽",net=left)
+        token = selection_month.set(brain.order_month(client))
+        try:
+            if brain._rose_request(request) or (db.get_setting(f"roses:{client}")=="роза" and "букет" not in request.lower()):
+                reply = brain._rose_menu(client,city,request,False,net=left)
+            else:
+                reply = brain._photo_selection(client,city,f"Покажите букеты до {left} ₽",net=left)
+        finally:
+            selection_month.reset(token)
         db.set_setting(f"net_limit:{client}",str(left))
     if not reply:
         text = "Доставка занимает весь бюджет. Хотите изменить сумму или выбрать самовывоз?" if left<=0 else "На цветы остаётся " + brain._rub(left) + ". Уточнить варианты у флориста?"
@@ -154,6 +158,8 @@ def _resume_total_search(client, city, dest, amount):
             sent = _send_selection(client,reply.photos,before)
             if len(sent)<len(reply.photos):
                 text = _photo_problem(client,bool(sent))
+            if sent:
+                text = _catalog_footer(text,city)
     _send_text(client,text)
     db.add_message(client,"assistant",text)
 
@@ -1402,7 +1408,11 @@ def deliver(client, text, from_staff=False, quote="", question_id=None, staff_na
                 else:
                     _send_text(client, "Не удалось отправить итог. Напишите «повторить итог» 🌸")
             else:
-                sent_text = _send_text(client, brain.pretty(reply.text))
+                outgoing = brain.pretty(reply.text)
+                if (media_sent and sent and not from_staff and not db.get_setting(f"cardstep:{client}")
+                        and not all(catalog.is_addon(it, reply.city or db.get_city(client)) for it in reply.photos)):
+                    outgoing = _catalog_footer(outgoing, reply.city or db.get_city(client))
+                sent_text = _send_text(client, outgoing)
                 if from_staff and sent_text and question_id:
                     telegram_bot.finish_question(client, question_id, "text", staff_name)
         if album:
@@ -1457,19 +1467,23 @@ def on_more(client):
         seen |= {c for c in (db.get_setting(f"{k}:{client}") or "").split(",") if c}
     query = brain._catalog_query(db.history(client, 60)) or "популярные букеты"
     roses = db.get_setting(f"roses:{client}") == "роза" and not db.get_setting(f"chosen:{client}")
-    if roses:
-        qty = int(db.get_setting(f"roseqty:{client}") or 0)
-        limit = int(db.get_setting(f"rose_limit:{client}") or 0)
-        items = brain._mixed_prices(brain._ready_roses([it for it in _rose_items(city) if it["code"] not in seen
-                    and (it.get("stock") is None or it["stock"] >= qty)
-                    and (not limit or it["price"] * max(qty,1) <= limit)]), limit=5)
-    else:
-        net = int(db.get_setting(f"net_limit:{client}") or 0)
-        items = [it for it in cc.relevant_items(query, limit=90, bouquets_only=True)
-                 if it["code"] not in seen and (not net or it["price"]<=net)][:5]
-    if not roses and not items and not net and not brain.catalog_budget(query):
-        items = [it for it in cc.relevant_items("популярные букеты", limit=60, bouquets_only=True)
-                 if it["code"] not in seen][:5]
+    token = selection_month.set(brain.order_month(client))
+    try:
+        if roses:
+            qty = int(db.get_setting(f"roseqty:{client}") or 0)
+            limit = int(db.get_setting(f"rose_limit:{client}") or 0)
+            items = brain._mixed_prices(brain._ready_roses([it for it in _rose_items(city) if it["code"] not in seen
+                        and (it.get("stock") is None or it["stock"] >= qty)
+                        and (not limit or it["price"] * max(qty,1) <= limit)]), limit=5)
+        else:
+            net = int(db.get_setting(f"net_limit:{client}") or 0)
+            items = [it for it in cc.relevant_items(query, limit=90, bouquets_only=True)
+                     if it["code"] not in seen and (not net or it["price"]<=net)][:5]
+        if not roses and not items and not net and not brain.catalog_budget(query):
+            items = [it for it in cc.relevant_items("популярные букеты", limit=60, bouquets_only=True)
+                     if it["code"] not in seen][:5]
+    finally:
+        selection_month.reset(token)
     if not items:
         return "Новых вариантов не нашлось — клиенту уже показали всё подходящее."
     with _client_locks[client]:
@@ -1486,7 +1500,7 @@ def on_more(client):
                 _send_photo(client, it)
             db.set_setting(f"shown:{client}", ",".join(it["code"] for it in items))
             db.set_setting(f"seen:{client}", ",".join((list(seen) + [it["code"] for it in items])[-200:]))
-        _send_text(client, text)
+        _send_text(client, _catalog_footer(text,city))
         db.add_message(client, "assistant", text)
     return f"Отправила клиенту {len(items)} новых вариантов 💐"
 
@@ -1547,6 +1561,32 @@ def _confirmed_delivery(o):
     return "Доставка — " + (brain._rub(amount) if int(amount) else "бесплатно")
 
 
+def _catalog_footer(text, city):
+    base = (config.cities().get(city) or "").rstrip("/")
+    if not base or base in text:
+        return text
+    return text.rstrip() + f"\n\nЕщё больше букетов на сайте 🌸\n{base}"
+
+
+def _features(item):
+    text = (item["title"] + " " + (item.get("description") or "")).lower()
+    flowers = {name for name, pat in brain.FLOWERS.items() if pat.search(text)}
+    colors = set(re.findall(r"\b(?:бел|красн|розов|кремов|ж[её]лт|фиолетов|бордов|нежн|ярк|персиков)", text))
+    style = set(re.findall(r"\b(?:букет|композиц|коробк|корзин|конверт|шляпн|моно)", text))
+    return flowers, colors, style
+
+
+def _replacement_rank(original):
+    flowers, colors, style = _features(original)
+    def score(it):
+        f, c, s = _features(it)
+        difference = abs(it["price"] - original["price"]) / original["price"]
+        similarity = (len(f & flowers) / max(1, len(f | flowers))
+                      + 0.6 * bool(c & colors) + 0.8 * bool(s & style))
+        return (int(difference / 0.25), -similarity, difference)
+    return score
+
+
 def _offer_replacements(client, codes, oid=None, *, unavailable=()):
     """Показываем только альтернативы. Состав заявки меняет флорист после согласования."""
     key = f"replacement:{client}"
@@ -1563,6 +1603,8 @@ def _offer_replacements(client, codes, oid=None, *, unavailable=()):
     sections = {SOURCES[5][0]} if piece else {s[0] for s in SOURCES[1:4]}
     base = original[0].get("price") if len(original) == 1 else None
     seen = {it["images"][0] for it in original if it.get("images")}
+    order = db.get_order(oid) if oid else None
+    month = brain.order_month(client, date=(order[1].get("дата") if order else None))
     options = []
     for section, items in cc.sections:
         if section not in sections:
@@ -1570,16 +1612,16 @@ def _offer_replacements(client, codes, oid=None, *, unavailable=()):
         for it in items:
             if (it["code"] in codes or it["code"] in unavailable or not it.get("images") or it["images"][0] in seen
                     or not it.get("price") or (it.get("stock") is not None and it["stock"] <= 0)
-                    or (piece and not brain._is_piece_rose(it, city))):
+                    or not in_season(it, month) or (piece and not brain._is_piece_rose(it, city))):
                 continue
             seen.add(it["images"][0])
             options.append(it)
     if base:
-        options.sort(key=lambda it: abs(it["price"] - base))
+        options.sort(key=_replacement_rank(original[0]))
     if not options:
         return ""
     try:
-        sent = _send_album(client, options[:3])
+        sent = _send_album(client, options[:10])
     except Exception:
         logging.exception("Не удалось показать замены")
         return ""
@@ -1601,8 +1643,8 @@ def _offer_replacements(client, codes, oid=None, *, unavailable=()):
     db.set_setting(key, json.dumps(dict(choices=choices, draft_codes=draft_codes, unavailable=sorted(set(unavailable) | set(codes) - {None}),
                                          oid=oid, active=active, city=city,
                                          until=time.time() + config.HUMAN_PAUSE_HOURS * 3600)))
-    return ("Часть цветов недоступна 🌸 Вот варианты замены из каталога.\n"
-            + "\n".join(choices.values()) + "\nНапишите номер фото. Флорист проверит наличие выбранного варианта.")
+    return _catalog_footer("Часть цветов недоступна 🌸 Вот варианты замены из каталога.\n"
+            + "\n".join(choices.values()) + "\nНапишите номер фото. Флорист проверит наличие выбранного варианта.", city)
 
 
 def _replacement_choice(client, text):
@@ -1702,18 +1744,16 @@ def on_check(order_id, action):
                                                "флорист напишет в ближайшие минуты».\n"
                                                "👉 Напишите клиенту сами: детали и оплата.")
     elif offer:
-        telegram_bot.notify_staff_wait(client, f"Заявка №{db.order_no(order_id)} · Показаны варианты замены. "
-                                       "После выбора клиента проверьте наличие.")
+        telegram_bot.notify_staff_wait(client, f"Заявка №{db.order_no(order_id)} · Показаны варианты замены.",
+                                       stock_reminder=True)
     elif action == "other":
         telegram_bot.notify_staff_wait(client, f"✍️ Заявка №{db.order_no(order_id)}: клиенту написали, что вы скоро ответите.\n"
                                           "Напишите клиенту сами (в чате или ответом на это сообщение). "
                                           f"Бот молчит с ним {config.HUMAN_PAUSE_HOURS:g} ч; "
                                           "/resume ответом на это сообщение — включить бота.")
     else:
-        telegram_bot.notify_staff_wait(client, f"❌ Заявка №{db.order_no(order_id)}: клиенту написали, что чего-то нет в наличии и "
-                                          "флорист скоро свяжется.\nНапишите клиенту сами (в чате или ответом на это "
-                                          f"сообщение). Бот молчит с ним {config.HUMAN_PAUSE_HOURS:g} ч; "
-                                          "/resume ответом на это сообщение — включить бота.")
+        telegram_bot.notify_staff_wait(client, f"❌ Заявка №{db.order_no(order_id)} · Часть цветов недоступна.",
+                                       stock_reminder=True)
     name = telegram_bot.client_name(client)
     return f"№{db.order_no(order_id)}{f' ({name})' if name else ''}: {label} — клиенту отправлено."
 
@@ -2753,18 +2793,19 @@ def on_photo_button(qid, action):
             text = offer or text
             _send_text(client, text)
             db.add_message(client, "assistant", text)
-            if offer and json.loads(db.get_setting(f"replacement:{client}") or "{}").get("draft_codes"):
+            draft = offer and json.loads(db.get_setting(f"replacement:{client}") or "{}").get("draft_codes")
+            if draft:
                 db.clear_pending_order(client)
                 for field in ("lastq", "summary_sent", "summary_display", "summary_previous"):
                     db.del_setting(f"{field}:{client}")
+            else:
+                db.pause(client, config.HUMAN_PAUSE_HOURS)
+            notice = "Показаны варианты замены." if offer else f"❌ Нет в наличии: {rec.get('title') or what}"
+            telegram_bot.notify_staff_wait(client, notice, stock_reminder=True)
+            if draft:
                 return "Показаны варианты замены. После выбора пришлю фото на проверку."
-            db.pause(client, config.HUMAN_PAUSE_HOURS)
             if offer:
-                telegram_bot.notify_staff_wait(client, "Показаны варианты замены. После выбора клиента проверьте наличие.")
                 return "Варианты замены отправлены."
-            telegram_bot.notify_staff_wait(client, f"❌ Нет в наличии: {rec.get('title') or 'букет с фото клиента'}\n"
-                                                   f"{_label(client)}\nБот замолчал — напишите клиенту и предложите замену. "
-                                                   "Когда закончите, нажмите «🤖 Вернуть бота».")
             return "Клиенту написали, что флорист подберёт замену. Бот молчит — напишите клиенту."
         _send_text(client, text)
         if len(photos) >= 2 and not client.startswith("ig:"):

@@ -4,6 +4,7 @@
 сослаться на товар и прислать его фото.
 """
 from concurrent.futures import ThreadPoolExecutor
+from contextvars import ContextVar
 import json
 import logging
 import random
@@ -56,6 +57,29 @@ SOURCES = [
     ("Растения в горшках", "/script/web/it/it?id={c}&catid={c}&path=yes&c=ed636e4e-6813-47ad-8416-d8d6a5005772", IT),
     ("Для дома: вазы, декор", "/script/web/it/it?id={c}&catid={c}&path=yes&c=e003fd55-4de5-477b-a9d8-7d9e2b35f553", IT),
 ]
+
+
+# Месяцы для рекомендаций, не обещание наличия. Контекст отдельный для каждого диалога.
+selection_month = ContextVar("selection_month", default=None)
+_SEASONS = [
+    (re.compile(r"\b(?:тюльпан|гиацинт|нарцисс|мускари|крокус)", re.I), {2, 3, 4, 5}),
+    (re.compile(r"\bмимоз", re.I), {2, 3}),
+    (re.compile(r"\b(?:сирен(?:ь|и|ью)\b|ландыш)", re.I), {4, 5, 6}),
+    (re.compile(r"\bпион(?:а|ы|ов|ами|ам|ах|у|ом|е)?\b", re.I), {5, 6, 7}),
+    (re.compile(r"\b(?:подсолн|гелиантус|георгин|гладиолус|астр(?:а|ы|у|ой|ами)\b|цинни)", re.I), {7, 8, 9, 10}),
+    (re.compile(r"\b(?:лаванд(?:а|ы|у|ой)\b|дельфиниум|флокс)", re.I), {5, 6, 7, 8, 9}),
+    (re.compile(r"\b(?:ранункул|анемон)", re.I), {12, 1, 2, 3, 4, 5}),
+    (re.compile(r"\b(?:амариллис|гиппеаструм|морозник)", re.I), {11, 12, 1, 2, 3}),
+    (re.compile(r"\b(?:нобилис|[её]лочк|новогодн|new year)", re.I), {11, 12, 1}),
+]
+
+
+def in_season(item, month=None):
+    month = month or selection_month.get()
+    if not month:
+        return True
+    text = (item.get("title") or "") + " " + (item.get("description") or "")
+    return all(month in months or not pattern.search(text) for pattern, months in _SEASONS)
 
 
 class Catalog:
@@ -187,7 +211,7 @@ class Catalog:
                 for it in items:
                     if (it["stock"] is not None and it["stock"] <= 0) or not it["images"]:
                         continue
-                    if pattern.search(it["title"].lower()):
+                    if in_season(it) and pattern.search(it["title"].lower()):
                         (pieces if is_piece else bouquets).append(it)
         return pieces[:limit], bouquets[:limit]
 
@@ -238,6 +262,10 @@ class Catalog:
 
         with self._lock:
             sections = list(self.sections)
+        if selection_month.get():
+            sections = [(name, [it for it in items if in_season(it)]
+                         if name not in NON_BOUQUET or name == PIECE_SECTION else items)
+                        for name, items in sections]
         overview, scored = [], []
         for name, items in sections:
             if not items:
