@@ -731,10 +731,15 @@ def _picked_by_digit(client, incoming, city):
     return [it] if it else []
 
 
-def _picked_by_price(client, incoming, city):
+def _picked_by_price(client, incoming, city, last_q=""):
     """«За 2300» сразу после показа фото — это выбор букета с такой ценой среди показанных (не бюджет и не доплата).
     Цена может быть округлена: «за 2300» — это букет за 2299 ₽. Выбираем, только если подходит ровно один."""
     t = (incoming or "").strip()
+    # Ответ о количестве не выбирает заново сорт с такой же ценой.
+    if (re.fullmatch(r"\d{1,3}\s*(?:шт\.?|штук[аи]?|роз[аы]?)?", t, re.I)
+            and "Сколько штук" in (last_q or "")
+            and db.get_setting(f"chosen:{client}")):
+        return []
     if len(t) > 50 or re.search(r"до\b|покаж|есть|бюджет|предел|около|пример|недорог|дешев|дорож|вариант|добав|плюс|\+|"
                                 r"ещ[её]|больше|меньше|пышн|сумм", t, re.I):
         return []
@@ -1636,7 +1641,7 @@ _NAME_STOP = set("жду ждём ждем дальнейших инструкц
 
 def _name_from(text):
     """Имя из сообщения клиента («Абдулла», «меня зовут Анна Смирнова», «имя получателя: Анна»)."""
-    if _DISCOUNT.search(text or "") or re.search(r"\b(?:скажите|подскажите|промокод|акци[яию]|сделаете|сделайте|посоветуйте|почем|цена|стоимость)\b", text or "", re.I):
+    if _DISCOUNT.search(text or "") or re.search(r"\b(?:скажите|подскажите|промокод|акци[яию]|сделаете|сделайте|посоветуйте|почем|цен[аеу]|стоимость|оплата|картой|наличными|дешевле|торг)\b", text or "", re.I):
         return ""
     t = PHONE_RE.sub(" ", text or "")
     head = re.split(r"[.,;—-]?\s*\b(?:получател\w*|для\s+получател\w*)", t, maxsplit=1, flags=re.I)[0]
@@ -4901,7 +4906,7 @@ def order_month(client, incoming="", date=None):
     return (day or datetime.datetime.now(_MSK)).month
 
 
-_DISCOUNT = re.compile(r"\b(?:скидк|скидоч|скидок|уступ|скинете|скиньте\s+цен|подешевле\s+за\s+(?:объ[её]м|количеств))", re.I)
+_DISCOUNT = re.compile(r"\b(?:скидк|скидоч|скидок|уступ|скинете|по\s+цене\s+подвинетесь|торг\s+уместен|скинь(?:те)?\s+немного\s*[?!.]*$|скиньте\s+цен|подешевле\s+за\s+(?:объ[её]м|количеств))", re.I)
 
 
 def _large_discount(client, city):
@@ -4969,6 +4974,10 @@ def _checkout_side_reply(client, incoming):
                 return ask("Без номера доставку оформить не получится. Можно вернуться позже или выбрать самовывоз 🌸", RECIPIENT_PHONE_Q)
             return ask("Чтобы связаться с получателем и уточнить адрес, нам нужен его телефон 🌸",
                        RECIPIENT_PHONE_Q)
+    if CONTACT_Q_RE.search(last) and re.fullmatch(r"(?:оплата|оплатить|можно оплатить) картой[?!.]*", text):
+        st = dict(_contacts(client), pickup=_is_pickup(client))
+        return ask("У нас 100% предоплата. После оформления заказа сотрудник пришлёт ссылку на оплату 🌸",
+                   _contacts_next_q(st) or last)
     if CONTACT_Q_RE.search(last) and (_DISCOUNT.search(text) or re.search(r"промокод|акци[яию]", text)):
         if _DISCOUNT.search(text) and _large_discount(client, city):
             noted = db.get_setting(f"discount_ask:{client}")
@@ -5737,7 +5746,7 @@ def _respond(client, incoming, from_staff=False, quote=""):
                + _card_yes(client, incoming, city, last_q)
                + _picked_by_ordinal(client, incoming, city)
                + _picked_by_digit(client, incoming, city)
-               + _picked_by_price(client, incoming, city))
+               + _picked_by_price(client, incoming, city, last_q))
               if not from_staff and not shop_answer and not (menu and city_new) else [])
     _seen = set()
     picked = [p for p in picked if not (p["code"] in _seen or _seen.add(p["code"]))]

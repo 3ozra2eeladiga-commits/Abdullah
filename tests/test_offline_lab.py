@@ -148,7 +148,7 @@ class OfflineLabTests(unittest.TestCase):
         self.assertIn("не пройдена", states[1])
         self.assertNotIn("private", states[1])
         self.assertIn("10/10", states[2])
-        self.assertIn("вариаций 384, из них цепочек 64", states[2])
+        self.assertIn("вариаций 448, из них цепочек 128", states[2])
         self.assertIn("МСК", states[2])
 
     def test_health_is_read_only(self):
@@ -162,13 +162,22 @@ class OfflineLabTests(unittest.TestCase):
         plan = self.plan
         self.assertEqual(len(plan.fresh), len(set(plan.fresh)))
         self.assertEqual(plan.fresh, lab_plan.batch_ids(0))
-        self.assertEqual(len(plan.fresh), 384)
+        self.assertEqual(len(plan.fresh), 448)
         self.assertEqual({lab_plan.parse(i)[0] for i in plan.fresh}, set(lab_plan.FAMILIES))
         plan.record(complete_report(plan))
         other = lab_plan.Rotation()
         self.assertEqual(other.batch, 1)
         self.assertTrue(set(other.fresh).isdisjoint(plan.fresh))
         self.assertEqual(other.replay, [])
+
+    def test_delivery_paths_vary_across_runs(self):
+        from lab.dialogue_cases import delivery_path, REQUEST
+        paths = [delivery_path(i) for i in range(32 * 300)]
+        self.assertEqual(len(set(paths)), len(paths))
+        for start in range(0, len(paths), 32):
+            batch = paths[start:start + 32]
+            self.assertEqual({p[0] for p in batch}, set(REQUEST))
+            self.assertEqual({p[3] for p in batch}, set(range(4)))
 
     def test_journeys_change_actions_not_only_ids(self):
         from lab.journey_cases import path, GIFT, PICKUP
@@ -221,7 +230,7 @@ class OfflineLabTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.plan.record(data)
         repeats = set()
-        for _ in range(3):
+        for _ in range((len(self.plan.fresh) + lab_plan.REPLAY_LIMIT - 1) // lab_plan.REPLAY_LIMIT):
             plan = lab_plan.Rotation()
             self.assertEqual(len(plan.replay), lab_plan.REPLAY_LIMIT)
             repeats.update(plan.replay)

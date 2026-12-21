@@ -2,11 +2,11 @@
 import unittest
 
 from bot import lab_plan
-from lab import address_cases, bouquet_cases, budget_cases, journey_cases, time_cases, world_cases
+from lab import address_cases, bouquet_cases, budget_cases, dialogue_cases, journey_cases, time_cases, world_cases
 from lab.scenarios import VirtualBuyer
 
 
-_EXERCISES = {"address": address_cases.exercise, "bouquet": bouquet_cases.exercise,
+_EXERCISES = {"dialogue": dialogue_cases.exercise, "address": address_cases.exercise, "bouquet": bouquet_cases.exercise,
               "time": time_cases.exercise, "world": world_cases.exercise,
               "budget": budget_cases.exercise, "journey": journey_cases.exercise}
 

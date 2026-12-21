@@ -188,6 +188,23 @@ class Roses(unittest.TestCase):
         self.assertEqual(db.get_setting("chosen:"+self.c),codes[2])
         self.assertEqual(db.get_setting("roseqty:"+self.c),"15")
 
+    def test_quantity_matching_a_different_price(self):
+        for phrase in ("101 шт", "101"):
+            with self.subTest(phrase=phrase):
+                self.c = "tgb:price_count_" + str(len(phrase))
+                self.start()
+                for i, item in enumerate(self.pools[0]):
+                    item.update(price=110 + i, stock=120)
+                self.deliver("1")
+                codes = db.get_setting("album_all:" + self.c).split(",")
+                other = brain.catalog.get(codes[0], self.city)
+                other["price"] = 101
+                self.deliver("Фото 2")
+                text = self.deliver(phrase)[0][1]["text"]
+                self.assertEqual(db.get_setting("chosen:" + self.c), codes[1])
+                self.assertEqual(db.get_setting("roseqty:" + self.c), "101")
+                self.assertIn(brain.PACK_Q, text)
+
     def test_photo_number_can_equal_quantity(self):
         for city_index, number, phrase in ((1, 7, "фото 7, 7 шт"), (2, 3, "3, 3 шт")):
             with self.subTest(phrase=phrase):

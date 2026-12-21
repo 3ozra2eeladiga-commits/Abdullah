@@ -5,13 +5,7 @@ from unittest.mock import patch
 from bot import app, brain, catalog, db
 
 
-def exercise(self, seed: int):
-    rng = random.Random(seed)
-    mode = rng.choice(("separate", "combined", "shortage", "replace"))
-    city_n, city = rng.choice(((1, "Пятигорск"), (2, "Минеральные Воды")))
-    qty = rng.choice((3, 5, 7, 9, 11, 15, 21, 25, 31, 51))
-    stock = rng.randint(1, qty - 1) if mode == "shortage" else rng.randint(qty, 100)
-    price = rng.randrange(90, 300, 5)
+def rose_catalog(self, rng, city, stock, price):
     fixture = catalog.Catalog("synthetic")
     items = [dict(code=f"abc{i:03d}", id=f"sample-{i}", title=f"Роза Тест {i} 60см",
                   price=price + 10 * i, images=[f"mock-{i}"], stock=stock, description="")
@@ -23,6 +17,17 @@ def exercise(self, seed: int):
     self.enterContext(patch.object(catalog, "random", rng))
     self.enterContext(patch.object(app.telegram_bot, "send_client_album",
                                   side_effect=lambda client, batch, **kw: [it["code"] for it in batch]))
+    return fixture
+
+
+def exercise(self, seed: int):
+    rng = random.Random(seed)
+    mode = rng.choice(("separate", "combined", "shortage", "replace"))
+    city_n, city = rng.choice(((1, "Пятигорск"), (2, "Минеральные Воды")))
+    qty = rng.choice((3, 5, 7, 9, 11, 15, 21, 25, 31, 51))
+    stock = rng.randint(1, qty - 1) if mode == "shortage" else rng.randint(qty, 100)
+    price = rng.randrange(90, 300, 5)
+    fixture = rose_catalog(self, rng, city, stock, price)
     self.say(rng.choice(("Нужны розы побыстрее", "Покажите розы", "Здравствуйте! Мне нужны розы на сейчас")))
     self.say(str(city_n))
     self.assertEqual(db.get_city(self.c), city)
@@ -70,7 +75,7 @@ def exercise(self, seed: int):
     else:
         self.assertIn(brain.PACK_Q, out)
     # A model-proposed product and quantity cannot override the actual album choice.
-    wrong = declined or rng.choice([it for it in items if it["code"] != code])
+    wrong = declined or rng.choice([it for it in fixture.by_code.values() if it["code"] != code])
     draft = {"товары": [{"код": wrong["code"], "название": wrong["title"], "кол-во": qty + 2}]}
     brain._apply_client_state(draft, self.c, city)
     self.assertEqual([(i["код"], i["кол-во"], i["сумма"]) for i in draft["товары"]],
