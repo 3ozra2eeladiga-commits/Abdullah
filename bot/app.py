@@ -943,6 +943,50 @@ def _zoom_photo(client, text, quote):
     return True
 
 
+def _resume_album(client, text):
+    """После обрыва между «подбираю» и ответом Telegram выбор ещё не сделан."""
+    ping = re.fullmatch(
+        r"\W*(?:ал+о+|ау+|(?:ну[ ,]+)?(?:(?:вы|ты) )?(?:мне )?не (?:отправ|скин|присл)\w* (?:мне )?"
+        r"(?:букет|цвет|вариант|фото)\w*|вы (?:тут|здесь|там)|я жду|ну что|где варианты|ничего нет|"
+        r"я (?:ещ[её] )?ничего не выбрал[аи]?)\W*|\s*\?+\s*", text, re.I)
+    if not ping and not re.fullmatch(r"\s*\d{1,2}\s*", text):
+        return None
+    if (any(db.get_setting(f"{k}:{client}") for k in
+            ("chosen", "cardstep", "editorder", "active_order", "await", "ownref"))
+            or db.get_pending_order(client)):
+        return None
+    city = db.get_city(client)
+    if not city:
+        return None
+    album = db.get_setting(f"album_all:{client}")
+    batch = db.get_setting(f"photo_batch:{client}")
+    missing = db.get_setting(f"photo_retry:{client}")
+    shown = db.get_setting(f"shown:{client}") or ""
+    last = db.get_setting(f"lastq:{client}")
+    if last and last != brain.WAY_Q and not (ping and missing and not album and not batch):
+        return None
+    # Старые диалоги могли сохранить только список намеченных фото.
+    interrupted = not album and not batch and (missing or ("," in shown and brain._night_target(client)))
+    if interrupted or (ping and missing):
+        if interrupted and shown:
+            db.del_setting(f"shown:{client}")
+            if not missing:
+                db.set_setting(f"photo_retry:{client}", shown)
+        reply = brain._photo_selection(client, city, "Повторить")
+        if not reply or not reply.photos:
+            reply = brain.Reply(city=city, text="Пока не удалось загрузить фото. Какие цветы вам нравятся? 🌸")
+        else:
+            reply.text = "Я здесь 🌸 Какой вариант вам нравится? Ответьте на фото."
+    elif ping and batch and (album or shown):
+        reply = brain.Reply(city=city, text="Я здесь 🌸 Видите фото? Напишите номер или «не вижу фото».")
+    else:
+        return None
+    db.del_setting(f"lastq:{client}")
+    db.add_message(client, "user", text)
+    db.add_message(client, "assistant", reply.text)
+    return reply
+
+
 def _correct_selection(client, text):
     if (db.get_setting(f"cardstep:{client}") or db.get_setting(f"chosen:{client}")
             or db.get_pending_order(client) or db.get_setting(f"editorder:{client}")):
@@ -1139,7 +1183,8 @@ def deliver(client, text, from_staff=False, quote="", question_id=None, staff_na
                            and db.get_setting(f"photo_retry:{client}")
                            and brain._last_bot_text(client,"").startswith(("Часть фото не загрузилась", "Не удалось отправить фотографии")))
             reply = (brain.respond(client, "Повторить итог") if stale_summary
-                     else accepted or (not from_staff and not quote and _correct_selection(client,text))
+                     else accepted or (not from_staff and not quote and _resume_album(client, text))
+                     or (not from_staff and not quote and _correct_selection(client,text))
                      or brain.respond(client, "Повторить" if retry_photo else text, from_staff=from_staff, quote=quote))
             if reply.photos and not from_staff and (retry_photo or re.search(r"\bгде\s+(?:же\s+)?фото",text,re.I)):
                 links = _section_links(reply.city or db.get_city(client),[it["code"] for it in reply.photos])
@@ -1296,6 +1341,11 @@ def deliver(client, text, from_staff=False, quote="", question_id=None, staff_na
         album = len(reply.photos) >= 2 and not client.startswith("ig:") and not reply.order
         media_sent = False
         if reply.photos and not client.startswith("ig:") and not reply.order:
+            if album and not from_staff and not db.get_setting(f"chosen:{client}") and not db.get_setting(f"cardstep:{client}"):
+                # До подтверждения отправки номера из новой подборки выбирать нельзя.
+                db.set_setting(f"photo_retry:{client}", ",".join(it["code"] for it in reply.photos))
+                for key in ("shown", "seen"):
+                    db.set_setting(f"{key}:{client}", before[key])
             if city_turn and reply.city and not brain._is_piece_rose(reply.photos[0], reply.city):
                 try:
                     _send_text(client, f"{brain._client_town(client, reply.city)} 🌸 Подбираю варианты.")

@@ -76,8 +76,8 @@ def arrival_reply(client, city, text):
     if delay:
         return clarify(f"Сегодня работаем до {b._hm(closing)}. К какому времени получится подъехать?")
     if not selected:
-        choices = "\n".join(f"{i} — {b._shop_label(a, h)}" for i, (a, h) in enumerate(shops, 1))
-        menu = f"{b.PICKUP_Q_HEAD}\n{choices}\nОтветьте цифрой. Готовность подтвердит флорист 🌸"
+        choices = b._shop_options(enumerate(shops, 1), eta.strftime("%H:%M") if eta else "")
+        menu = f"{b.PICKUP_Q_HEAD}\n\n{choices}\n\nОтветьте цифрой. Готовность подтвердит флорист 🌸"
     if eta:
         minute = eta.hour * 60 + eta.minute
         if eta.date() != now.date() or minute > end:

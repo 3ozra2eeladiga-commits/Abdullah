@@ -29,7 +29,7 @@ API = "https://api.telegram.org/bot{token}/{method}"
 def call(method, files=None, **params):
     r = requests.post(API.format(token=config.TELEGRAM_TOKEN, method=method),
                       data=params if files else None, json=None if files else params,
-                      files=files, timeout=70)
+                      files=files, timeout=(4, 15) if method == "sendMediaGroup" else 70)
     data = r.json()
     if not data.get("ok"):
         log.warning("Telegram %s: %s", method, data)
@@ -207,6 +207,8 @@ def send_client_album(client, items, start=0):
                         media=json.dumps(media, ensure_ascii=False) if files else media, **extra)
         except Exception as exc:
             log.warning("Альбом Telegram: %s", type(exc).__name__)
+            # Telegram мог уже принять альбом. Не дублируем его по одному после обрыва.
+            return sent
     if isinstance(msgs, list) and msgs:
         for msg, item in zip(msgs, batch):
             if not isinstance(msg, dict) or not msg.get("message_id"):

@@ -1292,6 +1292,28 @@ def _shop_label(addr, hours):
     return f"{_shop_full(addr)}{f' «{al[0]}»' if al else ''} ({hours})"
 
 
+def _shop_options(numbered, requested=""):
+    """Сохраняем номера магазинов, даже если доступен только один из списка."""
+    blocks = []
+    for number, (addr, hours) in numbered:
+        names = _shop_aliases(addr)
+        name = f"«{names[0]}»" if names else "Магазин"
+        block = f"{number} — {name}\n{_shop_full(addr)}\n{hours}"
+        if re.fullmatch(r"\d{2}:\d{2}", requested or ""):
+            opening, closing = _fulfillment_hours(_shop_city(addr), True, addr)
+            minute = int(requested[:2]) * 60 + int(requested[3:])
+            if minute < round(opening * 60):
+                block += f" · в {requested} ещё закрыт"
+            elif minute > round(closing * 60):
+                block += f" · в {requested} уже закрыт"
+        blocks.append(block)
+    return "\n\n".join(blocks)
+
+
+def _pickup_menu(shops, requested=""):
+    return PICKUP_Q_HEAD + "\n\n" + _shop_options(enumerate(shops, 1), requested) + "\n\nОтветьте цифрой 🌸"
+
+
 def _shop_in(text, shops):
     """Какой магазин из списка упомянут в тексте (по улице или как его называют: «квартал») — (адрес, часы) или None."""
     t = (text or "").lower()
@@ -1542,7 +1564,7 @@ def _fix_time_answer(client, text, last_q=""):
     m = re.fullmatch(r"(?:к|в|на|около)?\s*(\d{1,2})(?:[:.](\d{2}))?\s*(?:ч|час\w*)?\.?", t, re.I)
     if m and TIME_Q_RE.search(last_bot) and int(m.group(1)) <= 23:
         h = int(m.group(1))
-        h = h + 12 if 1 <= h <= 7 else h          # «в 3» — это 15:00 (ночью магазины закрыты)
+        h = h + 12 if not m.group(2) and 1 <= h <= 7 else h  # «в 3» — это 15:00 (ночью магазины закрыты)
         return f"к {h:02d}:{m.group(2) or '00'}"
     if ABOUT_TIME_RE.search(t) and re.search(r"октябр|ноябр|январ|феврал|март|апрел|ма[яй]|июн|июл|август|сентябр|"
                                             r"декабр|какое\s+число|какой\s+день|дат", last_bot, re.I):
@@ -2219,6 +2241,10 @@ def _pickup_schedule_question(client, city, incoming, selecting=False):
         return f"{note}На какую дату подготовить букет для самовывоза к {tm}?"
     if passed and _resolve_date(day) == datetime.datetime.now(_MSK).date():
         return f"Сегодня {tm} уже прошло 🌸 Выберите более позднее время или другую дату. Во сколько заберёте букет?"
+    shops = _city_shops(city)
+    if not shop and len(shops) > 1 and re.fullmatch(r"\d{2}:\d{2}", tm):
+        if any(not _closed_hours_msg(_hour_from_text(tm), city, tm, True, a) for a, _ in shops):
+            return _pickup_menu(shops, tm)
     closed = _closed_hours_msg(_hour_from_text(tm), city, tm, True, shop)
     if closed or not shop or not re.fullmatch(r"\d\d:\d\d", tm):
         return closed
@@ -2683,7 +2709,7 @@ def _last_bouquet(history, city):
 
 
 def _selection_question(client):
-    if db.get_setting(f"album_all:{client}") or db.get_setting(f"shown:{client}"):
+    if db.get_setting(f"album_all:{client}"):
         return "Какой букет из присланных фотографий вам нравится? Напишите номер фото 🌸"
     return "Какие цветы хотите? Подберу варианты с фотографиями и ценами 🌸"
 
@@ -2738,8 +2764,7 @@ def _order_missing(o, client_text, client=None):
     if (o.get("получение") or "").lower().startswith("самовывоз") and not o.get("_магазин_выбран"):
         shops = _pickup_shops(catalog.match_city(str(o.get("город") or "")) or catalog.match_city(str(o.get("адрес") or "")))
         if len(shops) > 1 and not _shop_in(str(o.get("адрес") or ""), shops):
-            return PICKUP_Q_HEAD + "\n" + "\n".join(f"{i} — {_shop_label(a, h)}" for i, (a, h) in enumerate(shops, 1)) \
-                + "\nОтветьте цифрой 🌸"
+            return _pickup_menu(shops, o.get("время"))
     if o.get("_срочно") and not pickup and not delegated and not _evening_dispatch(city_o) and not _last_slot_today(city_o):
         return _too_late_today_msg("сегодня", city_o) or TIME_Q
     if _time_already_passed(o.get("дата"), o.get("время")) and not o.get("_время_уточнит_флорист") \
@@ -4727,7 +4752,7 @@ def _clarify_checkout(client,city,t):
         from .arrival import arrival_reply
         arrival = arrival_reply(client, city, t)
         if arrival:
-            return ask(arrival, arrival.partition("\n\n")[2] or arrival)
+            return ask(arrival, arrival if arrival.startswith(PICKUP_Q_HEAD) else arrival.partition("\n\n")[2] or arrival)
         revised = re.fullmatch(r"(?:в |к )?\d{1,2}:\d\d\s+(?:нет|ой|лучше),? (?:в |к )?((?:[01]?\d|2[0-3]):[0-5]\d)", answer)
         if revised:
             return f"в {revised[1]}"
@@ -4840,6 +4865,42 @@ def _avoid_repeated_clarification(client, previous, reply):
     return reply
 
 
+def _continue_known_way(client, city):
+    """Только явный выбор в текущем заказе. Цифра относится к предыдущему меню."""
+    users, last, way = [], "", ""
+    for message in db.history(client, 1000):
+        line = message["content"].strip()
+        if message["role"] == "assistant":
+            last = line
+            continue
+        if message["role"] != "user":
+            continue
+        users.append(line)
+        if WAY_Q in last and line in ("1", "2"):
+            way = "доставка" if line == "1" else "самовывоз"
+            users[-1] = way
+        elif "?" not in line:
+            choice = re.fullmatch(r"(?:(?:лучше|давайте|нужна|хочу|я) )?(самовывоз|сама? заберу|заберу сама?|доставк[ау])"
+                                  r"(?: (?:сегодня|завтра)(?: .*)?)?[.!]?", line, re.I)
+            if choice:
+                way = "доставка" if choice[1].lower().startswith("достав") else "самовывоз"
+            elif re.search(r"\b(?:поменя|измен|вместо|не надо|отмен|смен|передумал)", line, re.I):
+                way = ""
+        last = ""
+    if not way:
+        return ""
+    known = _known_order(client)
+    if way == "самовывоз":
+        shops = _city_shops(city)
+        if len(shops) > 1 and not db.get_setting(f"pickup_shop:{client}"):
+            return _pickup_menu(shops, _pickup_time(users))
+        schedule = _pickup_schedule_question(client, city, "", selecting=True)
+        if schedule:
+            return schedule
+    question = _next_question(users + [way], city, known)
+    return question if question != WAY_Q else ""
+
+
 def respond(client, incoming, from_staff=False, quote=""):
     previous = [] if from_staff else [m["content"] for m in db.history(client, 8) if m["role"] == "assistant"][-2:]
     reply = _respond_flow(client, incoming, from_staff, quote)
@@ -4857,10 +4918,20 @@ def respond(client, incoming, from_staff=False, quote=""):
             reply.text = next_q
             db.set_setting(f"lastq:{client}", next_q)
             db.add_message(client, "assistant", next_q)
+    if (chosen and not card and not (reply.order or reply.photos or reply.question or reply.handoff or reply.staff_note)
+            and (reply.text or "").endswith(WAY_Q) and db.get_city(client)
+            and not db.get_pending_order(client) and not db.get_setting(f"active_order:{client}")):
+        next_q = _continue_known_way(client, db.get_city(client))
+        if next_q:
+            reply.text = reply.text[:-len(WAY_Q)] + next_q
+            db.set_setting(f"lastq:{client}", next_q)
+            db.add_message(client, "assistant", reply.text)
     # Не превращаем ответ модели или старый черновик в выбор товара клиента.
     if not chosen:
         text = reply.text or ""
         premature = (reply.order or SUMMARY_RE.search(text) or ALMOST_DONE_Q in text
+                     or (not card and text.endswith(WAY_Q) and db.get_setting(f"album_all:{client}")
+                         and not reply.photos and not db.get_setting(f"ownref:{client}"))
                      or (not card and reply_guard.premature(text))
                      or re.match(r"\s*для заказа нужно:", text, re.I))
         # Отбрасываем только неподтверждённый итог, не черновик с данными получения.
@@ -4876,6 +4947,20 @@ def respond(client, incoming, from_staff=False, quote=""):
             db.add_message(client,"assistant",question)
             db.set_setting(f"lastq:{client}",question)
             reply = Reply(text=question,city=reply.city,photos=reply.photos)
+        # Клиент мог уже назвать имя или выбрать способ получения до показа фото.
+        if (not card and not (reply.order or reply.photos or reply.question or reply.handoff or reply.staff_note)
+                and not db.get_setting(f"album_all:{client}") and not db.get_setting(f"photo_batch:{client}")
+                and (db.get_setting(f"photo_retry:{client}") or
+                     (_night_target(client) and "," in (db.get_setting(f"shown:{client}") or "")))
+                and (_selection_question(client) in (reply.text or "") or WAY_Q in text or
+                     (previous and lb_is_name_q(previous[-1]) and _contacts(client).get("me_name")))):
+            city = db.get_city(client)
+            recovered = _photo_selection(client, city, "Повторить") if city else None
+            if recovered and recovered.photos:
+                db.del_setting(f"lastq:{client}")
+                recovered.text = "Осталось выбрать букет 🌸 Какой вариант вам нравится?"
+                db.add_message(client, "assistant", recovered.text)
+                return recovered
     return _avoid_repeated_clarification(client, previous, reply)
 
 
@@ -4918,9 +5003,9 @@ def _late_pickup_choice(client, city, incoming):
         else:
             return
     else:
-        options = "\n".join(f"{i} — {_shop_label(a,h)}" for i,(a,h,_) in available.items())
+        options = _shop_options((i, (a, h)) for i, (a, h, _) in available.items())
         text = (f"{_LATE_PICKUP} Можно попробовать самовывоз до {_hm(max(v[2] for v in available.values()))}. "
-                f"Флорист уточнит, успеем ли собрать букет.\n\n{PICKUP_Q_HEAD}\n{options}\nОтветьте цифрой 🌸")
+                f"Флорист уточнит, успеем ли собрать букет.\n\n{PICKUP_Q_HEAD}\n\n{options}\n\nОтветьте цифрой 🌸")
     db.add_message(client,"user",incoming)
     db.add_message(client,"assistant",text)
     db.set_setting(f"lastq:{client}",text)
@@ -4975,8 +5060,8 @@ def _pickup_change(client, city, incoming):
             db.del_setting(f"{key}:{client}")
         incoming += " (самовывоз)"
         if len(shops) > 1:
-            options = "\n".join(f"{i} — {_shop_label(a, h)}" for i, (a, h) in enumerate(shops, 1))
-            text = f"{PICKUP_Q_HEAD}\n{options}\nДоставку убрала. Ответьте цифрой 🌸"
+            options = _shop_options(enumerate(shops, 1))
+            text = f"{PICKUP_Q_HEAD}\n\n{options}\n\nДоставку убрала. Ответьте цифрой 🌸"
         else:
             addr, hours = shops[0]
             db.set_setting(f"pickup_shop:{client}", _shop_full(addr))
@@ -6044,7 +6129,9 @@ def _respond(client, incoming, from_staff=False, quote=""):
         st["pickup"] = _is_pickup(client)
         phone = PHONE_RE.search(incoming or "")
         name = _name_from(incoming)
-        if st["pickup"] and CONTACT_REFUSE_RE.search(incoming or "") and not phone:
+        refused_name = (st.get("nophone") and _last_bot_text(client, last_q) == PICKUP_NO_PHONE_Q
+                        and re.fullmatch(r"\W*(?:тоже|тоже нет|тоже не дам|и имя тоже)\W*", incoming or "", re.I))
+        if st["pickup"] and (CONTACT_REFUSE_RE.search(incoming or "") or refused_name) and not phone:
             # Самовывоз: не хочет давать телефон — выдадим по имени; не хочет и имя — пусть придумает слово-пароль.
             if not st.get("me_name") and lb_is_name_q(_last_bot_text(client, last_q)) and (
                     st.get("nophone") or re.search(r"\bим(?:я|ени)\b|фамили|данн", incoming or "", re.I)):
@@ -7660,10 +7747,9 @@ def _respond(client, incoming, from_staff=False, quote=""):
     if not from_staff and city and not order_text and not keep_photos and not reply.order \
             and len(_pickup_shops(city)) > 1 and not db.get_setting(f"pickup_shop:{client}") \
             and (re.search(r"самовывоз|заберу|забер[её]м|забрать|забирать|сама\s+забер", incoming or "", re.I)
-                 or re.search(r"из\s+какого\s+магазин|какой\s+магазин|орджоникидзе[^.?!]{0,40}украинск", reply.text or "", re.I)):
+                 or re.search(r"из\s+какого\s+магазин|какой\s+магазин|какой адрес (?:ближайшего )?магазина|орджоникидзе[\s\S]{0,80}украинск", reply.text or "", re.I)):
         shops = _pickup_shops(city)
-        reply.text = PICKUP_Q_HEAD + "\n" + "\n".join(f"{i} — {_shop_label(a, h)}" for i, (a, h) in enumerate(shops, 1)) \
-            + "\nОтветьте цифрой 🌸"
+        reply.text = _pickup_menu(shops, _latest_time([incoming]))
         reply.photos, reply.question = [], ""
         db.set_setting(f"lastq:{client}", reply.text)
     # Букет уже выбран — других букетов не показываем, пока клиент сам не попросит («покажите другие»).

@@ -55,6 +55,138 @@ class Photos(unittest.TestCase):
         self.assertFalse(db.get_setting("chosen:" + self.c))
         self.assertFalse(db.last_order_id(self.c))
 
+    def interrupted_album(self):
+        self.night_menu()
+        with patch.object(app, "_send_selection", side_effect=SystemExit), self.assertRaises(SystemExit):
+            self.deliver("1")
+        self.assertIn("Подбираю", self.events[0][1]["text"])
+        self.assertFalse(db.get_setting("album_all:" + self.c))
+
+    def test_restart_after_city_recover_on_ping(self):
+        self.interrupted_album()
+        brain.llm.complete.side_effect = None
+        brain.llm.complete.return_value = brain.WAY_Q
+        events = self.deliver("Алло")
+        self.assertIn("sendMediaGroup", [m for m, _ in events])
+        self.assertNotIn("самовывоз", events[-1][1]["text"])
+        brain.llm.complete.assert_not_called()
+        self.assertFalse(db.get_setting("chosen:" + self.c))
+        self.assertFalse(db.get_setting("photo_retry:" + self.c))
+
+    def test_old_interrupted_album_after_wrong_way_prompt(self):
+        self.interrupted_album()
+        unsent = db.get_setting("photo_retry:" + self.c)
+        db.set_setting("shown:" + self.c, unsent)
+        db.del_setting("photo_retry:" + self.c)
+        db.set_setting("lastq:" + self.c, brain.WAY_Q)
+        db.add_message(self.c, "assistant", brain.WAY_Q)
+        events = self.deliver("Алло")
+        self.assertIn("sendMediaGroup", [m for m, _ in events])
+        self.assertEqual(db.get_setting("album_all:" + self.c), unsent)
+        self.assertFalse(db.get_setting("lastq:" + self.c))
+        self.assertFalse(db.get_setting("chosen:" + self.c))
+
+    def test_resume_album_respects_actual_selection(self):
+        self.night_menu()
+        self.deliver("1")
+        first = db.get_setting("album_all:" + self.c).split(",")[0]
+        self.assertIsNone(app._resume_album(self.c, "1"))
+        db.set_setting("chosen:" + self.c, first)
+        db.set_setting("lastq:" + self.c, brain.WAY_Q)
+        self.assertIsNone(app._resume_album(self.c, "Алло"))
+        self.assertEqual(db.get_setting("chosen:" + self.c), first)
+
+    def test_restart_city_digit_is_not_a_product(self):
+        self.interrupted_album()
+        self.assertFalse(db.get_setting("shown:" + self.c))
+        self.assertFalse(db.get_setting("seen:" + self.c))
+        events = self.deliver("1")
+        self.assertIn("sendMediaGroup", [m for m, _ in events])
+        self.assertFalse(db.get_setting("chosen:" + self.c))
+        self.assertFalse(db.last_order_id(self.c))
+
+    def test_ping_after_album_is_not_checkout(self):
+        self.night_menu()
+        self.deliver("1")
+        brain.llm.complete.side_effect = None
+        brain.llm.complete.return_value = brain.WAY_Q
+        events = self.deliver("Алло?")
+        self.assertEqual([m for m, _ in events], ["sendMessage"])
+        self.assertIn("фото", events[0][1]["text"])
+        self.assertNotIn("самовывоз", events[0][1]["text"])
+        self.assertFalse(db.get_setting("chosen:" + self.c))
+
+    def test_album_timeout_does_not_send_ten_blind_retries(self):
+        self.night_menu()
+        def fail(method, **kw):
+            if method == "sendMediaGroup":
+                raise TimeoutError
+            return self.api(method, **kw)
+        self.call.side_effect = fail
+        events = self.deliver("1")
+        self.assertNotIn("sendPhoto", [m for m, _ in events])
+        self.assertIn("повторить", events[-1][1]["text"])
+        self.call.side_effect = self.api
+        self.assertIn("sendMediaGroup", [m for m, _ in self.deliver("Алло")])
+
+    def test_pickup_before_photos_keeps_shop_and_name(self):
+        self.interrupted_album()
+        brain.llm.complete.side_effect = None
+        brain.llm.complete.return_value = brain.WAY_Q
+        db.add_message(self.c, "user", "Самовывоз сегодня")
+        db.add_message(self.c, "assistant", brain.PICKUP_TIME_Q)
+        db.set_setting("lastq:" + self.c, brain.PICKUP_TIME_Q)
+        self.assertIn("Квартал", self.deliver("В 07:30")[-1][1]["text"])
+        self.assertIn("08:00", self.deliver("2")[-1][1]["text"])
+        shop = db.get_setting("pickup_shop:" + self.c)
+        self.assertIn("Украинская", shop)
+        db.add_message(self.c, "user", "Тогда в 08:30")
+        db.set_setting("contacts:" + self.c, '{"pickup":true,"nophone":true,"me_name":"Анна"}')
+        events = self.deliver("Ну ты не отправила букетов")
+        self.assertIn("sendMediaGroup", [m for m, _ in events])
+        code = db.get_setting("album_all:" + self.c).split(",")[1]
+        with patch.object(app, "_avail_request", return_value=True):
+            answer = self.deliver("2")[-1][1]["text"]
+        self.assertEqual(db.get_setting("chosen:" + self.c), code, answer)
+        self.assertEqual(db.get_setting("pickup_shop:" + self.c), shop)
+        self.assertNotRegex(answer.lower(), "доставка или самовывоз|ваше имя|телефон|какому времени")
+        self.assertEqual(brain._contacts(self.c)["me_name"], "Анна")
+
+    def test_name_after_interrupted_album_restores_photos(self):
+        self.interrupted_album()
+        db.set_setting("lastq:" + self.c, brain.PICKUP_NO_PHONE_Q)
+        db.add_message(self.c, "assistant", brain.PICKUP_NO_PHONE_Q)
+        db.add_message(self.c, "user", "Самовывоз сегодня")
+        db.set_setting("contacts:" + self.c, '{"pickup":true,"nophone":true}')
+        brain.llm.complete.side_effect = None
+        brain.llm.complete.return_value = brain.PICKUP_CONTACT_Q
+        events = self.deliver("Анна")
+        self.assertIn("sendMediaGroup", [m for m, _ in events], events[-1][1].get("text"))
+        self.assertFalse(db.get_setting("chosen:" + self.c))
+
+    def test_way_menu_without_selection_returns_to_confirmed_album(self):
+        self.night_menu()
+        self.deliver("1")
+        with patch.object(brain, "_respond_flow", return_value=brain.Reply(text=brain.WAY_Q, city=self.city)):
+            answer = self.deliver("Пока смотрю")[-1][1]["text"]
+        self.assertIn("номер фото", answer)
+        self.assertFalse(db.get_setting("chosen:" + self.c))
+
+    def test_delivery_before_photos_keeps_method(self):
+        self.interrupted_album()
+        brain.llm.complete.side_effect = None
+        brain.llm.complete.return_value = brain.WAY_Q
+        db.add_message(self.c, "user", "Доставка завтра с 12 до 13")
+        events = self.deliver("Вы не прислали фото")
+        self.assertIn("sendMediaGroup", [m for m, _ in events])
+        code = db.get_setting("album_all:" + self.c).split(",")[1]
+        with patch.object(app, "_avail_request", return_value=True):
+            answer = self.deliver("2")[-1][1]["text"]
+        self.assertEqual(db.get_setting("chosen:" + self.c), code)
+        self.assertNotIn("Доставка или самовывоз", answer)
+        self.assertFalse(db.get_setting("pickup_shop:" + self.c))
+        self.assertFalse(db.last_order_id(self.c))
+
     def test_city_after_silence(self):
         for delay in (120, 180, 600):
             with self.subTest(delay=delay), ExitStack() as stack:

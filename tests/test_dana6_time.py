@@ -35,6 +35,49 @@ class PickupHours(unittest.TestCase):
         self.assertFalse(reply.order)
         return reply.text
 
+    def test_early_pickup_numbered_menu(self):
+        self.now(5, 23)
+        db.add_message(self.c, "user", "Ну через час забираю сегодня")
+        self.prompt("Самовывоз из выбранного магазина доступен с 07:30 до 22:00 🌸 К какому времени подготовить заказ?")
+        b.llm.complete.return_value = ("Какой адрес ближайшего магазина вам подходит? Орджоникидзе, 2 («Ромашка»)"
+                                       "\n2 — ул. Украинская, 47 («Квартал»)")
+        text = self.ask("В 07:30")
+        self.assertIn("\n\n1 — «Ромашка»\nПятигорск, ул. Орджоникидзе, 2\n07:30–22:00", text)
+        self.assertIn("\n\n2 — «Квартал»\nПятигорск, ул. Украинская, 47\n08:00–22:00", text)
+        self.assertIn("в 07:30 ещё закрыт", text)
+        self.assertEqual(db.get_setting("lastq:" + self.c), text)
+        self.assertFalse(db.get_setting("pickup_shop:" + self.c))
+        out = self.ask("2")
+        self.assertIn("08:00", out)
+        self.assertIn("Украинская", db.get_setting("pickup_shop:" + self.c))
+
+    def test_pickup_refusal_too_offers_codeword(self):
+        self.branch()
+        self.prompt(b.PICKUP_CONTACT_Q)
+        self.assertIn("Телефон не обязателен", self.ask("Не дам"))
+        self.assertEqual(self.ask("Тоже"), b.CODEWORD_Q)
+
+    def test_repeat_way_after_album_keeps_last_choice(self):
+        for way, expected in (("2", "магазина"), ("1", "на какую дату")):
+            with self.subTest(way=way):
+                db.new_conversation(self.c)
+                db.add_message(self.c, "user", "Доставка" if way == "2" else "Самовывоз")
+                db.add_message(self.c, "assistant", b.WAY_Q)
+                db.add_message(self.c, "user", way)
+                db.add_message(self.c, "assistant", "Какой букет нравится?")
+                db.add_message(self.c, "user", "2")
+                with patch.object(b, "_respond_flow", return_value=b.Reply(text="Букет выбран 🌸\n" + b.WAY_Q, city=self.city)):
+                    text = self.ask("2")
+                self.assertNotIn("Доставка или самовывоз", text)
+                self.assertIn("Букет выбран", text)
+                self.assertIn(expected, text.lower())
+
+    def test_delivery_question_is_not_a_choice(self):
+        db.new_conversation(self.c)
+        db.add_message(self.c, "user", "Сколько стоит доставка?")
+        with patch.object(b, "_respond_flow", return_value=b.Reply(text=b.WAY_Q, city=self.city)):
+            self.assertEqual(self.ask("2"), b.WAY_Q)
+
     def test_select_branch_before_closing(self):
         self.prompt(b.PICKUP_Q_HEAD)
         text = self.ask("1")
