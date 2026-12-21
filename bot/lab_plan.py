@@ -4,7 +4,7 @@ import os
 from pathlib import Path
 import tempfile
 
-FAMILIES = ("time", "address", "bouquet", "world", "budget")
+FAMILIES = ("time", "address", "bouquet", "world", "budget", "journey")
 PER_FAMILY = 64
 BATCH_SIZE = len(FAMILIES) * PER_FAMILY
 REPLAY_LIMIT = 128

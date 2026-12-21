@@ -85,8 +85,9 @@ def run_hourly():
         try:
             plan = lab_plan.Rotation()
             count = _run_once(plan)
+            journeys = sum(lab_plan.parse(i)[0] == "journey" for i in plan.fresh)
             result = (f"пройдено {count}/{count} · серия {plan.batch + 1} · "
-                      f"вариаций {len(plan.fresh)} · повторов {len(plan.replay)}")
+                      f"вариаций {len(plan.fresh)}, из них цепочек {journeys} · повторов {len(plan.replay)}")
             _log.info("Offline lab passed: %d, batch=%d", count, plan.batch)
         except Exception as exc:
             result = "проверка не пройдена"

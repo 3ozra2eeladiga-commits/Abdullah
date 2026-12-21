@@ -116,6 +116,7 @@ class OfflineLabTests(unittest.TestCase):
         self.assertIn("не пройдена", states[1])
         self.assertNotIn("private", states[1])
         self.assertIn("10/10", states[2])
+        self.assertIn("вариаций 384, из них цепочек 64", states[2])
         self.assertIn("МСК", states[2])
 
     def test_health_is_read_only(self):
@@ -129,13 +130,43 @@ class OfflineLabTests(unittest.TestCase):
         plan = self.plan
         self.assertEqual(len(plan.fresh), len(set(plan.fresh)))
         self.assertEqual(plan.fresh, lab_plan.batch_ids(0))
-        self.assertEqual(len(plan.fresh), 320)
+        self.assertEqual(len(plan.fresh), 384)
         self.assertEqual({lab_plan.parse(i)[0] for i in plan.fresh}, set(lab_plan.FAMILIES))
         plan.record(complete_report(plan))
         other = lab_plan.Rotation()
         self.assertEqual(other.batch, 1)
         self.assertTrue(set(other.fresh).isdisjoint(plan.fresh))
         self.assertEqual(other.replay, [])
+
+    def test_journeys_change_actions_not_only_ids(self):
+        from lab.journey_cases import path, GIFT, PICKUP
+        seen = set()
+        for batch in range(24):
+            seeds = [n for family, n in map(lab_plan.parse, lab_plan.batch_ids(batch))
+                     if family == "journey"]
+            self.assertEqual(len(seeds), 64)
+            for n in seeds:
+                steps = path(n)
+                self.assertEqual(len(steps), 7)
+                self.assertTrue(set(steps) <= set(GIFT if n % 2 else PICKUP))
+                self.assertTrue(all(a != b for a, b in zip(steps, steps[1:])))
+                self.assertNotIn((n % 2, steps), seen)
+                seen.add((n % 2, steps))
+        self.assertEqual(path(0), path(lab_plan.parse("v1_journey_00000000")[1]))
+
+    def test_upgrade_preserves_old_replays_and_new_failures(self):
+        lab_plan.STATE.write_text(json.dumps({"batch": 8, "remember": ["v1_time_00000001"],
+                                              "cursor": 0}), encoding="utf-8")
+        plan = lab_plan.Rotation()
+        self.assertEqual(plan.replay, ["v1_time_00000001"])
+        report = complete_report(plan)
+        failed = next(c for c in report["reports"][1]["cases"] if c["id"].startswith("v1_journey_"))
+        failed["status"] = "fail"
+        with self.assertRaises(ValueError):
+            plan.record(report)
+        after = lab_plan.Rotation()
+        self.assertEqual(after.batch, 9)
+        self.assertCountEqual(after.replay, ["v1_time_00000001", failed["id"]])
 
     def test_failed_seed_replayed_even_after_success_without_persisting_text(self):
         data = complete_report(self.plan)
