@@ -2707,25 +2707,43 @@ def _photo_question(client, buf):
     """Есть фото и слова клиента. Нужен город — потом каждое фото флористу с кнопками. Вызывать под блокировкой."""
     texts = buf.get("texts", [])
     names = list(catalog.city_names)
-    city = db.get_city(client) or next((catalog.match_city(t) for t in texts if catalog.match_city(t)), None)
-    if not city and buf.get("asked_city"):         # ответ цифрой на «1 — Пятигорск, 2 — …»
-        num = next((t.strip() for t in reversed(texts) if re.fullmatch(r"\s*\d\s*", t)), "")
-        if num and 1 <= int(num) <= len(names):
-            city = names[int(num) - 1]
+    city = db.get_city(client)
+    town_answer = None
     if not city:
-        if not buf.get("asked_city"):
-            opts = "\n".join(f"{i} — {n}" for i, n in enumerate(names, 1))
-            text = f"Сейчас спрошу флориста про фото 🌸 Из какого города заказ?\n{opts}\nОтветьте цифрой"
-            _send_text(client, text)
-            db.add_message(client, "assistant", text)
-            buf["asked_city"] = True
-            _save_photo_buf(client, buf)
-            return
-        city = "город не указан"                   # второй раз не переспрашиваем — флорист уточнит сам
-    if city in names:
+        for t in reversed(texts):
+            if catalog.match_city(t):
+                city, town_answer = catalog.match_city(t), t
+                break
+    if not city and buf.get("asked_city"):
+        # Только ответ ПОСЛЕ меню, а не цифра из подписи к фотографии.
+        answer = texts[-1].strip(" .!?") if len(texts) > buf.get("city_text_count", 0) else ""
+        numbers = {"один": "1", "одна": "1", "первый": "1", "первая": "1",
+                   "два": "2", "второй": "2", "вторая": "2", "три": "3", "третий": "3", "третья": "3"}
+        num = numbers.get(answer.lower(), answer)
+        if num in ("1", "2") and int(num) <= len(names):
+            city, town_answer = names[int(num) - 1], texts[-1]
+        elif num == "3" or re.fullmatch(r"друг(?:ой город|ое|ой населённый пункт)", answer, re.I):
+            text = brain.OTHER_CITY_Q
+        elif (place := brain._outside_city_name(answer)):
+            text = brain._outside_city_reply(place)
+        else:
+            text = brain.SHORT_CITY
+    elif not city:
+        text = f"Сейчас спрошу флориста про фото 🌸\n{brain.SHORT_CITY}"
+    if not city:
+        _send_text(client, text)
+        db.add_message(client, "assistant", text)
+        buf["asked_city"] = True
+        buf["city_text_count"] = len(texts)
+        _save_photo_buf(client, buf)
+        return
+    if town_answer is not None:
         db.set_city(client, city)
+        db.set_setting(f"delivery_town:{client}", catalog.nearby_town(town_answer, city))
     question = " ".join(t for t in texts if not (catalog.match_city(t) and len(t) < 30)
-                        and not re.fullmatch(r"\s*\d\s*", t)) or "есть такой?"
+                        and not re.fullmatch(r"\s*\d\s*", t)
+                        and not (buf.get("asked_city") and re.fullmatch(
+                            r"\W*(?:один|одна|первый|первая|два|второй|вторая|три|третий|третья|другой город|другое|другой населённый пункт)\W*", t, re.I))) or "есть такой?"
     card = bool(re.search(r"открытк|конверт", " ".join(texts), re.I))
     # Смотрим, что на фото: селфи / еда / вещи — флористу не шлём (это не букет); открытка — спрашиваем про открытку.
     kinds = [llm.classify_image(telegram_bot.photo_bytes(p)) for p in buf["photos"]]

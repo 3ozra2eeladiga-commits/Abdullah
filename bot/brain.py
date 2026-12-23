@@ -1106,22 +1106,14 @@ def _anketa(incoming, city, *, date_known=False):
         intro = _intro(t)
         if city:
             return f"{intro}\n" + ("Какие цветы ищете?" if has_date else DATE_ONLY_Q)
-        opts = "\n".join(f"{i} — {n}" for i, n in enumerate(catalog.city_names, 1))
-        return (f"{intro}\nВ каком городе нужны цветы?\n"
-                f"{opts}\n{len(catalog.city_names)+1} — другое (напишите город или посёлок)")
-    # Первая строка — приветствие, дальше — ОДИН понятный вопрос с примером ответа.
+        return f"{intro}\n{SHORT_CITY}"
+    # Первая строка — приветствие, дальше — единый обязательный вопрос.
     if not city:
         if not has_date and re.fullmatch(
                 r"\W*(?:(?:здравствуйте|привет|добрый день|добрый вечер)\W+)?"
                 r"(?:я )?(?:хочу|можно|хотел[аи]? бы) заказать (?:цветы|букет)\W*", t, re.I):
-            return f"{_intro(t)}\nВ каком городе нужны цветы?"
-        opts = "\n".join(f"{i} — {n}" for i, n in enumerate(catalog.city_names, 1))
-        if has_date:
-            return (f"{head}\nВ какой город нужны цветы? Ответьте цифрой:\n{opts}\n"
-                    f"{len(catalog.city_names) + 1} — другое (напишите ваш город или посёлок)")
-        n_other = len(catalog.city_names) + 1
-        return (f"{head}\nВ какой город нужны цветы?\n{opts}\n"
-                f"{n_other} — другое (напишите ваш город или посёлок)")
+            return f"{_intro(t)}\n{SHORT_CITY}"
+        return f"{head}\n{SHORT_CITY}"
     if not has_date:
         return f"{head}\nНа какой день нужны цветы? Например: завтра"
     return f"{head}\nВот варианты 🌸 Какой нравится?"
@@ -1971,7 +1963,7 @@ def _next_question(user_msgs, city, order=None):
         known += " доставка ул. адрес_есть"
     t = (" ".join(user_msgs) + " " + known + (" открытка" if str(o.get("открытка") or "").strip() else "")).lower()
     if not city:
-        return "В какой город?"
+        return SHORT_CITY
     has_way = re.search(r"доставк|достав|самовывоз|заберу|забер[её]м|забрать|забирать|сама\s+забер|привез", t)
     has_date = bool(_latest_date([_norm_urgent(m) for m in user_msgs]) or _latest_date([str(o.get("дата") or "")]))
     pickup = _pickup_from_messages(user_msgs)
@@ -2588,10 +2580,12 @@ def _total_budget_question(client, city, incoming):
             if known and _meaningful(known) and re.search(r"\d",str(known)):
                 state["address"] = str(known)
         if not city or not state.get("address"):
-            fields = "город или посёлок, улицу и дом" if not city else "улицу и дом"
-            if state.get("address"):
-                fields = "город или посёлок"
-            text = f"Чтобы уложиться в {_rub(state['total'])} вместе с доставкой, напишите {fields} 🌸"
+            if not city:
+                text = f"Чтобы уложиться в {_rub(state['total'])} вместе с доставкой, уточним место доставки 🌸\n{SHORT_CITY}"
+                if not state.get("address"):
+                    text += "\nЕсли знаете, напишите улицу и дом."
+            else:
+                text = f"Чтобы уложиться в {_rub(state['total'])} вместе с доставкой, напишите улицу и дом 🌸"
         elif not state.get("waiting") or address:
             dest = f"{_client_town(client,city)}, {state['address']}"
             state["waiting"] = dest
@@ -2629,7 +2623,7 @@ def _delivery_inquiry(client, city, incoming):
     history = db.history(client, 50)
     dest = _deliv_dest(client, city, incoming, history) if city else ""
     if not city or not dest:
-        text = DELIV_DEST_Q if city else "Для расчёта доставки напишите город или посёлок и, если знаете, улицу и дом 🌸"
+        text = DELIV_DEST_Q if city else SHORT_CITY + "\nДля расчёта доставки, если знаете, напишите улицу и дом 🌸"
         db.set_setting(f"delivq_need:{client}", "1")
         db.set_setting(f"lastq:{client}", text)
         reply = Reply(text=text, city=city)
@@ -2761,7 +2755,7 @@ def _order_missing(o, client_text, client=None):
             r"достав|самовывоз|заберу|забер[её]м|забрать|забирать|сама\s+забер|привез|забрать", cl):
         return WAY_Q
     if not _meaningful(o.get("город")):
-        return "В какой город?"
+        return SHORT_CITY
     if not _meaningful(o.get("дата")) or not re.search(
             r"сегодня|завтра|послезавтра|\d{1,2}[./]\d{1,2}|\d{1,2}\s+(?:январ|феврал|март|апрел|ма[яй]|июн|июл|август|"
             r"сентябр|октябр|ноябр|декабр)|понедельник|вторник|сред[уа]|четверг|пятниц|суббот|воскресень|сейчас|срочно",
@@ -3810,6 +3804,8 @@ def _city_rules():
     region = config.REGION
     lines = [f"1) ГОРОД. Сразу выясни, в какой город нужны цветы. Магазины (и каталоги) есть только здесь: "
              f"{_join_ru(names)}." + (f" Но доставляем по всему региону {region}." if region else "")]
+    lines.append("   - Если населённый пункт ещё неизвестен, используй только этот полный вопрос, без сокращений: \n" + SHORT_CITY
+                 + "\nПринимай цифры и названия; на 3 попроси название; известный населённый пункт не спрашивай снова.")
     lines.append("   - Клиент назвал город магазина → поставь метку: "
                  + "; ".join(f"{n} → [ГОРОД {n}]" for n in names) + ".")
     near = [c for c in cs if c.get("nearby")]
@@ -4547,9 +4543,32 @@ def _photo_selection(client, city, incoming, *, net=None):
     return Reply(text=text, photos=photos, city=city)
 
 
-CITY_QUESTION = re.compile(r"выберите город\b|како(?:й|м)\s+город(?:е)?\b|подскажите город и дату", re.I)
+CITY_QUESTION = re.compile(r"выберите город\b|како(?:й|м)\s+город(?:е)?\b|подскажите город и дату|напишите, пожалуйста, ваш город или посёлок|из какого города заказ", re.I)
 MV_CONFIRM = "Вы имеете в виду Минеральные Воды? 🌸 Ответьте «да» или напишите город."
-SHORT_CITY = "В каком городе нужны цветы?"
+# Абдулла: единственный шаблон выбора населённого пункта во всех сценариях.
+SHORT_CITY = ("В какой город нужны цветы?\n"
+              "1 — Пятигорск\n"
+              "2 — Минеральные Воды\n"
+              "3 — другое (напишите ваш город или посёлок)")
+OTHER_CITY_Q = "Напишите, пожалуйста, ваш город или посёлок 🌸 Подскажу, доставим ли туда."
+
+
+def _outside_city_name(incoming):
+    """Название вне известных населённых пунктов: прежняя проверка ответа на выбор города."""
+    t_c = (incoming or "").strip(" .!?")
+    if (re.fullmatch(r"(?:(?:в|во|из|город)\s+)?[А-ЯЁ][а-яё-]+(?:[\s-][А-ЯЁ]?[а-яё-]+)?", t_c)
+            and not re.search(r"^(?:привет|здравств|добр|да|нет|спасибо|хорош|ок|букет|роз|цвет|салам|ассалам|"
+                              r"хочу|можно|подскаж|помогите|сколько|какие|есть|сегодня|завтра|другое)", t_c, re.I)):
+        return re.sub(r"^(?:в|во|из|город)\s+", "", t_c, flags=re.I)
+    return ""
+
+
+def _outside_city_reply(place):
+    near = ", ".join(config.cities_nearby_sample()) if hasattr(config, "cities_nearby_sample") else ""
+    return (f"К сожалению, в {place} мы не доставляем 😔 Работаем в городах Кавказских Минеральных Вод"
+            f"{' (' + near + ')' if near else ''}. Если получатель здесь, уточните место доставки:\n{SHORT_CITY}")
+
+
 PT_CITY = "Вы имели в виду Пятигорск? 🌸 Если да, напишите «да». Если речь про пятницу, подскажите город и дату."
 
 
@@ -5150,8 +5169,14 @@ def respond(client, incoming, from_staff=False, quote=""):
         return reply
     card = db.get_setting(f"cardstep:{client}")
     chosen = db.get_setting(f"chosen:{client}")
+    asks_city = reply_guard.asks_city(reply.text or "") or (reply.text or "").strip() == SHORT_CITY
     if (not card and not (reply.order or reply.photos or reply.question or reply.handoff or reply.staff_note)
-            and reply_guard.asks_city(reply.text or "") and db.get_city(client)
+            and asks_city and not db.get_city(client) and reply.text != SHORT_CITY):
+        reply.text = SHORT_CITY
+        db.set_setting(f"lastq:{client}", SHORT_CITY)
+        db.add_message(client, "assistant", SHORT_CITY)
+    if (not card and not (reply.order or reply.photos or reply.question or reply.handoff or reply.staff_note)
+            and asks_city and db.get_city(client)
             and not re.search(r"(?:поменя|измен|смен|другой).*город|достав", incoming, re.I)):
         city = db.get_city(client)
         users = [m["content"] for m in db.history(client, 80) if m["role"] == "user"]
@@ -5690,22 +5715,15 @@ def _respond(client, incoming, from_staff=False, quote=""):
         asked_city = bool(menu)
         if not city and m_num and asked_city and 1 <= int(m_num) <= len(catalog.city_names):
             city = list(catalog.city_names)[int(m_num) - 1]
-        elif not city and m_num and asked_city and int(m_num) == len(catalog.city_names) + 1:
-            text = "Напишите, пожалуйста, ваш город или посёлок 🌸 Подскажу, доставим ли туда."
+        elif not city and asked_city and ((m_num and int(m_num) == len(catalog.city_names) + 1)
+                                            or re.fullmatch(r"\W*друг(?:ой город|ое|ой населённый пункт)\W*", incoming, re.I)):
+            text = OTHER_CITY_Q
             db.add_message(client, "user", incoming)
             db.add_message(client, "assistant", text)
             return Reply(text=text, city=None)
         # Город, где нас нет («Сочи», «Москва») — сразу честно говорим и предлагаем наши города цифрами.
-        t_c = (incoming or "").strip(" .!?")
-        if not city and CITY_QUESTION.search(_last_bot_text(client, "")) and not re.search(r"\d", t_c) \
-                and re.fullmatch(r"(?:(?:в|во|из|город)\s+)?[А-ЯЁ][а-яё-]+(?:[\s-][А-ЯЁ]?[а-яё-]+)?", t_c) \
-                and not re.search(r"^(?:привет|здравств|добр|да|нет|спасибо|хорош|ок|букет|роз|цвет|салам|ассалам|"
-                                  r"хочу|можно|подскаж|помогите|сколько|какие|есть)", t_c, re.I):
-            place = re.sub(r"^(?:в|во|из|город)\s+", "", t_c, flags=re.I)
-            near = ", ".join(config.cities_nearby_sample()) if hasattr(config, "cities_nearby_sample") else ""
-            opts = "\n".join(f"{i} — {n}" for i, n in enumerate(catalog.city_names, 1))
-            text = (f"К сожалению, в {place} мы не доставляем 😔 Работаем в городах Кавказских Минеральных Вод"
-                    f"{' (' + near + ')' if near else ''}. Если получатель здесь — выберите город:\n{opts}")
+        if not city and menu and (place := _outside_city_name(incoming)):
+            text = _outside_city_reply(place)
             db.add_message(client, "user", incoming)
             db.add_message(client, "assistant", text)
             return Reply(text=text, city=None)
@@ -8066,7 +8084,7 @@ def _respond(client, incoming, from_staff=False, quote=""):
                     db.set_setting(f"site_sent:{client}", "1")
                 db.set_setting(f"shown:{client}", ",".join(p["code"] for p in opts))
             else:
-                reply.text = ((" ".join(keep).strip() + " ") if keep else "") + "В какой город нужны цветы?"
+                reply.text = ((" ".join(keep).strip() + " ") if keep else "") + SHORT_CITY
     if chosen and not order_text and not keep_photos and not reply.order and reply.text:
         user_msgs = [m["content"] for m in history if m["role"] == "user"]
         t = " ".join(user_msgs).lower()

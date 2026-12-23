@@ -388,7 +388,7 @@ class Photos(unittest.TestCase):
         self.c += "_baseline_fresh"
         first = self.dialogue("Здравствуйте!")
         self.assertIn("Я Дана", first)
-        self.assertIn("В каком городе", first)
+        self.assertIn("В какой город", first)
         self.assertNotIn("дату", first)
         second = self.dialogue("Пятигорск")
         self.assertIn("дату", second)
@@ -416,7 +416,7 @@ class Photos(unittest.TestCase):
             self.c += "_new"
             reply = self.dialogue(greeting)
             self.assertIn("Я Дана, онлайн-помощник магазина",reply)
-            self.assertIn("В каком городе нужны цветы?",reply)
+            self.assertIn("В какой город нужны цветы?",reply)
             self.assertNotIn("дату",reply)
             self.assertIn("1 — Пятигорск",reply)
             self.assertEqual(reply.count("Я Дана"),1)
@@ -522,7 +522,7 @@ class Photos(unittest.TestCase):
         self.c += "_fresh"
         intro = self.dialogue("Здравствуйте! Хочу заказать цветы")
         self.assertIn("Я Дана",intro)
-        self.assertIn("В каком городе нужны цветы?",intro)
+        self.assertIn("В какой город нужны цветы?",intro)
         self.assertNotIn("дату",intro)
         self.assertTrue(brain.CITY_QUESTION.search(intro))
 
