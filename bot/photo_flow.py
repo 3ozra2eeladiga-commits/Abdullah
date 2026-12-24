@@ -320,6 +320,37 @@ def request_view(q, choice):
     return po.BEFORE
 
 
+# Size changes to the current photo bouquet require a fresh florist quote.
+# Avoid treating a checkout answer (e.g. delivery time) as a budget.
+_RESIZE_WORD = re.compile(r"\b(?:побольше|поменьше|попышнее|пышнее|поскромнее|скромнее)\b", re.I)
+_RESIZE_CONTEXT = re.compile(r"\b(?:сдела\w*|собра\w*|букет\w*|цвет\w*|его|такой же)\b", re.I)
+_RESIZE_VERB = re.compile(r"\b(?:увелич\w*|уменьш\w*)\s+(?:его|букет\w*|до\s+\d)", re.I)
+_AMOUNT = r"(?:\d{1,2}\s*(?:[кk]|тыс\w*)|\d{1,3}(?:[ \u00a0]\d{3})|\d{3,7})(?:\s*(?:₽|руб\w*\.?))?"
+_NEW_TARGET = re.compile(rf"\bна\s+{_AMOUNT}(?![\dа-яa-z:/.-])", re.I)
+_TARGET_ONLY = re.compile(rf"(?:давайте\s+)?на\s+{_AMOUNT}[.!? ]*", re.I)
+
+
+def resize_request(text, phase):
+    if phase == "offered" and (_TARGET_ONLY.fullmatch(text) or re.fullmatch(
+            r"(?:давайте |(?:а )?можно |хочу )?(?:побольше|поменьше|попышнее|пышнее|поскромнее|скромнее)(?:,? пожалуйста)?",
+            text)):
+        return True
+    return bool((_RESIZE_WORD.search(text) and _RESIZE_CONTEXT.search(text))
+                or _RESIZE_VERB.search(text))
+
+
+def revision_budget(text, label, limit):
+    # “На 5к” is a target, not a maximum or a florist-approved price.
+    target = text.strip(" .!?")
+    if (not label or label == "Рассчитать как на фото") and (
+            _NEW_TARGET.search(target) or _TARGET_ONLY.fullmatch(target)):
+        return text, None
+    if limit and re.search(r"\b(?:где-то|примерно|около)\b", text, re.I) and not re.search(
+            r"\b(?:до|не дороже|не больше|максимум)\b", text, re.I):
+        return label, None
+    return label, limit
+
+
 def turn(q, text, send):
     """Consume only photo-specific turns. Ordinary checkout still uses brain.respond."""
     c = q["client"]
@@ -338,15 +369,23 @@ def turn(q, text, send):
     choice = view_choice(text, q.get("view"))
     label, limit = po.budget(text)
     phase = q["phase"]
+    resize = phase in ("offered", "accepted", "revise") and resize_request(t, phase)
+    if resize or phase == "revise":
+        label, limit = revision_budget(text, label, limit)
     reply = ""
     if choice:
         reply = request_view(q, choice)
     elif q.get("view") and t.isdigit():
         reply = po.OPTIONS
-    elif phase in ("offered", "accepted", "revise") and (po.EXPENSIVE.search(t) or
+    elif phase in ("offered", "accepted", "revise") and (resize or po.EXPENSIVE.search(t) or
             (phase == "revise" and label) or (limit and limit < q["price"] and phase == "offered")):
         db.clear_pending_order(c)
         db.del_setting("summary_sent:" + c)
+        db.del_setting("summary_display:" + c)
+        if resize:
+            if text not in q["wishes"]:
+                q["wishes"].append(text)
+            q["approved"] = False
         if not label:
             q["phase"] = "revise"
             reply = po.REVISE
@@ -378,6 +417,9 @@ def turn(q, text, send):
     db.add_message(c, "user", recorded)
     if not (choice and t.isdigit()):
         po.capture(q, text)
+    if (resize or phase == "revise") and phase != q["phase"] and q["phase"] == "waiting" and label:
+        # Keep the revision's budget semantics even if capture recognized a number.
+        q.update(budget=label, limit=limit)
     if not reply:
         reply = next_step(q)
     refresh(q, advance=phase != q["phase"])

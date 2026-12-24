@@ -179,6 +179,72 @@ class Bouquet(unittest.TestCase):
         self.assertNotIn(po.REVISE, self.turn("Я рассчитывала на 3000"))
         self.assertEqual(po.current(self.c)["limit"], 3000)
 
+    def test_form7_resize_is_new_quote_for_same_bouquet(self):
+        self.addCleanup(po.invalidate, self.c)
+        for key in ("await", "awaitmsgs"):
+            self.addCleanup(db.del_setting, f"{key}:{self.c}")
+        q = self.start("Сколько стоит? На завтра")
+        self.click("same")
+        self.amount("2800")
+        db.set_pending_order(self.c, {"товары": [{"название": "Букет по фото", "сумма": 2800}]})
+        db.set_setting("summary_sent:" + self.c, "old summary")
+        self.assertIn("флористу", self.turn("Давайте побольше его сделаем, где-то на 5к"))
+        r = po.current(self.c)
+        self.assertEqual(r["id"], q["id"])
+        self.assertEqual(r["photo"], q["photo"])
+        self.assertEqual(r["phase"], "waiting")
+        self.assertEqual(r["previous"], 2800)
+        self.assertIsNone(r["price"])
+        self.assertIn("5к", r["budget"])
+        self.assertIsNone(r["limit"])  # approximate budget, not an explicit ceiling
+        self.assertTrue(any("побольше" in w for w in r["wishes"]))
+        self.assertFalse(db.get_pending_order(self.c))
+        self.assertFalse(db.get_setting("summary_sent:" + self.c))
+        self.assertFalse(db.last_order_id(self.c))
+        self.click("same")
+        self.amount("4900")
+        self.assertIn("4 900 ₽", self.out[-1][1])
+        self.turn("Да")
+        self.assertEqual(po.current(self.c)["price"], 4900)
+        o = brain._apply_client_state({"товары": [
+            {"код": "", "название": "Букет по фото", "сумма": 5000}
+        ]}, self.c, "Пятигорск")
+        self.assertEqual(len(o["товары"]), 1)
+        self.assertEqual(o["сумма_товаров"], 4900)
+        self.assertFalse(db.last_order_id(self.c))
+
+    def test_form7_empty_addon_code_cannot_keep_second_bouquet(self):
+        self.addCleanup(po.invalidate, self.c)
+        for key in ("await", "awaitmsgs"):
+            self.addCleanup(db.del_setting, f"{key}:{self.c}")
+        self.start()
+        self.click("same")
+        self.amount("2800")
+        self.turn("Да")
+        o = {"товары": [
+            {"код": "", "название": "Букет по фото", "сумма": 5000},
+            {"код": "", "название": "Открытка", "сумма": 50},
+        ]}
+        for _ in range(2):
+            brain._apply_client_state(o, self.c, "Пятигорск")
+            self.assertEqual(len(o["товары"]), 2)
+            self.assertEqual(o["сумма_товаров"], 2850)
+            self.assertIn("2 850 ₽", brain._order_summary(o))
+            self.assertNotIn("7 850", brain._order_summary(o))
+
+    def test_form7_resize_without_amount_then_budget(self):
+        self.addCleanup(po.invalidate, self.c)
+        for key in ("await", "awaitmsgs"):
+            self.addCleanup(db.del_setting, f"{key}:{self.c}")
+        self.start()
+        self.click("same")
+        self.amount("2800")
+        self.assertEqual(self.turn("Хочу такой же, только побольше"), po.REVISE)
+        self.assertEqual(po.current(self.c)["phase"], "revise")
+        self.assertIn("флористу", self.turn("На 5к."))
+        self.assertEqual(po.current(self.c)["phase"], "waiting")
+        self.assertEqual(po.current(self.c)["previous"], 2800)
+
     def test_view(self):
         self.start()
         self.assertEqual(self.turn("Можно фото?"), po.OPTIONS)

@@ -114,6 +114,9 @@ def marks(q):
 
 def apply(order, q, addons=()):
     """Only the bound offer supplies the price. Catalogue cards/packaging stay separate."""
+    # An empty catalogue code is never an add-on. In particular, an empty
+    # addons setting is split into ("",) by the caller.
+    addons = {code for code in addons if code}
     goods = [it for it in order.get("товары", []) if isinstance(it, dict)
              and (it.get("код") in addons or CARD_RE.search(str(it.get("название") or ""))
                   or "упаковк" in str(it.get("название")).lower())]
