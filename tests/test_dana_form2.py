@@ -1,0 +1,346 @@
+"""Дана · форма №2. Telegram transport, recognition and clock-sensitive shop status are local doubles."""
+import unittest
+from unittest.mock import patch
+import test_flower_photos as base
+from bot import photo_order as po, photo_flow as flow
+
+app, db, tg, brain = base.app, base.db, base.tg, base.brain
+
+
+class Bouquet(unittest.TestCase):
+    def setUp(self):
+        self.c = "tgb:" + self._testMethodName
+        self.api, self.out = [], []
+        for p in (patch.object(tg, "call", side_effect=self.call),
+                  patch.object(tg, "staff_chats", return_value=["901"]),
+                  patch.object(tg.config, "is_staff", side_effect=lambda u: u in (11, 12)),
+                  patch.dict(tg._hooks, on_bouquet=app.on_bouquet),
+                  patch.object(tg, "photo_bytes", return_value=b""),
+                  patch.object(brain.llm, "classify_image", return_value="букет"),
+                  patch.object(brain.llm, "complete", return_value=None),
+                  patch.object(brain, "shops_closed_now", return_value=False),
+                  patch.object(app, "_later"), patch.object(app, "_send_text", side_effect=self.send)):
+            p.start()
+            self.addCleanup(p.stop)
+
+    def send(self, c, text):
+        self.out.append((c, text))
+        return True
+
+    def call(self, method, **kw):
+        self.api.append((method, kw))
+        return {"message_id": len(self.api)}
+
+    def start(self, text="Хочу такой", c=None, city=True, photo="image"):
+        c = c or self.c
+        if city:
+            db.set_city(c, "Пятигорск")
+        app.on_client_photo(c, photo, text)
+        app._photos_settled(c)
+        return po.current(c)
+
+    def click(self, action, q=None, user=11, mid=None):
+        q = q or po.current(self.c)
+        tg._handle_callback({"id": "test", "from": {"id": user},
+                             "message": {"chat": {"id": 901}, "message_id": mid or q["refs"][0][1]},
+                             "data": f"bq:{action}:{q['id']}:{q['revision']}"}, None)
+
+    def amount(self, value="3500", q=None, user=11):
+        q = q or po.current(self.c)
+        mid = int(q["prompt"].split(":")[-1])
+        tg._handle({"chat": {"id": 901}, "from": {"id": user}, "text": value,
+                    "reply_to_message": {"message_id": mid}}, self.fail)
+
+    def turn(self, text):
+        app.deliver(self.c, text)
+        return self.out[-1][1]
+
+    def test_request(self):
+        q = self.start("Соберёте такой завтра в 15:00? До 5000 рублей, главное цвет и форму")
+        self.assertEqual(q["limit"], 5000)
+        self.assertTrue(q["wishes"])
+        self.assertEqual(self.api[0][0], "sendPhoto")
+        card = self.api[0][1]
+        for word in ("Пятигорск", "завтра", "15:00", "5000", "форму", "Сможем собрать такой букет?"):
+            self.assertIn(word, card["caption"])
+        self.assertEqual([[b["text"] for b in row] for row in card["reply_markup"]["inline_keyboard"]],
+                         [["✅ Можем повторить"], ["🌸 Можем собрать похожий"], ["🙋 Отвечу сам"]])
+        self.assertEqual(self.out[0][1].count(po.SENT), 1)
+        self.assertNotIn(po.BUDGET, self.out[0][1])
+
+    def test_no_intent(self):
+        self.assertFalse(self.start(""))
+        self.assertFalse(self.api)
+        self.assertIn("интересует", self.out[-1][1])
+        self.assertIn(po.SENT, self.turn("Сколько стоит?"))
+        self.assertNotIn(po.BUDGET, self.out[-1][1])
+
+    def test_prior_intent(self):
+        db.add_message(self.c, "user", "Можете повторить букет по фото?")
+        self.assertTrue(self.start(""))
+
+    def test_receipt(self):
+        self.assertFalse(self.start("Вот чек об оплате"))
+        self.assertFalse(self.api)
+
+    def test_no_false_success(self):
+        with patch.object(tg, "call", return_value=None):
+            self.assertFalse(self.start())
+        self.assertNotIn(po.SENT, self.out[-1][1])
+        self.assertIn(po.SENT, self.turn("повторить"))
+
+    def test_city(self):
+        self.start(city=False)
+        self.assertIn(brain.SHORT_CITY, self.out[-1][1])
+        self.assertEqual(self.turn("3"), brain.OTHER_CITY_Q)
+        self.assertIn(po.BUDGET, self.turn("Юца"))
+        self.assertIn("Юца", flow.render(po.current(self.c)))
+        self.assertEqual(db.get_city(self.c), "Пятигорск")
+
+    def test_budget(self):
+        for text, cap in [("До 3000 рублей.", 3000), ("В пределах 5000.", 5000),
+                          ("От 3000 до 4000.", 4000), ("Тысячи три.", 3000),
+                          ("Желательно не дороже 6000.", 6000), ("Бюджет не ограничен.", None),
+                          ("Пока не знаю.", None), ("Предложите варианты.", None),
+                          ("Рассчитайте как на фото.", None)]:
+            with self.subTest(text=text):
+                label, n = po.budget(text)
+                self.assertTrue(label)
+                self.assertEqual(n, cap)
+
+    def test_update(self):
+        self.start()
+        self.assertIn(po.BUDGET, self.out[-1][1])
+        self.assertEqual(self.turn("Пока не знаю"), po.WISH)
+        self.turn("Цвет и форму, завтра")
+        self.assertEqual(sum(m == "sendPhoto" for m, k in self.api), 1)
+        self.assertIn("Цвет и форму", self.api[-1][1]["caption"])
+        self.assertEqual(sum(po.SENT in t for c,t in self.out), 1)
+
+    def test_prices(self):
+        for text in ("3500", "3 500", "3500 ₽", "3500 руб.", "3500 рублей"):
+            self.assertEqual(po.price(text), 3500)
+        for text in ("0", "", "-3500", "3000 или 4000", "3 50", "3000 4000", "1.5"):
+            self.assertIsNone(po.price(text))
+
+    def test_price_and_accept(self):
+        self.start("Сколько стоит? На завтра")
+        self.click("same")
+        self.assertEqual(len(self.out), 1)
+        self.amount("3 500 ₽")
+        self.assertEqual(self.out[-1][1], "Да, можем собрать такой букет 🌸\nСтоимость — 3 500 ₽.\nОформим заказ?")
+        self.assertIn(brain.WAY_Q, self.turn("Да"))
+        self.assertFalse(db.last_order_id(self.c))
+        o = brain._apply_client_state({"товары": [{"название":"другой букет", "сумма":8000}]}, self.c, "Пятигорск")
+        self.assertEqual(o["сумма_товаров"], 3500)
+        self.assertNotIn("Цену букета подтвердит", brain._order_summary(o))
+        self.assertIn("3 500 ₽", flow.render(po.current(self.c)))
+
+    def test_correct(self):
+        self.start("До 3000, повторить")
+        self.click("similar")
+        self.amount("нет")
+        self.amount()
+        self.assertEqual(len(self.out), 1)
+        self.click("correct")
+        self.amount("2900")
+        self.assertIn("похожий букет", self.out[-1][1])
+        self.assertIn("2 900 ₽", self.out[-1][1])
+
+    def test_cancel_over(self):
+        self.start("Хочу такой до 3000")
+        self.click("same")
+        old = po.current(self.c)
+        self.click("cancel")
+        self.amount(q=old)
+        self.assertEqual(len(flow.buttons(po.current(self.c))), 3)
+        self.click("similar")
+        self.amount()
+        self.assertEqual(len(self.out), 1)
+        self.click("approve")
+        self.assertEqual(len(self.out), 2)
+
+    def test_revise(self):
+        q = self.start()
+        self.click("same")
+        self.amount()
+        self.assertEqual(self.turn("Дорого"), po.REVISE)
+        self.turn("За 2500")
+        r = po.current(self.c)
+        self.assertEqual((q["id"], 3500, 2500), (r["id"], r["previous"], r["limit"]))
+        self.click("similar")
+        self.amount("2400")
+        self.assertIn("2 400 ₽", self.out[-1][1])
+
+    def test_direct_revision(self):
+        self.start()
+        self.click("same")
+        self.amount()
+        self.assertNotIn(po.REVISE, self.turn("Я рассчитывала на 3000"))
+        self.assertEqual(po.current(self.c)["limit"], 3000)
+
+    def test_view(self):
+        self.start()
+        self.assertEqual(self.turn("Можно фото?"), po.OPTIONS)
+        self.assertEqual(self.turn("1"), po.READY)
+        self.assertEqual(self.turn("Покажите цветы до сборки"), po.BEFORE)
+        self.assertFalse(db.is_paused(self.c))
+        q = po.current(self.c)
+        self.assertTrue(q["alerts"])
+        self.assertEqual(db.get_city(self.c), "Пятигорск")
+        o = brain._apply_client_state({}, self.c, "Пятигорск")
+        card = app._format_order(db.save_order(self.c,o), self.c, brain.Reply(text="",order=o))
+        self.assertIn(po.READY_MARK, card)
+        self.assertIn(po.BLOCK, card)
+        self.click("take")
+        self.click("resume")
+        self.assertIn(po.BLOCK, flow.render(po.current(self.c)))
+        self.click("agreed")
+        self.assertNotIn(po.BLOCK, flow.render(po.current(self.c)))
+
+    def test_view_text(self):
+        for line, kind in [("второй","before"),("2","before"),("готовый букет","ready"),
+                           ("Цветы до сборки","before"),("первый","ready")]:
+            self.assertEqual(flow.view_choice(line, True), kind)
+        self.start()
+        self.assertEqual(self.turn("Пришлите фото готового букета"), po.READY)
+        self.assertIn("флориста", self.turn("Какие цветы будут вместо этих?"))
+
+    def test_manual(self):
+        self.start()
+        self.click("take")
+        self.assertTrue(db.is_paused(self.c))
+        db.pause(self.c, -1)
+        self.assertTrue(db.is_paused(self.c))
+        app.deliver_debounced(self.c, "Доставка завтра")
+        app._album_nudge(self.c, 123)
+        app.on_client_photo(self.c, "extra", "замена")
+        self.assertEqual(len(self.out), 1)
+        self.assertTrue(self.start(c=self.c+"2"))
+        self.click("update")
+        self.amount("3200; розы")
+        self.click("resume")
+        q = po.current(self.c)
+        self.assertFalse(db.is_paused(self.c))
+        self.assertEqual((q["phase"],q["price"],q["composition"]), ("accepted",3200,"розы"))
+        self.assertNotIn(brain.WAY_Q,self.out[-1][1])
+        self.assertNotIn(brain.SHORT_CITY,self.out[-1][1])
+
+    def test_concurrent(self):
+        a = self.start()
+        b = self.start(c=self.c+"2",photo="another")
+        self.click("same", a, user=99)
+        self.click("same", a, mid=b["refs"][0][1])
+        self.assertFalse(po.current(self.c).get("prompt"))
+        self.click("same", a)
+        self.click("same", a)
+        self.click("similar", b)
+        qa, qb = po.current(self.c), po.current(self.c+"2")
+        self.amount("4000",qb,user=12)
+        self.assertEqual(len(self.out), 2)
+        self.amount("4000",qb)
+        self.amount("2500",qa)
+        self.amount("2500",qa)
+        self.assertEqual(len(self.out), 4)
+        self.assertIn("4 000",self.out[2][1])
+        self.assertEqual(self.out[2][0],self.c+"2")
+        self.assertIn("2 500",self.out[3][1])
+        self.assertEqual(self.out[3][0],self.c)
+
+    def test_multi(self):
+        app.on_client_photo(self.c,"a","Хочу такой в Пятигорске")
+        app.on_client_photo(self.c,"b","")
+        app._photos_settled(self.c)
+        self.assertFalse(self.api)
+        self.turn("2")
+        self.assertEqual(po.current(self.c)["photo"],"b")
+        self.click("same")
+        old = po.current(self.c)
+        self.turn("Передумала")
+        n = len(self.out)
+        self.amount(q=old)
+        self.assertEqual(len(self.out), n)
+        self.assertFalse(po.current(self.c))
+
+    def test_checkout_with_approval(self):
+        self.start("Сколько стоит? На завтра")
+        self.click("same")
+        self.amount()
+        self.turn("Да")
+        self.turn("Можно фото?")
+        self.turn("2")
+        self.turn("2")
+        self.turn("1")
+        self.assertIn("Открытку", self.turn("1 Анна\n2 80000000000\n3 15:00"))
+        self.turn("нет")
+        summary = self.turn("да")
+        self.assertIn("3 500 ₽", summary)
+        self.assertIn("Всё верно?", summary)
+        self.assertIn("согласования", self.turn("да"))
+        self.assertFalse(db.last_order_id(self.c))
+        self.click("agreed")
+        with patch.object(tg, "notify_staff_order"), patch.object(tg, "ring"):
+            self.turn("да")
+        self.assertTrue(db.last_order_id(self.c), self.out[-1])
+        order = db.get_order(db.last_order_id(self.c))[1]
+        self.assertEqual(order["сумма_товаров"], 3500)
+        self.assertTrue(order["_photo_order"]["approved"])
+        self.assertFalse(po.current(self.c))
+
+    def test_budget_after_prompt(self):
+        self.start()
+        self.click("same")
+        self.turn("Не дороже 2500")
+        n = len(self.out)
+        self.amount()
+        self.assertEqual(len(self.out), n)
+        self.assertEqual(po.current(self.c)["pending"], 3500)
+
+    def test_new_photo_invalidates_old_price(self):
+        self.start()
+        self.click("same")
+        old = po.current(self.c)
+        self.start("Рассчитайте такой", photo="new")
+        n = len(self.out)
+        self.amount(q=old)
+        self.assertEqual(len(self.out), n)
+        self.assertEqual(po.current(self.c)["photo"], "new")
+
+    def test_photo_while_awaiting_way(self):
+        self.start("На завтра хочу такой до 5000, главное цвет")
+        self.assertIn(brain.WAY_Q, self.out[-1][1])
+        self.assertEqual(self.turn("Можно фото?"), po.OPTIONS)
+        self.click("same")
+        self.amount()
+        self.assertEqual(self.turn("1"), po.READY)
+        self.assertIn(brain.WAY_Q, self.turn("да"))
+        self.assertEqual(db.get_city(self.c), "Пятигорск")
+
+    def test_questions_about_flowers(self):
+        self.start()
+        self.assertIn("флориста", self.turn("Перечислите замены"))
+        self.assertFalse(po.current(self.c).get("before"))
+
+    def test_timeout_not_repeated(self):
+        self.start()
+        self.click("same")
+        q = po.current(self.c)
+        with patch.object(app, "_send_text", side_effect=TimeoutError) as send:
+            self.amount(q=q)
+            self.amount(q=q)
+            send.assert_called_once()
+        self.assertEqual(po.current(self.c)["phase"], "sending")
+
+    def test_manual_over_limit(self):
+        self.start("Хочу такой до 3000")
+        self.click("take")
+        self.click("update")
+        self.amount("3200; розы")
+        q = po.current(self.c)
+        self.assertIn("Подтвердить сумму", str(flow.buttons(q)))
+        self.assertIn("Выше бюджета", flow.render(q))
+        self.click("approve")
+        self.assertEqual(po.current(self.c)["price"], 3200)
+        self.assertEqual(len(self.out), 1)
+        self.click("resume")
+        self.assertFalse(db.is_paused(self.c))

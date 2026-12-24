@@ -19,7 +19,7 @@ from waitress import serve
 
 from . import brain, config, db, images, instagram, llm, payments, telegram_bot
 from .catalog import SOURCES, catalog, in_season, selection_month
-from . import delivery_quote, dialogue, offline_lab
+from . import delivery_quote, dialogue, offline_lab, photo_flow, photo_order as po
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 log = logging.getLogger("flowerbot")
@@ -49,6 +49,8 @@ SORRY = "Извините, сейчас не получается ответит
 # ---------- Куда отправлять ответ клиенту ----------
 
 def _send_text(client, text):
+    if db.get_setting("photo_manual:" + client):
+        return False
     # «А пока продолжим оформление 🌸 / Для заказа нужно:» — короче, одной строкой (Абдулла: для ленивых)
     text = text.replace("А пока продолжим оформление 🌸\nДля заказа нужно:", "А пока для заказа нужно:")
     kind, cid = client.split(":", 1)
@@ -272,6 +274,9 @@ def _format_order(order_id, client, reply):
 
     pickup = o.get("получение") == "самовывоз"
     lines = [telegram_bot.city_tag(client), f"🔎 ЗАЯВКА НА ПРОВЕРКУ №{db.order_no(order_id)} (на {db.order_day(order_id)})"]
+    if photo := o.get("_photo_order"):
+        lines.extend(filter(None, ["📸 " + photo["id"], po.marks(photo), photo.get("composition"),
+                                   " · ".join(photo.get("wishes", []))]))
     if not pickup and o.get("_gift_contact") in brain.gift_context.NOTES:
         lines.append("🎁 Сюрприз. " + brain.gift_context.NOTES[o["_gift_contact"]])
     call = ("После согласования с заказчиком позвонить" if o.get("_gift_contact") == "chat" else "Позвонить")
@@ -863,8 +868,8 @@ def _show_typing(client):
 
 
 def deliver_debounced(client, text, from_staff=False, quote="", question_id=None, staff_name=""):
-    if from_staff:
-        return deliver(client, text, from_staff=True, quote=quote, question_id=question_id, staff_name=staff_name)
+    if from_staff or db.get_setting("photo_manual:" + client) or po.current(client) or _photo_buf(client).get("asked_city"):
+        return deliver(client, text, from_staff=from_staff, quote=quote, question_id=question_id, staff_name=staff_name)
     now = time.time()
     _last_incoming[client] = now
     with _pending_lock:
@@ -1129,10 +1134,18 @@ def deliver(client, text, from_staff=False, quote="", question_id=None, staff_na
     """Главная функция: сообщение (от клиента или от сотрудника) -> ответ клиенту.
     quote — текст сообщения, на которое клиент ответил (reply), для распознавания букета."""
     secret = None if from_staff else config.secret_reply_for(text)
-    if secret:                                          # секретный код: ответ сразу, в историю и ИИ не попадает
-        _send_text(client, secret)
+    if secret:  # никогда не сохранять служебную команду в карточке
+        if not db.get_setting("photo_manual:" + client):
+            _send_text(client, secret)
         return
     with _client_locks[client]:
+        if not from_staff and db.get_setting("photo_manual:" + client):
+            _manual_message(client, text)
+            return
+        if not from_staff and not db.is_paused(client) and not _photo_buf(client):
+            active = po.current(client)
+            if active and photo_flow.turn(active, text, _send_text):
+                return
         if from_staff and question_id and not _current_question(client, question_id):
             return False
         shown = db.get_setting(f"summary_sent:{client}")
@@ -1234,7 +1247,9 @@ def deliver(client, text, from_staff=False, quote="", question_id=None, staff_na
                            and db.get_setting(f"photo_retry:{client}")
                            and brain._last_bot_text(client,"").startswith(("Часть фото не загрузилась", "Не удалось отправить фотографии")))
             reply = (brain.respond(client, "Повторить итог") if stale_summary
-                     else accepted or (not from_staff and not quote and _resume_album(client, text))
+                     else accepted or (not from_staff and not quote and po.current(client)
+                                       and photo_flow.summary(client, text))
+                     or (not from_staff and not quote and _resume_album(client, text))
                      or (not from_staff and not quote and _correct_selection(client,text))
                      or brain.respond(client, "Повторить" if retry_photo else text, from_staff=from_staff, quote=quote))
             if reply.photos and not from_staff and (retry_photo or re.search(r"\bгде\s+(?:же\s+)?фото",text,re.I)):
@@ -1313,6 +1328,22 @@ def deliver(client, text, from_staff=False, quote="", question_id=None, staff_na
                                               f"Сообщение клиента: {text}\nОтветьте на это сообщение, чтобы написать клиенту.")
             return
 
+        active = po.current(client)
+        if active and (reply.order or "Всё верно?" in (reply.text or "")):
+            if active["phase"] != "accepted" or not active["price"]:
+                db.clear_pending_order(client)
+                photo_flow.say(client, photo_flow.next_step(active), _send_text)
+                po.save(active)
+                return
+            if reply.order:
+                brain._apply_client_state(reply.order, client, db.get_city(client))
+                if not accepted or brain._order_summary(reply.order) != shown:
+                    db.set_pending_order(client, reply.order)
+                    reply = brain.Reply(text=brain._order_summary(reply.order), city=db.get_city(client))
+                elif active.get("before") and not active.get("approved"):
+                    db.set_setting("summary_sent:" + client, shown)
+                    photo_flow.say(client, "Сначала дождёмся согласования состава с флористом 🌸", _send_text)
+                    return
         if reply.order:
             # Не сбрасывать заказ и не обещать отправку до проверки всех обязательных полей.
             users = "\n".join(m["content"] for m in db.history(client, 1000) if m["role"] == "user")
@@ -1336,6 +1367,8 @@ def deliver(client, text, from_staff=False, quote="", question_id=None, staff_na
             reply.order["_closed_buds"] = bool(db.get_setting(f"closed_buds:{client}"))
         order_id = db.save_order(client, reply.order) if reply.order else None
         if order_id:
+            if active:
+                po.invalidate(client)
             brain._remember_sent_items(reply.order, client)
             db.clear_pending_order(client)
             brain._clear_client_state(client)
@@ -2579,10 +2612,7 @@ def _watch_payment(order_id, client, qrc, amount):
             return
 
 
-# ---------- Фото от клиента: ждём, что он хочет, потом каждое фото — флористу с кнопками ----------
-# Бот картинок не видит: это может быть букет, открытка, что угодно. Поэтому фото копятся, пока клиент не напишет
-# («у вас есть такой?»); нужен город (из какого магазина). Потом КАЖДОЕ фото — отдельным сообщением флористу:
-# «✅ Есть / ❌ Нет — предложить другие / ✍️ Другое (отвечу сам)».
+# Заказ по фото: уточняем намерение, один букет и магазин до отправки карточки.
 PHOTO_WAIT_SEC = 3          # несколько фото (альбом) приходят пачкой — ждём, пока придут все
 PHOTO_NUDGE_SEC = 90        # прислал фото и молчит — через полторы минуты спросим, что подсказать
 _photo_timers = {}
@@ -2615,6 +2645,9 @@ def _later(client, sec, fn):
 def on_client_photo(client, photo, caption=""):
     """Клиент прислал фото (Telegram file_id или ссылка из Инстаграма) — запоминаем и ждём остальные/текст."""
     with _client_locks[client]:
+        if db.get_setting("photo_manual:" + client):
+            _manual_message(client, "[фото] " + caption, photo)
+            return
         if db.is_paused(client):
             if _complaint_open(client):     # фото к жалобе — сразу флористу
                 db.add_message(client, "user", "[клиент прислал фото к жалобе]" + (f": {caption}" if caption else ""))
@@ -2622,7 +2655,14 @@ def on_client_photo(client, photo, caption=""):
                                                                + (f"\n«{caption}»" if caption else ""))
             return                          # клиента ведёт флорист — он и видит фото в чате
         buf = _photo_buf(client)
+        if not buf:
+            buf["context"] = [] if po.current(client) else photo_flow.users(client)[-3:]
+        if po.INTENT.search(caption) and not po.OTHER.search(caption) and not re.search("открытк", caption, re.I):
+            po.invalidate(client)
+        if photo in buf.get("photos", []):
+            return
         buf.setdefault("photos", []).append(photo)
+        buf.setdefault("captions", []).append(caption)
         if caption:
             buf.setdefault("texts", []).append(caption)
         _save_photo_buf(client, buf)
@@ -2631,8 +2671,9 @@ def on_client_photo(client, photo, caption=""):
 
 
 def _photos_settled(client):
-    # Абдулла: прислал фото (даже без слов) — это «есть такой букет?»: сразу флористу, а бот продолжает оформление.
     with _client_locks[client]:
+        if db.is_paused(client):
+            return
         buf = _photo_buf(client)
         if not buf.get("photos"):
             return
@@ -2665,6 +2706,8 @@ def _availability_buttons(qid):
 
 def _avail_request(client, photo, head, rec):
     """Вопрос флористу «есть в наличии?» (фото клиента или букет из каталога) — с кнопками и данными заказа."""
+    if rec.get("bouquet"):
+        return photo_flow.start(client, photo, rec)
     qid = int(db.get_setting("phq_seq") or 0) + 1
     db.set_setting("phq_seq", qid)
     rec = dict(rec, client=client, ts=int(time.time()))
@@ -2694,9 +2737,11 @@ CONTINUE_NOTE = "А пока продолжим оформление 🌸"
 
 def _photo_nudge(client):
     with _client_locks[client]:
+        if db.is_paused(client):
+            return
         buf = _photo_buf(client)
         if buf.get("photos") and not buf.get("texts") and not buf.get("nudged"):
-            text = "Если нужен букет по фото, что важнее сохранить — цвет, форму или состав? 🌸"
+            text = "Подскажите, пожалуйста, что вас интересует на фотографии? 🌸"
             _send_text(client, text)
             db.add_message(client, "assistant", text)
             buf["nudged"] = True
@@ -2704,8 +2749,42 @@ def _photo_nudge(client):
 
 
 def _photo_question(client, buf):
-    """Есть фото и слова клиента. Нужен город — потом каждое фото флористу с кнопками. Вызывать под блокировкой."""
+    """Выбрать один образец и магазин. Вызывать под блокировкой клиента."""
     texts = buf.get("texts", [])
+    combined = " ".join(texts)
+    if po.OTHER.search(combined) or re.search(r"отменить заказ|передумал", combined, re.I):
+        _save_photo_buf(client, {})
+        if po.CANCEL.search(combined):
+            po.invalidate(client)
+        photo_flow.say(client, "Подскажите, пожалуйста, чем помочь с этим фото?", _send_text)
+        return
+    if "context" not in buf:
+        previous = photo_flow.users(client)
+        if previous and previous[-1].startswith("[клиент прислал фото]"):
+            previous.pop()
+        buf["context"] = previous[-3:]
+    if not buf.get("intent"):
+        context = " ".join(buf["context"][-1:])
+        if not (po.INTENT.search(combined) or re.search("открытк|конверт", combined, re.I)
+                or re.search(r"по фото|такой букет|пришлю фото|повторить|сколько стоит", context, re.I)):
+            _save_photo_buf(client, buf)
+            photo_flow.say(client, "Подскажите, пожалуйста, что вас интересует на фотографии? 🌸", _send_text)
+            return
+        buf["intent"] = True
+    if len(buf["photos"]) > 1:
+        po.invalidate(client)
+        n = texts[-1].strip(" .!") if texts and len(texts) > buf.get("pick_at", len(texts)) else ""
+        n = {"первый":"1", "второй":"2", "третий":"3"}.get(n.lower(), n)
+        if not re.fullmatch(r"[1-9][0-9]?", n) or int(n) > len(buf["photos"]):
+            buf["pick_at"] = len(texts)
+            _save_photo_buf(client, buf)
+            photo_flow.say(client, f"Какой букет рассчитать? Укажите номер фото от 1 до {len(buf['photos'])} 🌸", _send_text)
+            return
+        buf["photos"] = [buf["photos"][int(n)-1]]
+        texts.pop()
+        captions = buf.get("captions", [])
+        if len(captions) >= int(n) and sum(bool(x) for x in captions) > 1:
+            texts[:] = [captions[int(n)-1]] + [t for t in texts if t not in captions]
     names = list(catalog.city_names)
     city = db.get_city(client)
     town_answer = None
@@ -2756,33 +2835,42 @@ def _photo_question(client, buf):
     if kinds and any(k == "открытка" for k in kinds) and not any(k in ("букет", "цветы") for k in kinds):
         card = True
     buf["photos"] = [p for p, k in zip(buf["photos"], kinds) if k != "другое"] or buf["photos"]
-    what = "открытку" if card else "букет"
-    photos = buf["photos"]
-    qids = []
-    for n, photo in enumerate(photos, 1):
-        part = f" ({n} из {len(photos)})" if len(photos) > 1 else ""
-        qids.append(_avail_request(client, photo, f"📸 Клиент прислал фото — спрашивает, есть ли такой {what}{part}\n"
-                                                  f"Слова клиента: «{question}»",
-                                   {"card": card, "q": question, "n": n if len(photos) > 1 else 0}))
+    if card:
+        _avail_request(client, buf["photos"][0], f"📸 Открытка · {question}", {"card": True, "q": question, "n": 0})
+        _save_photo_buf(client, {})
+        photo_flow.say(client, "Уточню у флориста наличие открытки 🌸", _send_text)
+        return
+    po.invalidate(client)
+    original = texts[0] if texts else " ".join(buf["context"][-1:])
+    q = po.new(client, buf["photos"][0], original, buf["context"] + texts)
+    requested = photo_flow.view_choice(original)
+    qid = _avail_request(client, q["photo"], "📸 Букет", {"bouquet": q, "q": original})
+    if not qid:
+        _save_photo_buf(client, buf)
+        photo_flow.say(client, "Не удалось передать фотографию флористу. Напишите «повторить» 🌸", _send_text)
+        return
     _save_photo_buf(client, {})
-    many = len(photos) > 1
-    c_ok = city if city in catalog.city_names else None
-    when = (f"ответит {brain.opening_text(c_ok)} (магазин сейчас закрыт)" if brain.shops_closed_now(c_ok)
-            else "ответит в течение пары минут ⏱")
-    text = f"Отправила фото флористу — она уточнит, есть ли {'такие' if many else 'такой'} в наличии, и {when}"
-    if not card:
-        if not re.search(r"цветов\w* гамм|оттен|форм[ауые]|состав|палитр|точь-в-точь|один в один|\bцвет\b", question, re.I):
-            text += "\n\nЧто важнее сохранить в букете по фото — цвет, форму или состав? 🌸"
-        # Букет с фото — пока он и есть выбранный: дальше собираем данные заказа (Абдулла: клиенту не скучно ждать).
-        db.set_setting(f"chosen:{client}", f"photo:{qids[0]}")
-        db.set_setting(f"photo_item:{client}", "Букет как на фото клиента" + (" (уточнить, какой из фото)" if many else ""))
-        nq = brain._next_question([m["content"] for m in db.history(client) if m["role"] == "user"],
-                                  c_ok, brain._known_order(client))
-        if nq and nq != brain.ALMOST_DONE_Q:
-            db.set_setting(f"lastq:{client}", nq)
-            text += f"\n\n{CONTINUE_NOTE}\n{nq}"
-    _send_text(client, text)
-    db.add_message(client, "assistant", text)
+    if requested:
+        step = photo_flow.request_view(q, requested)
+        photo_flow.refresh(q)
+    else:
+        step = photo_flow.next_step(q)
+        po.save(q)
+    photo_flow.say(client, po.SENT + "\n\n" + step, _send_text)
+
+
+def _manual_message(client, text, photo=None):
+    db.add_message(client, "user", text)
+    q = po.current(client)
+    if q:
+        po.capture(q, text)
+        if photo:
+            q.setdefault("attachments", []).append(photo)
+        photo_flow.refresh(q)
+
+
+def on_bouquet(qid, chat, user, mid, **kwargs):
+    return photo_flow.handle(qid, _client_locks, _send_text, chat, user, mid, **kwargs)
 
 
 def on_photo_button(qid, action):
@@ -2875,6 +2963,9 @@ def on_resume(client):
     """«🤖 Вернуть бота»: флорист закончил(а) — бот снова ведёт клиента с того места, где остановились:
     если заказ в процессе — сам задаёт следующий недостающий вопрос; если нет — просто ждёт клиента."""
     with _client_locks[client]:
+        q = po.current(client)
+        if q and q.get("manual"):
+            return photo_flow.resume(q, _send_text)
         db.resume(client)
         db.del_setting(f"replacement:{client}")
         db.del_setting(f"complaint:{client}")
@@ -3491,7 +3582,7 @@ def main():
     threading.Thread(target=qa_resume_after_restart, daemon=True).start()
     if sys.platform == "linux":
         threading.Thread(target=offline_lab.run_hourly, name="offline-lab", daemon=True).start()
-    telegram_bot.start(deliver_debounced, on_check, on_photo=on_client_photo, on_photo_button=on_photo_button, on_more=on_more,
+    telegram_bot.start(deliver_debounced, on_check, on_bouquet=on_bouquet, on_photo=on_client_photo, on_photo_button=on_photo_button, on_more=on_more,
                        on_pay=on_pay, on_report=on_report, on_show=on_show, on_cards=on_cards, counts=staff_counts, on_delivered=on_delivered,
                        on_fare=lambda cq: delivery_quote.handle(cq, _client_locks, _send_text, _resume_total_search),
                        on_question=on_question, on_resume=on_resume, on_qa=on_qa, on_shield=shield_text,

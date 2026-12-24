@@ -18,7 +18,7 @@ import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from . import config, db, llm, images, reply_guard, gift_context
+from . import config, db, llm, images, reply_guard, gift_context, photo_order
 from . import catalog as catalog_mod
 from .catalog import CARD_RE, catalog
 from .catalog import _budget as catalog_budget
@@ -2874,7 +2874,7 @@ def _fill_order(order, city):
     if not isinstance(order, dict) or not isinstance(order.get("товары"), list):
         return order
     for it in order["товары"]:
-        if isinstance(it, dict) and not (it.get("код") or "").strip() and it.get("название"):
+        if isinstance(it, dict) and not it.get("_photo") and not (it.get("код") or "").strip() and it.get("название"):
             found = _find_by_title(str(it["название"]), city)   # ИИ дал название без кода — находим товар сами
             if found:
                 it["код"] = found["code"]
@@ -3190,6 +3190,8 @@ def _apply_client_state(order, client, city):
             c = str(order.get("комментарий") or "").strip()
             if note not in c:
                 order["комментарий"] = (c + "; " if c else "") + note
+    if quote := photo_order.current(client):
+        photo_order.apply(order, quote, (db.get_setting(f"addons:{client}") or "").split(","))
     return _fill_order(order, city)
 
 
@@ -3755,7 +3757,7 @@ def _order_summary(o):
         lines.append("Открытка без текста" if card.lower() == "без текста" else f"Текст на открытке\n«{card}»")
     try:
         total = int(o.get("сумма_товаров") or 0) + (int(price) if price.isdigit() else 0)
-        if any(re.search(r"фото клиента|подберёт флорист", str(it.get("название") or "")) for it in o.get("товары") or []):
+        if not (o.get("_photo_order") or {}).get("price") and any(re.search(r"фото клиента|подберёт флорист", str(it.get("название") or "")) for it in o.get("товары") or []):
             lines.append("Цену букета подтвердит флорист")   # букет по фото — цены из каталога нет
         else:
             lines.append(f"Итого: {_rub(total)}" + ("" if pickup_o or price.isdigit() else " + доставка"))

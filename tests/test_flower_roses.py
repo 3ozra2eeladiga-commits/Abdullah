@@ -415,7 +415,7 @@ class MariaRequests(unittest.TestCase):
         base.app._save_photo_buf(self.c,{"photos":["mock"]})
         with patch.object(base.app,"_send_text") as send:
             base.app._photo_nudge(self.c)
-            self.assertIn("цвет, форму или состав",send.call_args.args[1])
+            self.assertIn("что вас интересует на фотографии",send.call_args.args[1])
             base.app._photo_nudge(self.c)
             send.assert_called_once()
 
@@ -451,10 +451,10 @@ class MariaRequests(unittest.TestCase):
                 patch.object(base.tg,"photo_bytes",return_value=b""), \
                 patch.object(brain.llm,"classify_image",return_value="букет") as kind, \
                 patch.object(base.app,"_send_text") as send:
-            for caption, expected in [("Хочу такой",True),("Важнее состав",False),("Открытка",False)]:
+            for caption, expected in [("Хочу такой до 3500 рублей",True),("Важнее состав",False),("Открытка",False)]:
                 kind.return_value = "открытка" if caption=="Открытка" else "букет"
                 base.app._photo_question(self.c,{"photos":["mock"],"texts":[caption]})
-                self.assertEqual("цвет, форму или состав" in send.call_args.args[1],expected)
+                self.assertEqual("цветовую гамму, форму или состав" in send.call_args.args[1],expected)
 
     def test_pickup_contact(self):
         order={"получение":"самовывоз","заказчик":"Тест","товары":[]}

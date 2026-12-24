@@ -236,6 +236,8 @@ def resume(client):
 
 
 def is_paused(client):
+    if get_setting(f"photo_manual:{client}"):
+        return True
     row = _exec("SELECT until FROM pauses WHERE client=?", (client,)).fetchone()
     return bool(row and row["until"] > time.time())
 
@@ -267,6 +269,7 @@ def new_conversation(client):
 
 
 def clear_history(client):
+    del_setting(f"photo_manual:{client}")
     _exec("DELETE FROM messages WHERE client=?", (client,))
     _exec("DELETE FROM settings WHERE key=?", (f"hist_from:{client}",))
     _exec("DELETE FROM client_city WHERE client=?", (client,))

@@ -264,19 +264,29 @@ def _remember_copies(sent):
         db.set_setting(f"copies:{c}:{m['message_id']}", data)
 
 
-def notify_staff_photo(client, photo, caption, buttons=None):
+def notify_staff_photo(client, photo, caption, buttons=None, *, require_photo=False):
     """Пересылает фото сотрудникам (photo — ссылка или file_id Telegram), можно с кнопками.
     Ответ сотрудника на это фото уйдёт данному клиенту. Если фото не ушло — шлём хотя бы текст."""
-    caption = _with_name(client, caption)
+    if not require_photo:
+        caption = _with_name(client, caption)
     sent = []
     for chat in staff_chats(client):
-        msg = call("sendPhoto", chat_id=chat, photo=photo, caption=caption[:1000], **_keyboard(buttons or SEEN_BUTTON))
+        try:
+            msg = call("sendPhoto", chat_id=chat, photo=photo, caption=caption[:1000], **_keyboard(buttons or SEEN_BUTTON))
+        except (OSError, ValueError):
+            if not require_photo:
+                raise
+            log.warning("Нет подтверждения передачи фото")
+            continue
+        if require_photo and not msg:
+            continue
         is_photo = bool(msg)
         if not msg:
             msg = send(chat, caption + "\n(фото клиента не удалось переслать — посмотрите в переписке)",
                        **_keyboard(buttons))
         if msg:
-            db.link_staff_message(chat, msg["message_id"], client)
+            if not require_photo:  # цену принимает только ForceReply, произвольный ответ не пересылаем
+                db.link_staff_message(chat, msg["message_id"], client)
             sent.append((chat, msg, caption[:1000] if is_photo else msg.get("text") or caption, is_photo))
     _remember_copies(sent)
     return [(c,m["message_id"]) for c,m,_,_ in sent]
@@ -786,6 +796,14 @@ def _handle(msg, deliver):
         if text.startswith("/start") or text.startswith("/myid"):
             send(chat_id, f"Ваш ID: {user_id}\nДоступ к боту закрыт. Передайте этот номер администратору.")
         return
+    replied = (msg.get("reply_to_message") or {}).get("message_id")
+    qid = db.get_setting(f"bqreply:{chat_id}:{replied}") if replied else None
+    if qid:
+        if _hooks.get("on_bouquet"):
+            result = _hooks["on_bouquet"](qid, chat_id, user_id, replied, text=text)
+            if result not in ("Предложение отправлено.", "Ответьте на запрос суммы."):
+                send(chat_id, result)
+        return
     ensure_staff_keyboard(chat_id)          # кнопки «🔔 Позвонить всем / 🔕 Выключить звонок» внизу — один раз
     if text in ("/zvonok", "/ring", "/звонок"):
         text = RING_BTN
@@ -915,8 +933,11 @@ def _handle(msg, deliver):
                 db.pause(client, 24 * 365)
                 send(chat_id, "⏸ Бот молчит с этим клиентом. Включить — /resume ответом на сообщение.")
             elif text.startswith("/resume"):
-                db.resume(client)
-                send(chat_id, "▶️ Бот снова отвечает этому клиенту.")
+                if db.get_setting("photo_manual:" + client) and _hooks.get("on_resume"):
+                    send(chat_id, _hooks["on_resume"](client))
+                else:
+                    db.resume(client)
+                    send(chat_id, "▶️ Бот снова отвечает этому клиенту.")
             elif text:
                 qid = db.get_setting(f"qref:{chat_id}:{reply_to['message_id']}")
                 try:
@@ -1107,6 +1128,12 @@ def _handle_callback(cq, on_check):
     parts = (cq.get("data") or "").split(":")
     m = cq.get("message") or {}
     who = cq.get("from", {}).get("first_name") or "сотрудник"
+    if parts[0] == "bq":
+        result = "Карточка недоступна."
+        if len(parts) == 4 and _hooks.get("on_bouquet"):
+            result = _hooks["on_bouquet"](parts[2], m.get("chat", {}).get("id"), user_id,
+                                          m.get("message_id"), action=parts[1], revision=parts[3])
+        return call("answerCallbackQuery", callback_query_id=cq["id"], text=result[:200])
     if parts[0] == "cards":
         call("answerCallbackQuery", callback_query_id=cq["id"])
         chat = m.get("chat", {}).get("id")
@@ -1324,8 +1351,8 @@ def run_polling(deliver, on_check):
 
 def start(deliver, on_check, on_photo=None, on_photo_button=None, on_question=None, on_more=None, on_pay=None,
           on_report=None, on_show=None, counts=None, on_delivered=None, on_resume=None, on_qa=None, agent_link=None,
-          on_shield=None, on_fare=None, on_cards=None):
-    _hooks.update(on_cards=on_cards, on_fare=on_fare, on_photo=on_photo, on_photo_button=on_photo_button, on_question=on_question, on_more=on_more,
+          on_shield=None, on_fare=None, on_cards=None, on_bouquet=None):
+    _hooks.update(on_bouquet=on_bouquet, on_cards=on_cards, on_fare=on_fare, on_photo=on_photo, on_photo_button=on_photo_button, on_question=on_question, on_more=on_more,
                   on_pay=on_pay, on_report=on_report, on_show=on_show, counts=counts, on_delivered=on_delivered,
                   on_resume=on_resume, on_qa=on_qa, agent_link=agent_link, on_shield=on_shield)
     if not config.TELEGRAM_TOKEN:

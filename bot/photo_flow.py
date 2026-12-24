@@ -1,0 +1,385 @@
+"""Client and Telegram adapters for the photo quote, serialized by app._client_locks."""
+import json
+import re
+from . import brain, db, photo_order as po, telegram_bot as tg
+
+
+def users(c):
+    return [m["content"] for m in db.history(c, 100) if m["role"] == "user"]
+
+
+def buttons(q):
+    actions = list(po.MAIN)
+    if q.get("manual") and not q.get("prompt"):
+        actions = [("update", "✏️ Внести договорённости"), ("resume", "🤖 Вернуть бота в чат")]
+    elif q.get("prompt"):
+        actions = [("cancel", "Отменить ввод")]
+        if q.get("pending"):
+            actions[:0] = [("approve", "✅ Подтвердить сумму"), ("correct", "✏️ Исправить сумму")]
+    elif q["phase"] != "waiting":
+        actions = [po.MAIN[-1]]
+    if q.get("before") and not q.get("approved") and not q.get("prompt"):
+        actions.append(("agreed", "✅ Состав согласован"))
+    rows = [[{"text": title, "callback_data": f"bq:{action}:{q['id']}:{q['revision']}"}]
+            for action, title in actions]
+    if q.get("manual") and (url := tg._chat_url(q["client"])):
+        rows.insert(0, [{"text": "💬 Открыть чат с клиентом", "url": url}])
+    return rows
+
+
+def caption(q):
+    c = q["client"]
+    d = brain._known_order(c)
+    msgs = users(c)
+    unknown = "Бот уточняет"
+    contact = brain._contacts(c)
+    name = " ".join(filter(None, [tg.client_name(c), contact.get("me_name"), contact.get("me_phone")]))
+    town = db.get_setting("delivery_town:" + c) or db.get_city(c)
+    lines = [f"📸 Букет · {q['id']}", po.marks(q), f"👤 {name or unknown}",
+             f"📍 {town or unknown}", f"📅 {brain._latest_date(msgs) or d.get('дата') or unknown}",
+             f"🕐 {brain._latest_time(msgs) or d.get('время') or unknown}",
+             f"💰 {q.get('budget') or unknown}", "🌸 " + (" · ".join(q["wishes"]) or unknown),
+             "💬 " + q["original"], "📝 " + (" · ".join(q["notes"]) or unknown)]
+    tail = []
+    if q["phase"] == "revise":
+        tail.append("Запрошен новый бюджет")
+    if q.get("previous"):
+        tail.append("Прежняя цена — " + po.rub(q["previous"]))
+    if q.get("price"):
+        tail.append(po.TITLES[q["kind"]] + " — " + po.rub(q["price"]))
+    if q.get("manual"):
+        tail.append("🙋 Диалог ведёт флорист")
+    if q.get("pending"):
+        tail.append("⚠️ Выше бюджета — " + po.rub(q["pending"]))
+    elif q.get("prompt"):
+        tail.append("Ожидается стоимость")
+    elif q.get("manual"):
+        return "\n".join(filter(None, lines)), "\n" + "\n".join(tail)
+    elif q["phase"] == "waiting":
+        tail.append("Сможем собрать такой букет?")
+    elif q["phase"] == "sending":
+        tail.append("⚠️ Проверьте отправку в чате")
+    else:
+        tail.append("Клиент согласен" if q["phase"] == "accepted" else "Предложение отправлено")
+    return "\n".join(filter(None, lines)), "\n" + "\n".join(tail)
+
+
+def render(q):
+    body, tail = caption(q)
+    return body[:930-len(tail)] + tail
+
+
+def refresh(q, *, advance=False):
+    if advance:
+        q["revision"] += 1
+    po.save(q)
+    for chat, mid in q["refs"]:
+        try:
+            tg._edit("editMessageCaption", chat_id=chat, message_id=mid, caption=render(q),
+                     reply_markup={"inline_keyboard": buttons(q)})
+        except (OSError, ValueError):
+            tg.log.warning("Нет подтверждения обновления карточки букета")
+    supplements(q)
+
+
+def supplements(q):
+    body, tail = caption(q)
+    extra = body[930-len(tail):]
+    if extra and extra != q.get("overflow"):
+        for chat, mid in q["refs"]:
+            for n in range(0, len(extra), 3800):
+                tg.send(chat, f"📸 Дополнение {q['id']}\n" + extra[n:n+3800], reply_to_message_id=mid)
+        q["overflow"] = extra
+        po.save(q)
+
+
+def start(c, photo, rec):
+    q = rec["bouquet"]
+    refs = tg.notify_staff_photo(c, photo, render(q), buttons=buttons(q), require_photo=True)
+    if not refs:
+        return None
+    po.invalidate(c)
+    db.clear_pending_order(c)
+    for key in ("summary_sent", "summary_display", "upsize", "photo_retry", "album_all", "shown"):
+        db.del_setting(f"{key}:{c}")
+    q["refs"] = refs
+    po.save(q)
+    db.set_setting("chosen:" + c, "photo:" + q["id"])
+    db.set_setting("photo_item:" + c, po.TITLES["same"])
+    supplements(q)
+    return q["id"]
+
+
+def say(c, text, send):
+    if text and not db.is_paused(c) and send(c, text) is not False:
+        db.add_message(c, "assistant", text)
+        return True
+    return False
+
+
+def summary(c, text):
+    """Use verified checkout facts even if the language model is unavailable."""
+    if not brain.CONFIRM_YES_RE.fullmatch(text.strip(" .!")):
+        return None
+    if not (brain.ALMOST_DONE_Q in brain._last_bot_text(c, "") or
+            brain._last_bot_text(c, "").startswith("Проверим итог заказа")):
+        return None
+    known = brain._known_order(c)
+    msgs = users(c)
+    city = db.get_city(c)
+    if brain._pickup_from_messages(msgs):
+        known.update(получение="самовывоз", адрес=db.get_setting("pickup_shop:" + c))
+    elif any("доставк" in m.lower() for m in msgs):
+        known["получение"] = "доставка"
+    brain._apply_client_state(known, c, city)
+    if brain._order_missing(known, "\n".join(msgs), c):
+        return None
+    db.add_message(c, "user", text)
+    db.set_pending_order(c, known)
+    display = brain._order_summary(known)
+    db.add_message(c, "assistant", display)
+    return brain.Reply(text=display, city=city)
+
+
+def next_step(q):
+    c = q["client"]
+    if q.get("view"):
+        return po.OPTIONS
+    if q["phase"] == "offered":
+        return "Рассмотрели бы такой вариант?" if q["kind"] == "similar" else "Оформим заказ?"
+    if q["phase"] == "revise":
+        return po.REVISE
+    if q["phase"] == "waiting":
+        if not q.get("budget") and not q.get("asked_budget"):
+            q["asked_budget"] = True
+            return po.BUDGET
+        if not q["wishes"] and not q.get("asked_wish"):
+            q["asked_wish"] = True
+            return po.WISH
+    if db.get_setting("cardstep:" + c) and db.get_setting("lastq:" + c):
+        return db.get_setting("lastq:" + c)
+    question = (brain._continue_known_way(c, db.get_city(c)) if brain._latest_date(users(c)) else "")
+    question = question or brain._next_question(users(c), db.get_city(c), brain._known_order(c))
+    if question and question != brain.ALMOST_DONE_Q:
+        db.set_setting("lastq:" + c, question)
+        return question
+    if q["phase"] == "accepted":
+        return brain.ALMOST_DONE_Q
+    return "Дождёмся расчёта флориста 🌸"
+
+
+def resume(q, send):
+    c = q["client"]
+    q["manual"] = False
+    q.pop("prompt", None)
+    db.del_setting("photo_manual:" + c)
+    db.resume(c)
+    question = next_step(q)
+    refresh(q, advance=True)
+    say(c, question, send)
+    return "Бот снова ведёт клиента."
+
+
+def prompt(q, chat, user, action):
+    text = ("Напишите согласованную стоимость и, при необходимости, состав через точку с запятой. "
+            "Например, 3500; белые розы. Для отмены — /cancel." if action == "update" else po.PRICE)
+    mid = next(m for h, m in q["refs"] if str(h) == str(chat))
+    msg = tg.send(chat, text, reply_to_message_id=mid,
+                  reply_markup={"force_reply": True, "input_field_placeholder": "Сумма или /cancel"})
+    if not msg:
+        return "Не удалось запросить цену. Повторите."
+    ref = f"bqreply:{chat}:{msg['message_id']}"
+    db.set_setting(ref, q["id"])
+    q.update(prompt=ref, owner=str(user), action=action, pending=None)
+    refresh(q, advance=True)
+    return "Ответьте на запрос суммы."
+
+
+def submit(q, amount, send, confirmed=False):
+    c = q["client"]
+    if not confirmed and q.get("limit") and amount > q["limit"]:
+        q["pending"] = amount
+        refresh(q, advance=True)
+        return "⚠️ Цена превышает бюджет. Исправьте или подтвердите сумму в карточке."
+    action = q["action"]
+    q.update(price=amount, kind="manual" if action == "update" else action, prompt=None, pending=None)
+    db.clear_pending_order(c)
+    db.del_setting("summary_sent:" + c)
+    if action == "update":
+        q["phase"] = "accepted"
+        if q.get("detail"):
+            q["composition"] = q["detail"]
+            q["wishes"].append(q["detail"])
+        refresh(q, advance=True)
+        return "Договорённости сохранены."
+    # Persist before network I/O. A timeout does not prove that Telegram did not deliver.
+    q["phase"] = "sending"
+    po.save(q)
+    try:
+        delivered = say(c, po.offer(q), send)
+    except (OSError, ValueError):
+        delivered = False
+    if delivered:
+        q["phase"] = "offered"
+    refresh(q, advance=True)
+    return "Предложение отправлено." if q["phase"] == "offered" else "Проверьте отправку в чате."
+
+
+STALE = "Карточка устарела или уже обработана."
+
+
+def handle(qid, locks, send, chat, user, mid, *, text=None, action=None, revision=None):
+    raw = db.get_setting("bouquet:" + qid)
+    if not raw:
+        return STALE
+    c = json.loads(raw)["client"]
+    with locks[c]:
+        q = po.current(c)
+        if not q or q["id"] != qid:
+            return STALE
+        if text is not None:
+            if (q.get("prompt") != f"bqreply:{chat}:{mid}" or q.get("owner") != str(user)
+                    or q.get("pending") or db.is_paused(c) != bool(q.get("manual"))):
+                return STALE
+            if text.strip().lower() not in ("/cancel", "отмена"):
+                value, _, detail = text.partition(";") if q["action"] == "update" else (text, "", "")
+                amount = po.price(value)
+                if amount is None:
+                    return prompt(q, chat, user, q["action"])
+                q["detail"] = detail.strip()
+                return submit(q, amount, send)
+            action = "cancel"
+        else:
+            if str(q["revision"]) != revision or [str(chat), mid] not in [
+                    [str(h), m] for h, m in q["refs"] + q.get("alerts", [])]:
+                return STALE
+        if action == "agreed" and q.get("before") and not q.get("approved"):
+            q["approved"] = True
+        elif action == "take" and not q.get("manual"):
+            q.update(manual=True, prompt=None, pending=None)
+            db.set_setting("photo_manual:" + c, qid)
+            db.pause(c, float("inf"))
+        elif action == "resume" and q.get("manual"):
+            return resume(q, send)
+        elif action == "update" and q.get("manual"):
+            return prompt(q, chat, user, action)
+        elif q.get("prompt") and str(user) == q["owner"]:
+            if action == "approve" and q.get("pending"):
+                if db.is_paused(c) != bool(q.get("manual")):
+                    return STALE
+                return submit(q, q["pending"], send, confirmed=True)
+            if action == "correct":
+                return prompt(q, chat, user, q["action"])
+            if action != "cancel":
+                return STALE
+            q.update(prompt=None, pending=None)
+        elif (action in ("same", "similar") and q["phase"] == "waiting" and not q.get("prompt")
+              and not db.is_paused(c)):
+            return prompt(q, chat, user, action)
+        else:
+            return STALE
+        refresh(q, advance=True)
+        return "Карточка обновлена."
+
+
+def view_choice(text, choosing=False):
+    t = text.lower().strip(" .!?")
+    if choosing and t in ("1", "первый", "первое", "2", "второй", "второе"):
+        return "ready" if t in ("1", "первый", "первое") else "before"
+    if not choosing and not re.search(r"фото|покаж|посмотр|увидеть|выглядеть|согласовать букет", t):
+        return ""
+    if not choosing and not re.search(r"покаж|пришл|скин|можно|хочу фото|посмотр|увидеть|выглядеть|согласовать|^фото|до сбор", t):
+        return ""
+    if re.search(r"до сбор|перед сбор|несобран|подобранн|состав|замен|фото(?:графию)? цветов", t):
+        return "before"
+    if re.search(r"готов|после сбор|собранн", t):
+        return "ready"
+    if re.search(r"пришл|покаж|посмотр|увидеть|выглядеть|согласовать букет|можно фото|хочу фото|^фото$", t):
+        return "view"
+    return ""
+
+
+def request_view(q, choice):
+    q["view"] = choice == "view"
+    if choice == "view":
+        return po.OPTIONS
+    if choice == "ready":
+        q["ready"] = True
+        return po.READY
+    if not q.get("before") or q.get("approved") or not q.get("alerts"):
+        q.update(before=True, approved=False)
+        po.save(q)
+        refs = []
+        for chat, mid in q["refs"]:
+            msg = tg.send(chat, po.NOTICE, reply_to_message_id=mid,
+                          reply_markup={"inline_keyboard": [[{"text": po.MAIN[2][1],
+                                         "callback_data": f"bq:take:{q['id']}:{q['revision']}"}]]})
+            if msg:
+                refs.append((chat, msg["message_id"]))
+        q["alerts"] = refs
+    return po.BEFORE
+
+
+def turn(q, text, send):
+    """Consume only photo-specific turns. Ordinary checkout still uses brain.respond."""
+    c = q["client"]
+    t = text.lower().strip(" .!?")
+    declined = q["phase"] == "offered" and re.fullmatch(r"нет(?:,? спасибо)?|не подходит|отказываюсь", t)
+    if declined or (po.CANCEL.search(t) and not re.search(
+            r"замен|дороже|менять|открытк|доставк|фото|самовывоз|упаковк", t)):
+        po.invalidate(c)
+        db.add_message(c, "user", text)
+        say(c, "Хорошо, этот вариант отложим 🌸", send)
+        return True
+    if re.search(r"из каталога|выбираю №|покажите каталог", t):
+        po.invalidate(c)
+        return False
+    last = brain._last_bot_text(c, "")
+    choice = view_choice(text, q.get("view"))
+    label, limit = po.budget(text)
+    phase = q["phase"]
+    reply = ""
+    if choice:
+        reply = request_view(q, choice)
+    elif q.get("view") and t.isdigit():
+        reply = po.OPTIONS
+    elif phase in ("offered", "accepted", "revise") and (po.EXPENSIVE.search(t) or
+            (phase == "revise" and label) or (limit and limit < q["price"] and phase == "offered")):
+        db.clear_pending_order(c)
+        db.del_setting("summary_sent:" + c)
+        if not label:
+            q["phase"] = "revise"
+            reply = po.REVISE
+        else:
+            q.update(phase="waiting", previous=q["price"], price=None, approved=False, budget=label, limit=limit)
+            reply = "Передам флористу новый бюджет для пересчёта 🌸"
+    elif phase == "offered" and re.match(r"^(да\b|соглас|ок\b|оформ|подойд[её]т|устраивает|беру|давайте|хорошо|подходит)", t):
+        q["phase"] = "accepted"
+    elif re.search(r"каки|чем|како|перечисл|назван|из чего|уточн|замените|поменя|скорректир|обязательн", t) and re.search(
+            r"размер|цвет|состав|замен|букет|роз|пион|вместо|диаметр", t):
+        if q.get("before"):
+            q["approved"] = False
+        for chat, mid in q["refs"]:
+            tg.send(chat, "Уточнение по букету\n" + text[:3800], reply_to_message_id=mid)
+        reply = "Уточню у флориста 🌸"
+    elif phase == "waiting" and (label or po.PREFERENCE.search(t) or last.endswith((po.WISH, po.BUDGET))):
+        if last.endswith(po.WISH) and text not in q["wishes"] and not label:
+            q["wishes"].append(text)
+    else:
+        po.capture(q, text)
+        refresh(q)
+        return False
+    # Do not let a photo-menu digit become a pickup/city answer in checkout history.
+    recorded = text
+    if choice and t.isdigit():
+        recorded = "Выбор фото: " + choice
+    elif limit and not re.search(r"₽|руб|ул\.|адрес|дом", text, re.I):
+        recorded += " ₽"
+    db.add_message(c, "user", recorded)
+    if not (choice and t.isdigit()):
+        po.capture(q, text)
+    if not reply:
+        reply = next_step(q)
+    refresh(q, advance=phase != q["phase"])
+    say(c, reply, send)
+    return True
