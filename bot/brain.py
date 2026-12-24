@@ -1910,8 +1910,7 @@ def _known_keys(user_msgs, city, order=None):
     """Что клиент УЖЕ сообщил (по всей переписке + черновику): способ, дата, время, адрес, город, контакты.
     Нужно, чтобы НИКОГДА не переспрашивать уже известное (Абдулла)."""
     o = order or {}
-    # «получение» из черновика ИИ НЕ считаем ответом: ИИ сам ставит «доставка», хотя клиент ещё не выбрал (Абдулла:
-    # сначала спросить «Доставка или самовывоз?»). Способ — только из слов клиента (или раз уже есть адрес).
+    # Для соседних пунктов способ известен из маршрута. Сам по себе черновик ИИ выбор не подтверждает.
     known = " ".join(str(o.get(k) or "") for k in ("дата", "время", "адрес", "заказчик", "получатель")
                      if str(o.get(k) or "").strip() not in ("", "—", "...", "…"))
     t = (" ".join(user_msgs) + " " + known).lower()
@@ -1919,7 +1918,7 @@ def _known_keys(user_msgs, city, order=None):
     keys = set()
     if city:
         keys.add("city")
-    if re.search(r"доставк|достав|самовывоз|заберу|забер[её]м|забрать|забирать|сама\s+забер|привез", t):
+    if o.get("_доставка_в_посёлок") or re.search(r"доставк|достав|самовывоз|заберу|забер[её]м|забрать|забирать|сама\s+забер|привез", t):
         keys.add("way")
     if re.search(r"сегодня|завтра|послезавтра|\b\d{1,2}[./]\d{1,2}\b|понедельник|вторник|сред[уа]|четверг|пятниц|суббот|"
                  r"воскресень|\b\d{1,2}\s+(?:январ|феврал|март|апрел|ма[яй]|июн|июл|август|сентябр|октябр|ноябр|декабр)", t):
@@ -1955,8 +1954,7 @@ def _next_question(user_msgs, city, order=None):
     """Следующий вопрос оформления — только о том, чего клиент ЕЩЁ НЕ говорил (не переспрашиваем доставку/дату).
     order — уже собранный заказ (итог, который клиент видел): что в нём есть, тоже не спрашиваем."""
     o = order or {}
-    # «получение» из черновика ИИ НЕ считаем ответом: ИИ сам ставит «доставка», хотя клиент ещё не выбрал (Абдулла:
-    # сначала спросить «Доставка или самовывоз?»). Способ — только из слов клиента (или раз уже есть адрес).
+    # Для соседних пунктов способ известен из маршрута. Сам по себе черновик ИИ выбор не подтверждает.
     known = " ".join(str(o.get(k) or "") for k in ("дата", "время", "адрес", "заказчик", "получатель")
                      if str(o.get(k) or "").strip() not in ("", "—", "...", "…"))
     if o.get("получение") == "доставка" and len(str(o.get("адрес") or "").strip()) >= 6:
@@ -1974,7 +1972,7 @@ def _next_question(user_msgs, city, order=None):
     # Когда дата известна, собираем недостающие данные одним сообщением.
     if not has_date:
         return NIGHT_DATE_Q if shops_closed_now(city) else DATE_ONLY_Q
-    if not has_way:
+    if not has_way and not o.get("_доставка_в_посёлок"):
         return WAY_Q
     if has_date and not pickup and not o.get("_сюрприз"):
         need = []
@@ -2536,6 +2534,16 @@ def _client_town(client, city):
     return place if place and catalog.match_city(place) == city else city
 
 
+def _town_delivery(client, city):
+    """Только распознанный соседний пункт. Явный самовывоз имеет приоритет."""
+    if not city or _client_town(client, city) == city or db.get_setting(f"pickup_shop:{client}"):
+        return False
+    if (db.get_pending_order(client) or _draft(client)).get("получение") == "самовывоз":
+        return False
+    users = [m["content"] for m in db.history(client, 40) if m["role"] == "user"]
+    return not _pickup_from_messages(users)
+
+
 _INCLUDES_DELIVERY = re.compile(r"\b(?:(?:вместе\s+)?с\s+доставкой|включая\s+доставку|с\s+уч[её]том\s+доставки|доставка\s+входит)\b",re.I)
 
 
@@ -2750,9 +2758,9 @@ def _order_missing(o, client_text, client=None):
             return mismatch
     cl = (client_text or "").lower()
     city_o = catalog.match_city(str(o.get("город") or "")) or catalog.match_city(str(o.get("адрес") or ""))
-    # Способ, дату и время берём только со слов КЛИЕНТА — ИИ мог «додумать» (доставка, сегодня, 23:00).
-    if o.get("получение") not in ("доставка", "самовывоз") or not re.search(
-            r"достав|самовывоз|заберу|забер[её]м|забрать|забирать|сама\s+забер|привез|забрать", cl):
+    town_delivery = client is not None and o.get("получение") == "доставка" and _town_delivery(client, city_o)
+    if o.get("получение") not in ("доставка", "самовывоз") or not (town_delivery or re.search(
+            r"достав|самовывоз|заберу|забер[её]м|забрать|забирать|сама\s+забер|привез|забрать", cl)):
         return WAY_Q
     if not _meaningful(o.get("город")):
         return SHORT_CITY
@@ -2918,6 +2926,8 @@ def _apply_client_state(order, client, city):
     и доплату «собрать пышнее/скромнее». Пересчитывает суммы."""
     if not isinstance(order, dict):
         return order
+    if _town_delivery(client, city):
+        order["получение"] = "доставка"
     if city and not _meaningful(order.get("город")):
         order["город"] = city
     items = order.get("товары")
@@ -3304,6 +3314,10 @@ def _known_order(client):
         d["_сюрприз"] = sur
         ct = _contacts(client)
         d["_получатель_есть"] = bool(ct.get("to_phone"))
+    d.pop("_доставка_в_посёлок", None)
+    if _town_delivery(client, db.get_city(client)):
+        d["_доставка_в_посёлок"] = True
+        d["получение"] = "доставка"
     _time_flags(d, client)
     return d
 
@@ -4956,9 +4970,11 @@ def _continue_known_way(client, city):
             elif re.search(r"\b(?:поменя|измен|вместо|не надо|отмен|смен|передумал)", line, re.I):
                 way = ""
         last = ""
+    known = _known_order(client)
+    if not way and known.get("_доставка_в_посёлок"):
+        way = "доставка"
     if not way:
         return ""
-    known = _known_order(client)
     if way == "самовывоз":
         shops = _city_shops(city)
         if len(shops) > 1 and not db.get_setting(f"pickup_shop:{client}"):
