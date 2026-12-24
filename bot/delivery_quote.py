@@ -39,8 +39,9 @@ def _panel(q, draft):
             [btn("Сумма — "+(brain._rub(amount) if amount else "… ₽"), "info")]]
     rows.extend([[btn(n,n) for n in group] for group in ("123","456","789")])
     rows.append([btn("Сброс","clear"),btn("0","0"),btn("⌫","back")])
-    if amount:
-        rows.append([btn("Отправить клиенту · "+brain._rub(amount),f"send{shop}-{amount}")])
+    # Keep the keypad in place. The placeholder cannot submit any amount.
+    rows.append([btn("Отправить клиенту · "+(brain._rub(amount) if amount else "… ₽"),
+                     f"send{shop}-{amount}" if amount else "info")])
     return rows + [[btn("Отмена","close")]]
 
 

@@ -101,6 +101,36 @@ class Quote(unittest.TestCase):
         self.assertFalse(db.get_setting("await:"+self.c))
         self.assertEqual(len([m for m,k in self.events if m=="editMessageText"]),2)
 
+    def test_form5_fixed_keypad_and_empty_send(self):
+        for key in ("await", "awaitmsgs", "fare", "delivq"):
+            self.addCleanup(db.del_setting, f"{key}:{self.c}")
+        self.start()
+        self.addCleanup(db.del_setting, f"farepad:{self.chat}:{self.mid}")
+        self.click("open")
+        self.click("shop1")
+        def panel():
+            return next(k["reply_markup"]["inline_keyboard"]
+                        for m,k in reversed(self.events) if m=="editMessageReplyMarkup")
+        empty = panel()
+        self.assertIn("Отправить клиенту", empty[-2][0]["text"])
+        placeholder = empty[-2][0]["callback_data"].split(":")[-1]
+        self.click(placeholder)
+        self.assertFalse(self.replies())
+        self.click("1")
+        filled = panel()
+        self.assertEqual([len(x) for x in empty], [len(x) for x in filled])
+        self.assertEqual(empty[2:-2], filled[2:-2])
+        self.click(placeholder)  # old empty button cannot send the new amount
+        self.assertFalse(self.replies())
+        self.click("back")
+        self.assertEqual(panel(), empty)
+        self.click("0")  # explicit zero continues to mean free delivery
+        self.assertIn("Отправить клиенту · 0 ₽", panel()[-2][0]["text"])
+        self.click("clear")
+        self.assertEqual(panel(), empty)
+        self.click(placeholder)
+        self.assertFalse(self.replies())
+
     def test_address_one_shop_free(self):
         db.set_city(self.c,"Минеральные Воды")
         db.set_setting("draft:"+self.c,json.dumps({"адрес":"ул. Лесная, 12"}))
