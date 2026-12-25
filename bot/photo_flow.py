@@ -473,6 +473,40 @@ def revision_budget(text, label, limit):
     return label, limit
 
 
+def notify_revision(q):
+    """Notify the original florist card, never pause the client or make a new card."""
+    count = q.get("revisions", 0)
+    note = "Новый бюджет клиента для пересчёта: " + q["budget"]
+    if q.get("previous"):
+        note += "\nПрежняя цена — " + po.rub(q["previous"])
+    note += "\nМожно указать новую стоимость в карточке или нажать «Отвечу сам»."
+    notified = q.setdefault("revision_help_alerted", [])
+    delivered = False
+    for chat, mid in q["refs"]:
+        ref = [str(chat), mid]
+        offer_help = count >= 3 and ref not in notified
+        text = note
+        if offer_help:
+            text += "\n⚠️ Клиент несколько раз запросил пересчёт букета. Возможно, потребуется ваша помощь."
+            # An ambiguous transport failure must not resend a help alert.
+            notified.append(ref)
+            po.save(q)
+        try:
+            sent = tg.send(chat, text, reply_to_message_id=mid)
+            delivered = bool(sent) or delivered
+            if offer_help and not sent:  # definite rejection: permit a later retry
+                notified.remove(ref)
+                po.save(q)
+        except (OSError, ValueError):
+            tg.log.warning("Не удалось подтвердить уведомление о пересчёте")
+    return delivered
+
+
+def delivery_objection(text):
+    return bool(re.search(r"\bдоставк\w*\b", text, re.I) and re.search(
+        r"\b(?:дорог\w*|дешев\w*|подешев\w*)\b", text, re.I))
+
+
 def turn(q, text, send):
     """Consume only photo-specific turns. Ordinary checkout still uses brain.respond."""
     c = q["client"]
@@ -497,6 +531,14 @@ def turn(q, text, send):
     if resize or phase == "revise":
         label, limit = revision_budget(text, label, limit)
     reply = ""
+    if not choice and phase in ("offered", "accepted", "revise") and delivery_objection(t):
+        # A delivery objection may not become the budget of the bouquet.
+        db.add_message(c, "user", text)
+        if text not in q["notes"]:
+            q["notes"].append(text)
+        refresh(q)
+        say(c, "Уточните, пожалуйста, вы хотите пересчитать стоимость букета или обсудить стоимость доставки? 🌸", send)
+        return True
     if choice:
         reply = request_view(q, choice)
     elif q.get("view") and t.isdigit():
@@ -515,7 +557,8 @@ def turn(q, text, send):
             q["phase"] = "revise"
             reply = po.REVISE
         else:
-            q.update(phase="waiting", previous=q["price"], price=None, approved=False, budget=label, limit=limit)
+            q.update(phase="waiting", previous=q["price"], price=None, approved=False, budget=label, limit=limit,
+                     revisions=q.get("revisions", 0) + 1)
             reply = "Передам флористу новый бюджет для пересчёта 🌸"
     elif phase == "offered" and not rejects_catalogue and re.match(r"^(да\b|соглас|ок\b|оформ|подойд[её]т|устраивает|беру|давайте|хорошо|подходит)", t):
         q["phase"] = "accepted"
@@ -553,5 +596,8 @@ def turn(q, text, send):
         if rejects_catalogue:
             reply = "Поняла, продолжаем с букетом по вашей фотографии 🌸\n\n" + reply
     refresh(q, advance=phase != q["phase"])
+    if phase in ("offered", "accepted", "revise") and q["phase"] == "waiting" and label:
+        if not notify_revision(q):
+            reply = "Новый бюджет сохранила 🌸 Пока не удалось подтвердить уведомление флориста."
     say(c, reply, send)
     return True

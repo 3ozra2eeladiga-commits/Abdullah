@@ -280,6 +280,79 @@ class Bouquet(unittest.TestCase):
         self.amount("2400")
         self.assertIn("2 400 ₽", self.out[-1][1])
 
+    def test_form6_revision_alert_uses_existing_card_and_client_budget(self):
+        old = self.start("Хочу такой до 5000 рублей")
+        self.click("same")
+        self.amount("4500")
+        self.assertEqual(self.turn("Дорого"), po.REVISE)
+        self.assertFalse(any("Новый бюджет клиента" in k.get("text", "") for m, k in self.api))
+        self.turn("У меня бюджет до 3000 рублей")
+        q = po.current(self.c)
+        self.assertEqual((q["id"], q["photo"], q["previous"], q["limit"], q["price"]),
+                         (old["id"], old["photo"], 4500, 3000, None))
+        alerts = [k for m, k in self.api if m == "sendMessage" and
+                  "Новый бюджет клиента" in k.get("text", "")]
+        self.assertEqual(len(alerts), 1)
+        self.assertEqual(alerts[0]["reply_to_message_id"], q["refs"][0][1])
+        self.assertIn("3000", alerts[0]["text"])
+        self.assertIn("Отвечу сам", str(flow.buttons(q)))
+        self.assertFalse(db.is_paused(self.c))
+        self.click("take")
+        self.assertTrue(db.is_paused(self.c))
+        n = len(self.out)
+        self.turn("А если розы?")
+        self.assertEqual(len(self.out), n)
+        self.click("update")
+        self.amount("2800; розы")
+        self.click("resume")
+        self.assertFalse(db.is_paused(self.c))
+        self.assertEqual(po.current(self.c)["price"], 2800)
+
+    def test_form6_revision_delivery_objection_does_not_change_bouquet(self):
+        self.start("Хочу такой до 5000 рублей")
+        self.click("same")
+        self.amount("4500")
+        self.turn("Дорого за доставку, можно дешевле?")
+        q = po.current(self.c)
+        self.assertEqual((q["phase"], q["price"], q["limit"]), ("offered", 4500, 5000))
+        self.assertNotEqual(self.out[-1][1], po.REVISE)
+
+    def test_form6_revision_direct_budget_with_no_manual_pause(self):
+        self.start()
+        self.click("same")
+        self.amount("4500")
+        self.turn("Дорого, у меня бюджет 3000 рублей")
+        q = po.current(self.c)
+        self.assertEqual((q["phase"], q["limit"], q["previous"]), ("waiting", 3000, 4500))
+        self.assertFalse(db.is_paused(self.c))
+        self.click("similar")
+        self.amount("2900")
+        self.assertIn("2 900 ₽", self.out[-1][1])
+        self.assertEqual(po.current(self.c)["phase"], "offered")
+
+    def test_form6_third_distinct_revision_alert_without_limit(self):
+        old = self.start("Хочу такой")
+        self.click("same")
+        self.amount("6000")
+        for i, budget in enumerate((5000, 4000, 3000, 2500), 1):
+            self.turn("Дорого")
+            self.turn("Дорого")  # repeated while waiting for the new budget
+            self.turn(f"Бюджет до {budget} рублей")
+            self.turn(f"Бюджет до {budget} рублей")  # update while awaiting florist
+            q = po.current(self.c)
+            self.assertEqual(q["revisions"], i)
+            self.assertEqual(q["id"], old["id"])
+            self.assertFalse(db.is_paused(self.c))
+            self.click("similar")
+            self.amount(str(budget))
+            self.assertEqual(po.current(self.c)["phase"], "offered")
+        help_alerts = [k for m, k in self.api if m == "sendMessage" and
+                       "Клиент несколько раз запросил пересчёт" in k.get("text", "")]
+        self.assertEqual(len(help_alerts), 1)
+        self.assertIn("3000", help_alerts[0]["text"])
+        self.assertEqual(help_alerts[0]["reply_to_message_id"], old["refs"][0][1])
+        self.assertIn("2 500 ₽", self.out[-1][1])
+
     def test_direct_revision(self):
         self.start()
         self.click("same")
