@@ -247,6 +247,12 @@ def _confirm_summary(client, text, shown):
         return None
     db.add_message(client, "user", text)
     city = db.get_city(client) or o.get("город")
+    active = po.current(client)
+    if active and active.get("recheck"):
+        active["recheck_final"] = True
+        po.save(active)
+        db.set_setting(f"summary_sent:{client}", shown)
+        return brain.Reply(text=photo_flow.RECHECK_WAIT, city=city)
     check = db.get_setting(f"replacement_check:{client}")
     if check and json.loads(db.get_setting(f"phq:{check}") or "{}").get("item") == db.get_setting(f"chosen:{client}"):
         db.set_setting(f"summary_sent:{client}", shown)
@@ -1144,6 +1150,13 @@ def deliver(client, text, from_staff=False, quote="", question_id=None, staff_na
             return
         if not from_staff and not db.is_paused(client) and not _photo_buf(client):
             active = po.current(client)
+            if active:
+                # A courtesy/support/payment turn does not resume a stale bouquet.
+                photo_flow.observe_return(active, text, _send_text,
+                    continuing=(not _small_customer_turn(client, text, quote)
+                                and not _is_complaint(text)
+                                and not (CALLBACK_RE.search(text or "") or HUMAN_REQ_RE.search(text or ""))),
+                    final_confirmation=bool(db.get_setting(f"summary_sent:{client}") and _summary_yes(text)))
             if (active and not quote and (brain._delivery_price_question(text) or db.get_setting(f"delivq_need:{client}"))
                     and catalog.match_city(text) in (None, db.get_city(client))):
                 # Reuse the delivery inquiry within the known shop before photo budget parsing.
@@ -1322,7 +1335,8 @@ def deliver(client, text, from_staff=False, quote="", question_id=None, staff_na
                         nq = "Поняла, что-то не так 🙏 Напишите, пожалуйста, что именно исправить — и я пришлю новый итог 🌸"
                     db.add_message(client, "assistant", nq)
                     reply.text = nq
-            if not from_staff and reply and reply.text and not reply.order and not reply.photos and _bot_stuck(client, reply.text):
+            if (not from_staff and reply and reply.text and not reply.order and not reply.photos
+                    and reply.text != photo_flow.RECHECK_WAIT and _bot_stuck(client, reply.text)):
                 _to_human(client, f"(бот не понимает клиента — повторяет одно и то же) {text}", saved=True)
                 return
         except llm.BudgetExceeded as e:
@@ -1341,6 +1355,14 @@ def deliver(client, text, from_staff=False, quote="", question_id=None, staff_na
 
         active = po.current(client)
         if active and (reply.order or "Всё верно?" in (reply.text or "")):
+            if reply.order and active.get("recheck"):
+                # Never save an order or treat an unshown total as confirmed.
+                active["recheck_final"] = True
+                po.save(active)
+                if shown and db.get_pending_order(client) and brain._order_summary(db.get_pending_order(client)) == shown:
+                    db.set_setting(f"summary_sent:{client}", shown)
+                photo_flow.say(client, photo_flow.RECHECK_WAIT, _send_text)
+                return
             if active["phase"] != "accepted" or not active["price"]:
                 db.clear_pending_order(client)
                 photo_flow.say(client, photo_flow.next_step(active), _send_text)

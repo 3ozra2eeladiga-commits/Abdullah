@@ -1,6 +1,7 @@
 """Client and Telegram adapters for the photo quote, serialized by app._client_locks."""
 import json
 import re
+from time import time as _now
 from . import brain, db, photo_order as po, telegram_bot as tg
 
 
@@ -16,6 +17,8 @@ def buttons(q):
         actions = [("cancel", "Отменить ввод")]
         if q.get("pending"):
             actions[:0] = [("approve", "✅ Подтвердить сумму"), ("correct", "✏️ Исправить сумму")]
+    elif q.get("recheck"):
+        actions = [("stock_ok", "✅ Наличие, состав и цена актуальны"), po.MAIN[-1]]
     elif q["phase"] != "waiting":
         actions = [po.MAIN[-1]]
     if q.get("before") and not q.get("approved") and not q.get("prompt"):
@@ -47,6 +50,8 @@ def caption(q):
         tail.append("Прежняя цена — " + po.rub(q["previous"]))
     if q.get("price"):
         tail.append(po.TITLES[q["kind"]] + " — " + po.rub(q["price"]))
+    if q.get("recheck"):
+        tail.append("⚠️ Повторная проверка: наличие, состав и прежняя стоимость")
     if q.get("manual"):
         tail.append("🙋 Диалог ведёт флорист")
     if q.get("pending"):
@@ -115,6 +120,114 @@ def say(c, text, send):
         db.add_message(c, "assistant", text)
         return True
     return False
+
+
+RECHECK_SEC = 2 * 60 * 60
+RECHECK_NOTICE = "Уточню у флориста, остались ли нужные цветы в наличии и актуальна ли прежняя стоимость 🌸"
+RECHECK_WAIT = "Данные сохранила 🌸 Сначала дождёмся повторной проверки наличия и стоимости флористом."
+RECHECK_OK = "Флорист подтвердил: цветы в наличии, состав и стоимость актуальны 🌸"
+
+
+def clear_recheck(q):
+    for key in ("recheck", "recheck_alerted", "recheck_final", "recheck_due"):
+        q.pop(key, None)
+
+
+def action_text(text):
+    """Explicit cancellation/switch must not be confused with rejecting the catalogue."""
+    return re.sub(r"\bне\s+(?:(?:хочу|надо|нужно|буду|выбираю|беру)\s+)?(?:букет\w*\s+)?из каталога\b", "", text)
+
+
+def cancellation(q, t, action):
+    return bool((q["phase"] == "offered" and re.fullmatch(r"нет(?:,? спасибо)?|не подходит|отказываюсь", t))
+                or (po.CANCEL.search(action) and not re.search(
+                    r"замен|дороже|менять|открытк|доставк|фото|самовывоз|упаковк", action)))
+
+
+def observe_return(q, text, send, *, continuing=True, final_confirmation=False):
+    """On a real client turn only; no scheduler or changes to payment/order rules.
+
+    The stored last contact and offer timestamps survive restarts. For pre-release
+    quotes use only a known current-dialogue timestamp; never guess one.
+    """
+    c = q["client"]
+    if (q.get("manual") or db.is_paused(c) or db.get_setting("active_order:" + c)
+            or q["phase"] not in ("offered", "accepted") or not q.get("price")):
+        return
+    now = _now()
+    previous = max(q.get("confirmed_at", 0), q.get("contact_at", 0), db.last_message_at(c))
+    q["contact_at"] = now
+    if previous > 0 and now - previous >= RECHECK_SEC:
+        q["recheck_due"] = True
+    t = text.lower().strip(" .!?")
+    action = action_text(t)
+    _, limit = po.budget(text)
+    if (not continuing or cancellation(q, t, action) or
+            re.search(r"из каталога|выбираю №|покажите каталог", action) or po.OTHER.search(t)
+            or resize_request(t, q["phase"]) or po.EXPENSIVE.search(t)
+            or (limit and limit < q["price"] and q["phase"] == "offered")):
+        po.save(q)
+        return
+    started = not q.get("recheck") and q.get("recheck_due")
+    if started:
+        q.pop("recheck_due", None)
+        q.update(recheck=True, recheck_alerted=[])
+        # Save before Telegram operations so even a failed notification cannot release the old offer.
+        refresh(q, advance=True)
+    else:
+        po.save(q)
+    if not q.get("recheck"):
+        return
+    # Notify once per original florist card. Failed sends can be retried on a later
+    # client turn; no new quote/card and no client reminders while absent.
+    alerted = q.setdefault("recheck_alerted", [])
+    for chat, mid in q["refs"]:
+        ref = [str(chat), mid]
+        if ref not in alerted:
+            try:
+                sent = tg.send(chat,
+                    "⏳ Клиент вернулся после паузы. Проверьте наличие цветов, состав и прежнюю стоимость. "
+                    "Если всё актуально, подтвердите в карточке. Если нет — «Отвечу сам» и предложите замену.",
+                    reply_to_message_id=mid)
+            except (OSError, ValueError):
+                # Transport timeout is ambiguous: the notice may have arrived.
+                # Keep the original card in recheck state; do not resend this
+                # alert blindly. A definite API rejection can be retried.
+                tg.log.warning("Отправка уведомления о повторной проверке не подтверждена")
+                alerted.append(ref)
+                po.save(q)
+                continue
+            if sent:
+                alerted.append(ref)
+                po.save(q)
+    if started and not final_confirmation:
+        # A status notice is not a new dialogue prompt: retain the previous
+        # unanswered city/way/photo/checkout question for numeric replies.
+        try:
+            send(c, RECHECK_NOTICE)
+        except (OSError, ValueError):
+            tg.log.warning("Не удалось подтвердить отправку сообщения о повторной проверке")
+
+
+def confirm_stock(q, send):
+    c = q["client"]
+    if (not q.get("recheck") or q.get("manual") or db.is_paused(c)
+            or db.get_setting("active_order:" + c) or q["phase"] not in ("offered", "accepted")
+            or not q.get("price")):
+        return STALE
+    held = q.get("recheck_final")
+    clear_recheck(q)
+    q["confirmed_at"] = _now()
+    refresh(q, advance=True)
+    # Do not replace the preceding question or manufacture checkout consent.
+    # An unchanged quote keeps its original acceptance, price and composition.
+    try:
+        delivered = send(c, RECHECK_OK + (" Подтвердите, пожалуйста, итог заказа." if held and
+                                          db.get_setting("summary_sent:" + c) else ""))
+    except (OSError, ValueError):
+        delivered = False
+    return ("Повторная проверка завершена." if delivered is not False else
+            "Проверка сохранена, но уведомление клиенту не подтверждено.")
 
 
 def summary(c, text):
@@ -202,12 +315,17 @@ def submit(q, amount, send, confirmed=False):
         refresh(q, advance=True)
         return "⚠️ Цена превышает бюджет. Исправьте или подтвердите сумму в карточке."
     action = q["action"]
+    rechecking = q.get("recheck")
+    clear_recheck(q)
+    q["confirmed_at"] = _now()
     q.update(price=amount, kind="manual" if action == "update" else action, prompt=None, pending=None)
     db.clear_pending_order(c)
     db.del_setting("summary_sent:" + c)
     if action == "update":
         q["phase"] = "accepted"
         if q.get("detail"):
+            if rechecking and q.get("before") and q["detail"] != q.get("composition"):
+                q["approved"] = False
             q["composition"] = q["detail"]
             q["wishes"].append(q["detail"])
         refresh(q, advance=True)
@@ -253,6 +371,10 @@ def handle(qid, locks, send, chat, user, mid, *, text=None, action=None, revisio
             if str(q["revision"]) != revision or [str(chat), mid] not in [
                     [str(h), m] for h, m in q["refs"] + q.get("alerts", [])]:
                 return STALE
+        if action == "stock_ok":
+            if [str(chat), mid] not in [[str(h), m] for h, m in q["refs"]]:
+                return STALE
+            return confirm_stock(q, send)
         if action == "agreed" and q.get("before") and not q.get("approved"):
             q["approved"] = True
         elif action == "take" and not q.get("manual"):
@@ -357,16 +479,14 @@ def turn(q, text, send):
     t = text.lower().strip(" .!?")
     # A refusal of the catalogue is not a refusal of the customer's photo.
     # Only the remaining text may request a switch or cancellation.
-    action_text = re.sub(r"\bне\s+(?:(?:хочу|надо|нужно|буду|выбираю|беру)\s+)?(?:букет\w*\s+)?из каталога\b", "", t)
-    rejects_catalogue = action_text != t
-    declined = q["phase"] == "offered" and re.fullmatch(r"нет(?:,? спасибо)?|не подходит|отказываюсь", t)
-    if declined or (po.CANCEL.search(action_text) and not re.search(
-            r"замен|дороже|менять|открытк|доставк|фото|самовывоз|упаковк", action_text)):
+    action = action_text(t)
+    rejects_catalogue = action != t
+    if cancellation(q, t, action):
         po.invalidate(c)
         db.add_message(c, "user", text)
         say(c, "Хорошо, этот вариант отложим 🌸", send)
         return True
-    if re.search(r"из каталога|выбираю №|покажите каталог", action_text):
+    if re.search(r"из каталога|выбираю №|покажите каталог", action):
         po.invalidate(c)
         return False
     last = brain._last_bot_text(c, "")
@@ -383,6 +503,7 @@ def turn(q, text, send):
         reply = po.OPTIONS
     elif phase in ("offered", "accepted", "revise") and (resize or po.EXPENSIVE.search(t) or
             (phase == "revise" and label) or (limit and limit < q["price"] and phase == "offered")):
+        clear_recheck(q)  # a fresh florist quote supersedes the stock check
         db.clear_pending_order(c)
         db.del_setting("summary_sent:" + c)
         db.del_setting("summary_display:" + c)

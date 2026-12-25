@@ -11,6 +11,8 @@ class Bouquet(unittest.TestCase):
     def setUp(self):
         self.c = "tgb:" + self._testMethodName
         self.api, self.out = [], []
+        if self._testMethodName.startswith("test_recheck_"):
+            self.addCleanup(self.cleanup_recheck)
         for p in (patch.object(tg, "call", side_effect=self.call),
                   patch.object(tg, "staff_chats", return_value=["901"]),
                   patch.object(tg.config, "is_staff", side_effect=lambda u: u in (11, 12)),
@@ -458,6 +460,205 @@ class Bouquet(unittest.TestCase):
         self.assertEqual(order["сумма_товаров"], 3500)
         self.assertTrue(order["_photo_order"]["approved"])
         self.assertFalse(po.current(self.c))
+
+    def cleanup_recheck(self):
+        # The regression suite shares an in-memory database; leave other tests'
+        # staff queues untouched, including synthetic orders and delivery requests.
+        po.invalidate(self.c)
+        for key, value in db.settings_like("%"):
+            if key.endswith(":" + self.c) or (key.startswith(("oawait:", "ocheck:")) and value == self.c):
+                db.del_setting(key)
+        for row in db._exec("SELECT id FROM orders WHERE client=?", (self.c,)).fetchall():
+            oid = row["id"]
+            for key, _ in db.settings_like("%"):
+                if key in {f"ostatus:{oid}", f"oawait:{oid}", f"cardshop:{oid}", f"dayno:{oid}",
+                           f"dayof:{oid}", f"dayver:{oid}"} or key.startswith(f"orderref:{oid}:"):
+                    db.del_setting(key)
+        db._exec("DELETE FROM orders WHERE client=?", (self.c,))
+        db._exec("DELETE FROM messages WHERE client=?", (self.c,))
+        db._exec("DELETE FROM pauses WHERE client=?", (self.c,))
+
+    def stale_turn(self, text, delay=7200):
+        q = po.current(self.c)
+        anchor = max(q.get("confirmed_at", 0), q.get("contact_at", 0), db.last_message_at(self.c))
+        with patch.object(flow, "_now", return_value=anchor + delay):
+            return self.turn(text)
+
+    def test_recheck_at_two_hours_uses_original_card_and_offer(self):
+        q = self.start("Хочу такой на завтра до 5000")
+        self.click("same")
+        self.amount()
+        self.stale_turn("Да")
+        active = po.current(self.c)
+        self.assertTrue(active["recheck"])
+        self.assertEqual((active["id"], active["photo"], active["price"], active["phase"]),
+                         (q["id"], q["photo"], 3500, "accepted"))
+        self.assertEqual(active["refs"], q["refs"])
+        self.assertTrue(any(flow.RECHECK_NOTICE in t for c, t in self.out))
+        self.assertEqual(sum(m == "sendPhoto" for m, k in self.api), 1)
+        self.assertEqual(sum("Клиент вернулся после паузы" in k.get("text", "") for m, k in self.api), 1)
+        self.turn("Доставка")
+        self.assertEqual(sum("Клиент вернулся после паузы" in k.get("text", "") for m, k in self.api), 1)
+        old = po.current(self.c)
+        self.click("stock_ok", user=99)
+        self.assertTrue(po.current(self.c)["recheck"])
+        self.click("stock_ok")
+        self.assertFalse(po.current(self.c).get("recheck"))
+        self.assertEqual(po.current(self.c)["price"], 3500)
+        self.assertEqual(po.current(self.c)["phase"], "accepted")
+        n = len(self.out)
+        self.click("stock_ok", q=old)
+        self.assertEqual(len(self.out), n)
+        self.assertFalse(db.last_order_id(self.c))
+
+    def test_recheck_not_before_two_hours_or_on_courtesy(self):
+        self.start("Хочу такой на завтра")
+        self.click("same")
+        self.amount()
+        self.stale_turn("Да", 7199)
+        self.assertFalse(po.current(self.c).get("recheck"))
+        self.stale_turn("Спасибо")
+        self.assertFalse(po.current(self.c).get("recheck"))
+        self.assertFalse(any("Клиент вернулся после паузы" in k.get("text", "") for m, k in self.api))
+        self.turn("Доставка")  # a polite return must not refresh an old quote
+        self.assertTrue(po.current(self.c)["recheck"])
+
+    def test_recheck_blocks_final_order_until_florist_checks_and_client_confirms(self):
+        self.start("Сколько стоит? На завтра")
+        self.click("same")
+        self.amount()
+        self.turn("Да")
+        self.turn("2")
+        self.turn("1")
+        self.turn("1 Анна\n2 80000000000\n3 15:00")
+        self.turn("нет")
+        summary = self.turn("да")
+        self.assertIn("Всё верно?", summary)
+        before = db.get_pending_order(self.c)
+        self.assertIn("3 500 ₽", summary)
+        self.assertIn("повторной проверки", self.stale_turn("да"))
+        self.assertFalse(db.last_order_id(self.c))
+        self.assertEqual(db.get_pending_order(self.c), before)
+        self.assertTrue(po.current(self.c).get("recheck_final"))
+        for _ in range(3):
+            self.assertIn("повторной проверки", self.turn("да"))
+            self.assertFalse(db.last_order_id(self.c))
+        self.assertFalse(db.is_paused(self.c))
+        self.click("stock_ok")
+        self.assertFalse(db.last_order_id(self.c))
+        self.assertEqual(db.get_pending_order(self.c), before)
+        self.assertIn("Подтвердите", self.out[-1][1])
+        with patch.object(tg, "notify_staff_order"), patch.object(tg, "ring"):
+            self.turn("да")
+        order = db.get_order(db.last_order_id(self.c))[1]
+        self.assertEqual(order["сумма_товаров"], 3500)
+        self.assertEqual(order["получение"], "самовывоз")
+        self.assertFalse(po.current(self.c))
+
+    def test_recheck_fresh_quote_supersedes_and_old_action_cannot_release_it(self):
+        self.start()
+        self.click("same")
+        self.amount()
+        self.stale_turn("Да")
+        old = po.current(self.c)
+        self.turn("Дорого, можно до 2500 рублей?")
+        self.assertFalse(po.current(self.c).get("recheck"))
+        self.assertEqual(po.current(self.c)["phase"], "waiting")
+        self.click("stock_ok", q=old)
+        self.assertEqual(po.current(self.c)["phase"], "waiting")
+        self.click("similar")
+        self.amount("2500")
+        self.assertEqual(po.current(self.c)["price"], 2500)
+        self.assertFalse(po.current(self.c).get("recheck"))
+
+    def test_recheck_alternative_is_manual_no_automatic_resume(self):
+        self.start()
+        self.click("same")
+        self.amount()
+        self.stale_turn("Да")
+        self.click("take")
+        self.assertTrue(db.is_paused(self.c))
+        n = len(self.out)
+        app.deliver(self.c, "Какие цветы остались?")
+        self.assertEqual(len(self.out), n)
+        self.click("resume")
+        self.assertTrue(po.current(self.c)["recheck"])
+        self.click("stock_ok")
+        self.assertFalse(po.current(self.c).get("recheck"))
+
+    def test_recheck_cancellation_and_no_paid_order_changes(self):
+        self.start()
+        self.click("same")
+        self.amount()
+        self.stale_turn("Передумала")
+        self.assertFalse(po.current(self.c))
+        self.assertFalse(any("Клиент вернулся после паузы" in k.get("text", "") for m, k in self.api))
+        self.start()
+        self.click("same")
+        self.amount()
+        # Simulate a previously accepted/paid active order. The freshness gate must not start.
+        oid = db.save_order(self.c, {"сумма": 3500})
+        db.set_setting("active_order:" + self.c, oid)
+        db.set_setting(f"ostatus:{oid}", "paid")
+        q = po.current(self.c)
+        with patch.object(flow, "_now", return_value=q["confirmed_at"] + 7201):
+            flow.observe_return(q, "Да", self.send)
+        self.assertFalse(po.current(self.c).get("recheck"))
+        self.assertEqual(db.get_setting(f"ostatus:{oid}"), "paid")
+
+    def test_recheck_delivery_question_keeps_separate_fare_and_budget(self):
+        self.start("Хочу такой до 5000")
+        self.click("same")
+        self.amount()
+        self.stale_turn("Сколько стоит доставка до Ессентуков?")
+        q = po.current(self.c)
+        self.assertTrue(q["recheck"])
+        self.assertEqual((q["price"], q["limit"], q["phase"]), (3500, 5000, "offered"))
+        self.assertTrue(db.get_setting("fare:" + self.c))
+        self.click("stock_ok")
+        self.assertEqual(po.current(self.c)["price"], 3500)
+        self.assertTrue(db.get_setting("fare:" + self.c))
+
+    def test_recheck_legacy_offer_and_ambiguous_alert_delivery(self):
+        self.start()
+        self.click("same")
+        self.amount()
+        q = po.current(self.c)
+        q.pop("confirmed_at", None)  # sessions created before this rule
+        po.save(q)
+        orig = tg.send
+        attempts = []
+        def flaky(chat, text, **kw):
+            if "Клиент вернулся после паузы" in text:
+                attempts.append(chat)
+                raise TimeoutError("synthetic transport timeout")
+            return orig(chat, text, **kw)
+        with patch.object(tg, "send", side_effect=flaky):
+            self.stale_turn("Да")
+            self.turn("Доставка")
+        self.assertEqual(len(attempts), 1)
+        self.assertTrue(po.current(self.c)["recheck"])
+        self.assertFalse(db.last_order_id(self.c))
+        self.click("stock_ok")
+        self.assertFalse(po.current(self.c).get("recheck"))
+
+    def test_recheck_preserves_photo_choice_and_composition_approval(self):
+        self.start("Хочу такой на завтра")
+        self.click("same")
+        self.amount()
+        self.turn("Да")
+        self.turn("Можно фото?")
+        self.stale_turn("2")
+        q = po.current(self.c)
+        self.assertTrue(q["recheck"])
+        self.assertTrue(q["before"])
+        self.assertFalse(q["approved"])
+        self.assertFalse(q.get("view"))
+        self.click("stock_ok")
+        self.assertFalse(po.current(self.c)["approved"])
+        self.assertIn(po.BLOCK, flow.render(po.current(self.c)))
+        self.click("agreed")
+        self.assertTrue(po.current(self.c)["approved"])
 
     def test_budget_after_prompt(self):
         self.start()

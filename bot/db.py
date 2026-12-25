@@ -101,6 +101,14 @@ def history(client, limit=None):
     return [{"role": r["role"], "content": r["content"]} for r in reversed(rows)]
 
 
+def last_message_at(client):
+    """Last persisted turn of this checkout, not a previous completed order."""
+    start = int(get_setting(f"hist_from:{client}") or 0)
+    row = _exec("SELECT created FROM messages WHERE client=? AND id>? ORDER BY id DESC LIMIT 1",
+                (client, start)).fetchone()
+    return row["created"] if row else 0
+
+
 def save_order(client, data):
     cur = _exec("INSERT INTO orders(client, data, created) VALUES (?,?,?)",
                 (client, json.dumps(data, ensure_ascii=False), time.time()))
