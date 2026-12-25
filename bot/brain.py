@@ -2616,7 +2616,13 @@ def _total_budget_question(client, city, incoming):
     return Reply(text=text,city=city)
 
 
-def _delivery_inquiry(client, city, incoming):
+def _delivery_price_question(incoming):
+    """Use the same standalone delivery inquiry guard in all entry points."""
+    return bool(DELIV_PRICE_RE.search(incoming) and not re.search(
+        r"букет|открытк|корзин|самовывоз|заказ №|отмен", incoming, re.I))
+
+
+def _delivery_inquiry(client, city, incoming, *, record=True):
     """Самостоятельный вопрос о цене не должен теряться за анкетой или выбором цветов."""
     if not config.DELIVERY_BY_FLORIST or db.get_setting(f"cardstep:{client}"):
         return
@@ -2626,7 +2632,7 @@ def _delivery_inquiry(client, city, incoming):
         return
     if not asking and not (catalog.match_city(incoming) or _has_address([incoming])):
         return
-    if asking and re.search(r"букет|открытк|корзин|самовывоз|заказ №|отмен", incoming, re.I):
+    if asking and not _delivery_price_question(incoming):
         return
     history = db.history(client, 50)
     dest = _deliv_dest(client, city, incoming, history) if city else ""
@@ -2647,8 +2653,9 @@ def _delivery_inquiry(client, city, incoming):
             short = re.search(r"\bтолько (?:цену|стоимость|сумму)\b", incoming, re.I)
             reply = Reply(text="Уточню у флориста 🌸" if short else "Уточню стоимость доставки у флориста и напишу вам здесь 🌸",city=city,
                           delivery_dest=dest, question=f"Стоимость доставки — {dest}. {incoming}")
-    db.add_message(client,"user",incoming)
-    db.add_message(client,"assistant",reply.text)
+    if record:
+        db.add_message(client,"user",incoming)
+        db.add_message(client,"assistant",reply.text)
     return reply
 
 

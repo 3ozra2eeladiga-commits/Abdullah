@@ -97,6 +97,112 @@ class Bouquet(unittest.TestCase):
         self.assertIn("Юца", flow.render(po.current(self.c)))
         self.assertEqual(db.get_city(self.c), "Пятигорск")
 
+    def test_form8_delivery_question_during_photo_city_selection(self):
+        self.addCleanup(po.invalidate, self.c)
+        for key in ("await", "awaitmsgs", "fare", "delivq", "delivq_need"):
+            self.addCleanup(db.del_setting, f"{key}:{self.c}")
+        self.assertFalse(self.start("Сможете ли собрать?", city=False))
+        self.assertIn(brain.SHORT_CITY, self.out[-1][1])
+        question = "Сколько стоит доставка до Ессентуков?"
+        answer = self.turn(question)
+        q = po.current(self.c)
+        self.assertEqual(q["photo"], "image")
+        self.assertEqual(q["phase"], "waiting")
+        self.assertEqual(db.get_setting("delivery_town:" + self.c), "Ессентуки")
+        self.assertEqual(sum(m == "sendPhoto" for m, k in self.api), 1)
+        import json
+        fare = json.loads(db.get_setting("fare:" + self.c) or "{}")
+        self.assertEqual(fare.get("dest"), "Ессентуки")
+        self.assertTrue(any("Клиент спрашивает стоимость доставки" in k.get("text", "")
+                            for m, k in self.api if m == "sendMessage"))
+        self.assertIn("стоимость доставки", answer)
+        self.assertIn(po.SENT, answer)
+        self.assertEqual(flow.users(self.c).count(question), 1)
+        self.assertFalse(db.last_order_id(self.c))
+        self.assertIsNone(q["price"])
+        self.assertFalse(q.get("budget"))
+        self.assertIn("уточняет стоимость доставки", self.turn(question))
+        self.assertEqual(json.loads(db.get_setting("fare:" + self.c))["id"], fare["id"])
+        self.assertEqual(po.current(self.c)["id"], q["id"])
+        self.assertEqual(sum(m == "sendPhoto" for m, k in self.api), 1)
+
+    def test_form8_active_photo_separate_florist_price(self):
+        import json
+        from bot import delivery_quote as fee
+        self.addCleanup(po.invalidate, self.c)
+        for key in ("await", "awaitmsgs", "fare", "delivq", "fare_quote", "delivq_need"):
+            self.addCleanup(db.del_setting, f"{key}:{self.c}")
+        q = self.start("Хочу такой до 5000")
+        self.click("same")
+        self.amount("3500")
+        self.turn("Сколько стоит доставка до Ессентуков?")
+        fare = json.loads(db.get_setting("fare:" + self.c))
+        self.assertEqual(fare["dest"], "Ессентуки")
+        chat, mid = fare["copies"][0]
+        send = lambda c, text: self.send(c, text)
+        with patch.object(tg, "_biz_conn_id", return_value="test"), patch.dict(
+                tg._hooks, on_fare=lambda cq: fee.handle(cq, app._client_locks, send)):
+            for action in ("open", "shop0", "7", "0", "0", "send0-700"):
+                tg._handle_callback({"id": "test", "from": {"id": 11},
+                    "message": {"chat": {"id": int(chat)}, "message_id": mid},
+                    "data": f"fare:{fare['id']}:{action}"}, None)
+        self.assertIn("700 ₽", self.out[-1][1])
+        original = po.current(self.c)
+        self.assertEqual((original["id"], original["photo"], original["price"], original["limit"], original["phase"]),
+                         (q["id"], q["photo"], 3500, 5000, "offered"))
+        self.assertFalse(db.last_order_id(self.c))
+        self.assertEqual(json.loads(db.get_setting("fare_quote:" + self.c))["amount"], "700")
+
+    def test_form8_missing_destination_is_asked_then_forwarded(self):
+        import json
+        self.addCleanup(po.invalidate, self.c)
+        for key in ("await", "awaitmsgs", "fare", "delivq", "delivq_need"):
+            self.addCleanup(db.del_setting, f"{key}:{self.c}")
+        q = self.start("Хочу такой")
+        self.assertEqual(self.turn("Сколько стоит доставка?"), brain.DELIV_DEST_Q)
+        self.assertFalse(db.get_setting("fare:" + self.c))
+        self.turn("Ессентуки")
+        self.assertEqual(json.loads(db.get_setting("fare:" + self.c))["dest"], "Ессентуки")
+        self.assertEqual(po.current(self.c)["id"], q["id"])
+        self.assertFalse(po.current(self.c).get("budget"))
+
+    def test_form9_reject_catalogue_preserves_current_photo(self):
+        self.addCleanup(po.invalidate, self.c)
+        q = self.start("Сможете собрать такой?")
+        self.assertTrue(q)
+        for phrase in ("Нет, не из каталога, хочу по своему фото", "Не хочу из каталога"):
+            with self.subTest(phrase=phrase):
+                self.turn(phrase)
+                current = po.current(self.c)
+                self.assertIsNotNone(current)
+                self.assertEqual((current["id"], current["photo"], current["phase"]),
+                                 (q["id"], q["photo"], "waiting"))
+                self.assertIsNone(current["price"])
+                self.assertFalse(db.last_order_id(self.c))
+        self.assertEqual(sum(m == "sendPhoto" for m, k in self.api), 1)
+
+    def test_form9_catalogue_negation_does_not_accept_offer(self):
+        self.addCleanup(po.invalidate, self.c)
+        q = self.start("Сможете собрать такой?")
+        self.click("same")
+        self.amount("3500")
+        self.turn("Да, но не из каталога")
+        current = po.current(self.c)
+        self.assertEqual((current["id"], current["price"], current["phase"]), (q["id"],3500,"offered"))
+        self.assertFalse(db.last_order_id(self.c))
+        self.turn("Не из каталога, покажите состав до сборки")
+        self.assertTrue(po.current(self.c)["before"])
+        self.assertFalse(po.current(self.c)["approved"])
+
+    def test_form9_explicit_catalogue_switch_and_cancellation_remain(self):
+        self.addCleanup(po.invalidate, self.c)
+        self.start()
+        self.assertFalse(flow.turn(po.current(self.c), "Покажите каталог", self.send))
+        self.assertFalse(po.current(self.c))
+        self.start()
+        self.assertTrue(flow.turn(po.current(self.c), "Передумала", self.send))
+        self.assertFalse(po.current(self.c))
+
     def test_budget(self):
         for text, cap in [("До 3000 рублей.", 3000), ("В пределах 5000.", 5000),
                           ("От 3000 до 4000.", 4000), ("Тысячи три.", 3000),

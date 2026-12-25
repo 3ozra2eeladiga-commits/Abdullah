@@ -355,14 +355,18 @@ def turn(q, text, send):
     """Consume only photo-specific turns. Ordinary checkout still uses brain.respond."""
     c = q["client"]
     t = text.lower().strip(" .!?")
+    # A refusal of the catalogue is not a refusal of the customer's photo.
+    # Only the remaining text may request a switch or cancellation.
+    action_text = re.sub(r"\bне\s+(?:(?:хочу|надо|нужно|буду|выбираю|беру)\s+)?(?:букет\w*\s+)?из каталога\b", "", t)
+    rejects_catalogue = action_text != t
     declined = q["phase"] == "offered" and re.fullmatch(r"нет(?:,? спасибо)?|не подходит|отказываюсь", t)
-    if declined or (po.CANCEL.search(t) and not re.search(
-            r"замен|дороже|менять|открытк|доставк|фото|самовывоз|упаковк", t)):
+    if declined or (po.CANCEL.search(action_text) and not re.search(
+            r"замен|дороже|менять|открытк|доставк|фото|самовывоз|упаковк", action_text)):
         po.invalidate(c)
         db.add_message(c, "user", text)
         say(c, "Хорошо, этот вариант отложим 🌸", send)
         return True
-    if re.search(r"из каталога|выбираю №|покажите каталог", t):
+    if re.search(r"из каталога|выбираю №|покажите каталог", action_text):
         po.invalidate(c)
         return False
     last = brain._last_bot_text(c, "")
@@ -392,7 +396,7 @@ def turn(q, text, send):
         else:
             q.update(phase="waiting", previous=q["price"], price=None, approved=False, budget=label, limit=limit)
             reply = "Передам флористу новый бюджет для пересчёта 🌸"
-    elif phase == "offered" and re.match(r"^(да\b|соглас|ок\b|оформ|подойд[её]т|устраивает|беру|давайте|хорошо|подходит)", t):
+    elif phase == "offered" and not rejects_catalogue and re.match(r"^(да\b|соглас|ок\b|оформ|подойд[её]т|устраивает|беру|давайте|хорошо|подходит)", t):
         q["phase"] = "accepted"
     elif re.search(r"каки|чем|како|перечисл|назван|из чего|уточн|замените|поменя|скорректир|обязательн", t) and re.search(
             r"размер|цвет|состав|замен|букет|роз|пион|вместо|диаметр", t):
@@ -401,6 +405,9 @@ def turn(q, text, send):
         for chat, mid in q["refs"]:
             tg.send(chat, "Уточнение по букету\n" + text[:3800], reply_to_message_id=mid)
         reply = "Уточню у флориста 🌸"
+    elif rejects_catalogue:
+        # Keep the existing quote; capture other facts before choosing the next prompt.
+        pass
     elif phase == "waiting" and (label or po.PREFERENCE.search(t) or last.endswith((po.WISH, po.BUDGET))):
         if last.endswith(po.WISH) and text not in q["wishes"] and not label:
             q["wishes"].append(text)
@@ -422,6 +429,8 @@ def turn(q, text, send):
         q.update(budget=label, limit=limit)
     if not reply:
         reply = next_step(q)
+        if rejects_catalogue:
+            reply = "Поняла, продолжаем с букетом по вашей фотографии 🌸\n\n" + reply
     refresh(q, advance=phase != q["phase"])
     say(c, reply, send)
     return True

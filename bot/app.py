@@ -1144,6 +1144,17 @@ def deliver(client, text, from_staff=False, quote="", question_id=None, staff_na
             return
         if not from_staff and not db.is_paused(client) and not _photo_buf(client):
             active = po.current(client)
+            if (active and not quote and (brain._delivery_price_question(text) or db.get_setting(f"delivq_need:{client}"))
+                    and catalog.match_city(text) in (None, db.get_city(client))):
+                # Reuse the delivery inquiry within the known shop before photo budget parsing.
+                fare = _photo_delivery_reply(client, db.get_city(client), text)
+                if fare:
+                    db.add_message(client, "user", text)
+                    if text not in active["notes"] and text != active["original"]:
+                        active["notes"].append(text)
+                        photo_flow.refresh(active)
+                    photo_flow.say(client, fare.text, _send_text)
+                    return
             if active and photo_flow.turn(active, text, _send_text):
                 return
         if from_staff and question_id and not _current_question(client, question_id):
@@ -2748,6 +2759,20 @@ def _photo_nudge(client):
             _save_photo_buf(client, buf)
 
 
+def _photo_delivery_reply(client, city, incoming):
+    """A delivery price is a separate florist request, not the photo bouquet price."""
+    reply = brain._delivery_inquiry(client, city, incoming, record=False)
+    if reply and reply.question:
+        try:
+            sent = _ask_staff(client, reply, incoming)
+        except Exception as exc:
+            log.warning("Не удалось подтвердить отправку вопроса: %s", type(exc).__name__)
+            sent = False
+        if not sent:
+            reply.text = "Пока не удалось передать вопрос о доставке. Повторите его, пожалуйста 🌸"
+    return reply
+
+
 def _photo_question(client, buf):
     """Выбрать один образец и магазин. Вызывать под блокировкой клиента."""
     texts = buf.get("texts", [])
@@ -2842,7 +2867,15 @@ def _photo_question(client, buf):
         return
     po.invalidate(client)
     original = texts[0] if texts else " ".join(buf["context"][-1:])
-    q = po.new(client, buf["photos"][0], original, buf["context"] + texts)
+    # A standalone delivery question can also answer the city's prompt.
+    # Keep it separate from the bouquet budget, but on the same client history/card.
+    delivery = next((t for t in reversed(texts) if brain._delivery_price_question(t)), "")
+    context = buf["context"] + texts
+    if delivery:
+        context = [t for t in context if not brain._delivery_price_question(t)]
+    q = po.new(client, buf["photos"][0], original, context)
+    if delivery and delivery != original and delivery not in q["notes"]:
+        q["notes"].append(delivery)
     requested = photo_flow.view_choice(original)
     qid = _avail_request(client, q["photo"], "📸 Букет", {"bouquet": q, "q": original})
     if not qid:
@@ -2850,13 +2883,17 @@ def _photo_question(client, buf):
         photo_flow.say(client, "Не удалось передать фотографию флористу. Напишите «повторить» 🌸", _send_text)
         return
     _save_photo_buf(client, {})
+    fare = _photo_delivery_reply(client, city, delivery) if delivery else None
     if requested:
         step = photo_flow.request_view(q, requested)
         photo_flow.refresh(q)
+    elif fare and db.get_setting(f"delivq_need:{client}"):
+        # Ask only the outstanding delivery-destination question.
+        step = ""
     else:
         step = photo_flow.next_step(q)
         po.save(q)
-    photo_flow.say(client, po.SENT + "\n\n" + step, _send_text)
+    photo_flow.say(client, "\n\n".join(filter(None, (po.SENT, fare.text if fare else "", step))), _send_text)
 
 
 def _manual_message(client, text, photo=None):
