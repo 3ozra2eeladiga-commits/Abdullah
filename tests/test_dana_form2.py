@@ -244,6 +244,47 @@ class Bouquet(unittest.TestCase):
         self.assertNotIn("Цену букета подтвердит", brain._order_summary(o))
         self.assertIn("3 500 ₽", flow.render(po.current(self.c)))
 
+    def _form11_complete_before_offer(self):
+        self.start("Сколько стоит? На завтра")
+        self.click("same")
+        self.amount()
+        db.add_message(self.c, "user", "Самовывоз завтра в 15:00, Анна 80000000000, без открытки")
+        db.set_setting("pickup_shop:" + self.c, brain._pickup_shops("Пятигорск")[0][0])
+        db.set_setting("contacts:" + self.c, '{"me_name":"Анна","me_phone":"80000000000","pickup":true}')
+        db.set_setting("nocard:" + self.c, "1")
+
+    def test_form11_complete_offer_shows_summary_without_extra_yes(self):
+        self._form11_complete_before_offer()
+        total = self.turn("Да")
+        self.assertIn("Всё верно?", total)
+        self.assertIn("3 500 ₽", total)
+        self.assertEqual(db.get_setting("summary_sent:" + self.c), total)
+        self.assertFalse(db.last_order_id(self.c))
+        with patch.object(tg, "notify_staff_order"), patch.object(tg, "ring"):
+            self.turn("да")
+        self.assertTrue(db.last_order_id(self.c))
+
+    def test_form11_failed_delivery_does_not_confirm_unseen_summary(self):
+        self._form11_complete_before_offer()
+        with patch.object(app, "_send_text", return_value=False):
+            app.deliver(self.c, "Да")
+        self.assertFalse(db.get_setting("summary_sent:" + self.c))
+        self.assertFalse(db.last_order_id(self.c))
+        # A plain yes after the failed send still cannot create an order.
+        self.turn("да")
+        self.assertFalse(db.last_order_id(self.c))
+        if not db.get_setting("summary_sent:" + self.c):
+            self.assertIn("Всё верно?", self.turn("Повторить итог"))
+        self.assertFalse(db.last_order_id(self.c))
+
+    def test_form11_missing_details_are_not_skipped(self):
+        self.start("Сколько стоит? На завтра")
+        self.click("same")
+        self.amount()
+        self.assertIn(brain.WAY_Q, self.turn("Да"))
+        self.assertFalse(db.get_setting("summary_sent:" + self.c))
+        self.assertFalse(db.last_order_id(self.c))
+
     def test_correct(self):
         self.start("До 3000, повторить")
         self.click("similar")
@@ -519,8 +560,9 @@ class Bouquet(unittest.TestCase):
         self.turn("2")
         self.turn("1")
         self.assertIn("Открытку", self.turn("1 Анна\n2 80000000000\n3 15:00"))
-        self.turn("нет")
-        summary = self.turn("да")
+        summary = self.turn("нет")
+        self.assertFalse(db.last_order_id(self.c))
+        self.assertNotIn("пришлю итог", summary)
         self.assertIn("3 500 ₽", summary)
         self.assertIn("Всё верно?", summary)
         self.assertIn("согласования", self.turn("да"))
@@ -604,8 +646,9 @@ class Bouquet(unittest.TestCase):
         self.turn("2")
         self.turn("1")
         self.turn("1 Анна\n2 80000000000\n3 15:00")
-        self.turn("нет")
-        summary = self.turn("да")
+        summary = self.turn("нет")
+        self.assertFalse(db.last_order_id(self.c))
+        self.assertNotIn("пришлю итог", summary)
         self.assertIn("Всё верно?", summary)
         before = db.get_pending_order(self.c)
         self.assertIn("3 500 ₽", summary)

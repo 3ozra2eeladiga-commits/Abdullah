@@ -1310,6 +1310,16 @@ def deliver(client, text, from_staff=False, quote="", question_id=None, staff_na
                     db.set_setting(f"lastq:{client}", nq)
                     db.add_message(client, "assistant", nq)
                     reply.text = nq
+            # Form 11: for an accepted photo quote, never request permission to show the total.
+            active = po.current(client) if not from_staff else None
+            if (active and active["phase"] == "accepted" and reply and not reply.order
+                    and not (reply.photos or reply.question or reply.handoff or reply.staff_note)
+                    and not db.is_paused(client) and photo_flow.PRE_SUMMARY.search(reply.text or "")):
+                known, prompt = photo_flow.checkout(active)
+                if prompt:
+                    reply.text = prompt
+                    db.add_message(client, "assistant", prompt)
+                    db.set_setting(f"lastq:{client}", "Всё верно?" if known else prompt)
             # «Почти всё — напишите да» → «да» → снова «Почти всё»: итог не собирается — не мучаем клиента по кругу,
             # передаём флористу всё, что собрали (она оформит сама).
             if not from_staff and reply and not reply.order and brain.ALMOST_DONE_Q in (reply.text or "") \

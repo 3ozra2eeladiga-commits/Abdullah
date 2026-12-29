@@ -116,9 +116,33 @@ def start(c, photo, rec):
 
 
 def say(c, text, send):
-    if text and not db.is_paused(c) and send(c, text) is not False:
+    if not text or db.is_paused(c):
+        return False
+    pending = db.get_pending_order(c) if text.endswith("Всё верно?") else None
+    summary = brain._order_summary(pending) if pending else ""
+    showing = summary and text.endswith(summary)
+    if showing:
+        db.del_setting("summary_sent:" + c)
+        db.del_setting("summary_display:" + c)
+    try:
+        delivered = send(c, text)
+    except (OSError, ValueError):
+        if not showing:
+            raise
+        delivered = False
+    if delivered is not False and (not showing or bool(delivered)):
         db.add_message(c, "assistant", text)
+        if showing:
+            db.set_setting("summary_sent:" + c, summary)
+            db.set_setting("summary_display:" + c, text)
+            db.set_setting("summary_previous:" + c, summary)
+            db.set_setting("lastq:" + c, "Всё верно?")
         return True
+    if showing:
+        try:
+            send(c, "Не удалось отправить итог. Напишите «повторить итог» 🌸")
+        except (OSError, ValueError):
+            pass
     return False
 
 
@@ -230,28 +254,55 @@ def confirm_stock(q, send):
             "Проверка сохранена, но уведомление клиенту не подтверждено.")
 
 
-def summary(c, text):
-    """Use verified checkout facts even if the language model is unavailable."""
-    if not brain.CONFIRM_YES_RE.fullmatch(text.strip(" .!")):
-        return None
-    if not (brain.ALMOST_DONE_Q in brain._last_bot_text(c, "") or
-            brain._last_bot_text(c, "").startswith("Проверим итог заказа")):
-        return None
+# Form 11: the old prompt is an internal signal, not another confirmation.
+PRE_SUMMARY = re.compile(
+    r"напишите\s+[«„\"']?да[»“\"']?\s*[,—–-]\s*пришлю итог|"
+    r"показать (?:вам )?итог заказа\?|перейд[её]м к итоговому подтверждению\?|"
+    r"проверим итог заказа\?", re.I)
+
+
+def checkout(q):
+    """Prepare the current offer's summary using the same completeness gate as final checkout."""
+    c = q["client"]
+    if q["phase"] != "accepted" or not q.get("price") or db.get_setting("cardstep:" + c):
+        return None, ""
     known = brain._known_order(c)
-    msgs = users(c)
+    msgs = [m["content"] for m in db.history(c, 1000) if m["role"] == "user"]
     city = db.get_city(c)
     if brain._pickup_from_messages(msgs):
         known.update(получение="самовывоз", адрес=db.get_setting("pickup_shop:" + c))
     elif any("доставк" in m.lower() for m in msgs):
         known["получение"] = "доставка"
     brain._apply_client_state(known, c, city)
-    if brain._order_missing(known, "\n".join(msgs), c):
+    missing = brain._order_missing(known, "\n".join(msgs), c)
+    if missing:
+        db.del_setting("summary_sent:" + c)
+        db.del_setting("summary_display:" + c)
+        if missing == brain.CARD_ASK_Q:
+            missing = missing.format(min=min((x["price"] for x in brain.catalog.cards(city)), default=50))
+        elif missing == brain.CARD_PICK_Q:
+            # Re-enter the existing card selection flow instead of promising an unseen photo.
+            missing = "Уточните, пожалуйста, какую открытку хотите добавить 🌸"
+        return None, missing
+    db.set_pending_order(c, known)
+    return known, brain._order_summary(known)
+
+
+def summary(c, text):
+    """Support clients still replying to the old prompt after an update."""
+    if not brain.CONFIRM_YES_RE.fullmatch(text.strip(" .!")):
+        return None
+    if not PRE_SUMMARY.search(brain._last_bot_text(c, "")):
+        return None
+    q = po.current(c)
+    if not q:
+        return None
+    known, display = checkout(q)
+    if not known:
         return None
     db.add_message(c, "user", text)
-    db.set_pending_order(c, known)
-    display = brain._order_summary(known)
     db.add_message(c, "assistant", display)
-    return brain.Reply(text=display, city=city)
+    return brain.Reply(text=display, city=db.get_city(c))
 
 
 def next_step(q):
@@ -273,11 +324,20 @@ def next_step(q):
         return db.get_setting("lastq:" + c)
     question = (brain._continue_known_way(c, db.get_city(c)) if brain._latest_date(users(c)) else "")
     question = question or brain._next_question(users(c), db.get_city(c), brain._known_order(c))
+    if q["phase"] == "accepted":
+        known, prompt = checkout(q)
+        if known:
+            return prompt
+        if question and question != brain.ALMOST_DONE_Q:
+            db.set_setting("lastq:" + c, question)
+            return question
+        if prompt:
+            db.set_setting("lastq:" + c, prompt)
+            return prompt
+        return "Уточните, пожалуйста, недостающие данные заказа 🌸"
     if question and question != brain.ALMOST_DONE_Q:
         db.set_setting("lastq:" + c, question)
         return question
-    if q["phase"] == "accepted":
-        return brain.ALMOST_DONE_Q
     return "Дождёмся расчёта флориста 🌸"
 
 
