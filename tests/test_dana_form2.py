@@ -454,6 +454,29 @@ class Bouquet(unittest.TestCase):
             self.assertIn("2 850 ₽", brain._order_summary(o))
             self.assertNotIn("7 850", brain._order_summary(o))
 
+    def test_form16_ambiguous_revision_only_clarifies(self):
+        self.addCleanup(po.invalidate, self.c)
+        for key in ("await", "awaitmsgs"):
+            self.addCleanup(db.del_setting, f"{key}:{self.c}")
+        self.start()
+        self.click("same")
+        self.amount("2800")
+        self.assertEqual(self.turn("Хочу такой же, только побольше"), po.REVISE)
+        before = po.current(self.c)
+        calls = len(self.api)
+        for ambiguous in ("5", "пятёрка", "5кк"):
+            count = sum(m["role"] == "user" and m["content"] == ambiguous for m in db.history(self.c, 100))
+            self.assertEqual(self.turn(ambiguous), brain.BUDGET_CLARIFY)
+            self.assertEqual(sum(m["role"] == "user" and m["content"] == ambiguous for m in db.history(self.c, 100)), count+1)
+            self.assertEqual(po.current(self.c), before)
+            self.assertEqual(len(self.api), calls)
+        self.assertIn("флористу", self.turn("На 5к."))
+        current = po.current(self.c)
+        self.assertEqual((current["id"], current["photo"], current["previous"], current["phase"]),
+                         (before["id"], before["photo"], 2800, "waiting"))
+        self.assertIn("5к", current["budget"])
+        self.assertIsNone(current["limit"])  # target, not a hard cap
+
     def test_form7_resize_without_amount_then_budget(self):
         self.addCleanup(po.invalidate, self.c)
         for key in ("await", "awaitmsgs"):

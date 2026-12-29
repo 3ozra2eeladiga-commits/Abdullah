@@ -1168,7 +1168,7 @@ def deliver(client, text, from_staff=False, quote="", question_id=None, staff_na
                         photo_flow.refresh(active)
                     photo_flow.say(client, fare.text, _send_text)
                     return
-            if active and photo_flow.turn(active, text, _send_text):
+            if active and photo_flow.turn(active, text, _send_text, quote=quote):
                 return
         if from_staff and question_id and not _current_question(client, question_id):
             return False

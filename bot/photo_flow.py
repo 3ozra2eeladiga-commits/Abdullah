@@ -567,7 +567,7 @@ def delivery_objection(text):
         r"\b(?:дорог\w*|дешев\w*|подешев\w*)\b", text, re.I))
 
 
-def turn(q, text, send):
+def turn(q, text, send, quote=""):
     """Consume only photo-specific turns. Ordinary checkout still uses brain.respond."""
     c = q["client"]
     t = text.lower().strip(" .!?")
@@ -585,6 +585,11 @@ def turn(q, text, send):
         return False
     last = brain._last_bot_text(c, "")
     choice = view_choice(text, q.get("view"))
+    if not quote and not choice and not q.get("view") and brain._ambiguous_budget_answer(text, last):
+        db.add_message(c, "user", text)
+        if say(c, brain.BUDGET_CLARIFY, send):
+            db.set_setting(f"lastq:{c}", brain.BUDGET_CLARIFY)
+        return True
     label, limit = po.budget(text)
     phase = q["phase"]
     resize = phase in ("offered", "accepted", "revise") and resize_request(t, phase)

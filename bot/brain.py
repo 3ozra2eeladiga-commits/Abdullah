@@ -5179,7 +5179,28 @@ def _album_price(client, incoming, quote):
     return answer("\n".join(lines))
 
 
+BUDGET_CLARIFY = "Уточните сумму в рублях, пожалуйста. Например: 5 000 ₽ 🌸"
+_BUDGET_ANSWER_Q = re.compile(
+    r"\b(?:на какой бюджет(?: его собрать| ориентиру(?:емся|етесь))?|какой (?:общий )?бюджет(?: на цветы вместе с доставкой)?|"
+    r"на какую сумму ориентиру(?:емся|етесь)|в какую сумму (?:вам )?хотелось бы уложиться|"
+    r"есть ли сумма, в которую хотелось бы уложиться)\s*\?", re.I)
+_AMBIGUOUS_BUDGET = re.compile(
+    r"\s*(?:(?:на|до|около|примерно)\s+)?(?:[1-9]|[1-9]\d?\s*[кk]{2}|пят[её]рк[ауи]|пять)\s*[.!]?\s*", re.I)
+
+
+def _ambiguous_budget_answer(text, question):
+    # Ambiguity is tied to the last actual budget question, never a global digit rule.
+    return bool((question == BUDGET_CLARIFY or _BUDGET_ANSWER_Q.search(question or ""))
+                and _AMBIGUOUS_BUDGET.fullmatch(text or ""))
+
+
 def respond(client, incoming, from_staff=False, quote=""):
+    if (not from_staff and not quote and not db.get_setting(f"cardstep:{client}")
+            and _ambiguous_budget_answer(incoming, _last_bot_text(client, ""))):
+        db.add_message(client, "user", incoming)
+        db.add_message(client, "assistant", BUDGET_CLARIFY)
+        db.set_setting(f"lastq:{client}", BUDGET_CLARIFY)
+        return Reply(text=BUDGET_CLARIFY, city=db.get_city(client))
     if not from_staff:
         price = _album_price(client, incoming or "", quote)
         if price:

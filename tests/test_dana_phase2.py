@@ -32,6 +32,22 @@ class PhaseTwo(unittest.TestCase):
         self.assertIn("На какую сумму",r.text)
         self.assertEqual(db.get_city(self.c),CITY)
 
+    def test_form16_ambiguous_budget_question_only(self):
+        q = "На какую сумму ориентируетесь?"
+        for text in ("5", "пятёрка", "5кк"):
+            self.assertTrue(b._ambiguous_budget_answer(text, q))
+        for text in ("5к", "5,5к", "5000", "5 роз", "дом 5", "в 5"):
+            self.assertFalse(b._ambiguous_budget_answer(text, q))
+        for other in (b.SHORT_CITY, "Какой номер фото нравится?", "Время доставки?", "Какой магазин?"):
+            self.assertFalse(b._ambiguous_budget_answer("5", other))
+        db.add_message(self.c, "assistant", q)
+        with patch.object(b.llm, "complete") as llm:
+            r = b.respond(self.c, "5")
+        self.assertEqual(r.text, b.BUDGET_CLARIFY)
+        self.assertEqual(db.get_setting("lastq:"+self.c), b.BUDGET_CLARIFY)
+        self.assertFalse(r.order or r.photos or db.get_setting("chosen:"+self.c))
+        llm.assert_not_called()
+
     def test_budget_fallback_and_limit(self):
         cc=catalog.Catalog("mock")
         pop=[bouquet(1,2400),bouquet(2,2600)]
