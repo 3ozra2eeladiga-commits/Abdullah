@@ -71,6 +71,18 @@ class Photos(unittest.TestCase):
         self.assertTrue(catalog.in_season({"title":"Пионовидные розы"}, 12))
         self.assertFalse(catalog.in_season({"title":"Подсолнухи"}, 3))
 
+    def test_catalog_size_hint_actual_album(self):
+        db.add_message(self.c, "user", "Нужны на 21 декабря")
+        events = self.deliver("Букет до 1500 рублей")
+        self.assertIn("Стоимость букетов", events[-1][1]["text"])
+        self.assertNotIn("побольше или поменьше", events[-1][1]["text"])
+        timer = [args for args, kw in app.threading.Timer.call_args_list if args[0] == 120]
+        self.assertEqual(len(timer), 1)
+        events.clear()
+        timer[0][1]()
+        timer[0][1]()
+        self.assertEqual([data["text"] for _, data in events], [app.ALBUM_NUDGE])
+
     def test_city_link_and_season_in_selection(self):
         self.items[0]["title"] = "Тюльпаны"
         db.add_message(self.c, "user", "Нужны на 21 декабря")

@@ -68,13 +68,14 @@ def _send_photo(client, item):
         telegram_bot.send_client_photo(client, item)
 
 
-AVAIL_NOTE = ("Это примеры наших работ 🌸 Любой букет можем собрать побольше или поменьше — под ваш бюджет. "
+AVAIL_NOTE = ("Это примеры наших работ 🌸 "
               "Когда выберете, флорист уточнит, все ли цветы из состава сейчас в наличии.")
 
 
 def _send_album(client, items, *, continuation=False):
     """Альбом букетов с номерами, которые ПРОДОЛЖАЮТСЯ в разговоре (1–10, потом 11–20…): «10» всегда однозначно
     (Абдулла). Все показанные по порядку — в album_all:{client}."""
+    _cancel_hint(client)
     prev = [c for c in (db.get_setting(f"album_all:{client}") or "").split(",") if c]
     if len(prev) >= 90 and not continuation:
         prev = []                                       # очень длинный разговор — начинаем нумерацию заново
@@ -844,20 +845,59 @@ def on_delivered(order_id, action):
 
 # Прислали букеты, а клиент 2 минуты молчит — спрашиваем, удалось ли подобрать (Абдулла/Маша).
 ALBUM_NUDGE_SEC = 120   # 2 минуты (Абдулла)
-ALBUM_NUDGE = "Удалось что-то подобрать? 🌸 Если ничего не приглянулось — напишите «ещё», пришлю другие варианты."
+ALBUM_NUDGE = "Кстати, любой букет из подборки мы можем собрать побольше или поменьше, под ваш бюджет 🌸"
 _last_incoming = {}
+_size_hints = {}
+_hint_lock = threading.Lock()
 
 
-def _album_nudge(client, sent_at):
+def _cancel_hint(client):
+    with _hint_lock:
+        timer = _size_hints.pop(client, None)
+        if timer:
+            timer.cancel()
+
+
+def _can_hint(client, batch):
+    return (batch and db.get_setting(f"photo_batch:{client}") == batch
+            and db.get_setting(f"shown:{client}") == batch
+            and not db.is_paused(client) and not db.get_pending_order(client)
+            and not po.current(client)
+            and not any(db.get_setting(f"{key}:{client}") for key in
+                        ("chosen", "cardstep", "photo_retry", "summary_sent")))
+
+
+def _album_nudge(client, turn, batch=None, timer=None):
     with _client_locks[client]:
-        # Пока ждали завершения предыдущего ответа, клиент уже мог написать.
-        if _last_incoming.get(client, 0) > sent_at or db.is_paused(client) or db.get_setting(f"chosen:{client}"):
+        with _hint_lock:
+            if timer is None or _size_hints.get(client) is not timer:
+                return
+            del _size_hints[client]
+        try:
+            if (_can_hint(client, batch) and _last_incoming.get(client) == turn
+                    and _send_text(client, ALBUM_NUDGE)):
+                db.add_message(client, "assistant", ALBUM_NUDGE)
+        except Exception as exc:
+            log.warning("Подсказка о размере: %s", type(exc).__name__)
+
+
+def _schedule_hint(client, batch, turn):
+    if not _can_hint(client, batch):
+        return
+
+    def fire():
+        _album_nudge(client, turn, batch, timer)
+
+    timer = threading.Timer(ALBUM_NUDGE_SEC, fire)
+    timer.daemon = True
+    with _hint_lock:
+        if _last_incoming.get(client) != turn:
             return
-        if db.get_setting(f"albumnudge:{client}") == str(int(sent_at)):
-            return
-        db.set_setting(f"albumnudge:{client}", str(int(sent_at)))
-        _send_text(client, ALBUM_NUDGE)
-        db.add_message(client, "assistant", ALBUM_NUDGE)
+        old = _size_hints.get(client)
+        if old:
+            old.cancel()
+        _size_hints[client] = timer
+    timer.start()
 
 
 # Медленный sendChatAction не должен останавливать приём следующих сообщений.
@@ -874,10 +914,11 @@ def _show_typing(client):
 
 
 def deliver_debounced(client, text, from_staff=False, quote="", question_id=None, staff_name=""):
+    _last_incoming[client] = time.monotonic_ns()
+    _cancel_hint(client)
     if from_staff or db.get_setting("photo_manual:" + client) or po.current(client) or _photo_buf(client).get("asked_city"):
         return deliver(client, text, from_staff=from_staff, quote=quote, question_id=question_id, staff_name=staff_name)
     now = time.time()
-    _last_incoming[client] = now
     with _pending_lock:
         b = _pending.setdefault(client, {"texts": [], "quote": "", "first": now, "timer": None})
         b["texts"].append(text)
@@ -1139,6 +1180,8 @@ def _small_customer_turn(client, text, quote=""):
 def deliver(client, text, from_staff=False, quote="", question_id=None, staff_name=""):
     """Главная функция: сообщение (от клиента или от сотрудника) -> ответ клиенту.
     quote — текст сообщения, на которое клиент ответил (reply), для распознавания букета."""
+    turn = _last_incoming[client] = time.monotonic_ns()
+    _cancel_hint(client)
     secret = None if from_staff else config.secret_reply_for(text)
     if secret:  # никогда не сохранять служебную команду в карточке
         if not db.get_setting("photo_manual:" + client):
@@ -1523,15 +1566,18 @@ def deliver(client, text, from_staff=False, quote="", question_id=None, staff_na
                 outgoing = brain.pretty(reply.text)
                 if (media_sent and sent and not from_staff and not db.get_setting(f"cardstep:{client}")
                         and not all(catalog.is_addon(it, reply.city or db.get_city(client)) for it in reply.photos)):
+                    if album and not any(catalog.is_addon(it, reply.city or db.get_city(client)) for it in reply.photos):
+                        outgoing = _album_prices(client, reply.photos, sent, outgoing)
                     outgoing = _catalog_footer(outgoing, reply.city or db.get_city(client))
                 sent_text = _send_text(client, outgoing)
                 if from_staff and sent_text and question_id:
                     telegram_bot.finish_question(client, question_id, "text", staff_name)
         if album:
-            sent_at = time.time()
-            t_n = threading.Timer(ALBUM_NUDGE_SEC, _album_nudge, args=(client, sent_at))
-            t_n.daemon = True
-            t_n.start()
+            if (sent_text and not from_staff and sent == [it["code"] for it in reply.photos]
+                    and not any(catalog.is_addon(it, reply.city or db.get_city(client))
+                                or brain._is_piece_rose(it, reply.city or db.get_city(client))
+                                for it in reply.photos)):
+                _schedule_hint(client, ",".join(sent), turn)
         elif not media_sent:
             for item in reply.photos:
                 _send_photo(client, item)
@@ -1671,6 +1717,18 @@ def _confirmed_delivery(o):
     if not re.fullmatch(r"[0-9]+", str(amount)):
         return ""
     return "Доставка — " + (brain._rub(amount) if int(amount) else "бесплатно")
+
+
+def _album_prices(client, items, sent, text):
+    history = (db.get_setting(f"album_all:{client}") or "").split(",")
+    if (not sent or history[-len(sent):] != sent or "Стоимость букетов" in text
+            or sent != [it["code"] for it in items]
+            or any(it.get("sizes") or it.get("rose_count") or type(it.get("price")) is not int
+                   or it["price"] <= 0 for it in items)):
+        return text
+    start = len(history) - len(sent) + 1
+    prices = "\n".join(f"{n} — {brain._rub(it['price'])}" for n, it in enumerate(items, start))
+    return f"Стоимость букетов 🌸\n\n{prices}\n\n{text}"
 
 
 def _catalog_footer(text, city):
@@ -2687,6 +2745,8 @@ def _later(client, sec, fn):
 
 def on_client_photo(client, photo, caption=""):
     """Клиент прислал фото (Telegram file_id или ссылка из Инстаграма) — запоминаем и ждём остальные/текст."""
+    _last_incoming[client] = time.monotonic_ns()
+    _cancel_hint(client)
     with _client_locks[client]:
         if db.get_setting("photo_manual:" + client):
             _manual_message(client, "[фото] " + caption, photo)

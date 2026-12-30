@@ -177,8 +177,8 @@ RULES = """Ты — онлайн-помощник цветочного мага�
    для доставки номер телефона получателя обязателен. Адрес можем уточнить у получателя сами;
 5) что написать на открытке (если нужна);
 6) дата и время получения;
-7) адрес доставки (или из какого магазина самовывоз). Спрашивая адрес, ВСЕГДА дай пример: «улица, дом, подъезд,
-   этаж, квартира — например: ул. Крайнего, 90, подъезд 2, этаж 3, кв. 15». Если клиент назвал улицу и дом — адрес
+7) адрес доставки (или из какого магазина самовывоз). Спрашивай без примеров и вымышленных данных:
+   «Подскажите, пожалуйста, на какой адрес доставить букет? 🚗». Если клиент назвал улицу и дом — адрес
    ЕСТЬ, не требуй «точный адрес» снова (квартиру можно уточнить один раз, без повторов).
 Когда всё известно — повтори клиенту итог: товары, количество, их сумму и доставку, и спроси «Всё верно?».
 <<ДОСТАВКА>>
@@ -753,7 +753,7 @@ def _picked_by_price(client, incoming, city, last_q=""):
     return near if len(near) == 1 else []
 
 
-ADDRESS_Q = "Адрес доставки? 📍 Улица и дом (если есть — подъезд, этаж, квартира, домофон). Например: Крайнего, 90"
+ADDRESS_Q = "Подскажите, пожалуйста, на какой адрес доставить букет? 🚗"
 ALMOST_DONE_Q = "Почти всё 🌸 Напишите «да» — пришлю итог."
 
 
@@ -1506,7 +1506,14 @@ def _fix_budget_answer(client, text, last_q=""):
     """Голое «4000» / «на 4000» до выбора букета — это бюджет («до 4000 ₽»), если бот не спрашивал
     время, дату, адрес, телефон или сумму «собрать пышнее»."""
     t = (text or "").strip()
-    m = re.fullmatch(r"(?:на|около|примерно)?\s*(\d{1,3}(?:[\s.]?\d{3})|\d{3,6})\s*(?:₽|р\.?|руб\w*)?", t, re.I)
+    t = re.sub(r"тыщ+\b", "тысяч", t, flags=re.I)
+    t = re.sub(r"^(\d{1,3})\s+с половиной\s+тысяч[аи]?$", r"\g<1>500", t, flags=re.I)
+    if re.fullmatch(r"[а-яё]+\s+тысяч[аи]?", t, re.I):
+        t = _spoken_money_time(t)
+    short = re.fullmatch(r"(?:на|около|примерно|до)?\s*(\d{1,3})(?:[.,](\d{1,2}))?\s*(?:[кkт]|тыс(?:яч[аи]?)?)[.]?", t, re.I)
+    if short:
+        t = str(int(short[1]) * 1000 + int((short[2] or "").ljust(3, "0")))
+    m = re.fullmatch(r"(?:на|около|примерно)?\s*(\d{1,3}(?:[\s.]?\d{3})|\d{3,6})\s*(?:₽|р\.?|руб(?:лей|ля|ль)?\.?)?", t, re.I)
     if not m or db.get_setting(f"chosen:{client}"):
         return text
     n = int(re.sub(r"\D", "", m.group(1)))
@@ -3199,7 +3206,18 @@ def _apply_client_state(order, client, city):
                 order["комментарий"] = (c + "; " if c else "") + note
     if quote := photo_order.current(client):
         photo_order.apply(order, quote, (db.get_setting(f"addons:{client}") or "").split(","))
-    return _fill_order(order, city)
+    _fill_order(order, city)
+    fare = order.get("_расчёт_доставки") or {}
+    address = str(order.get("адрес") or "").strip().casefold()
+    town = str(order.get("город") or "").strip().casefold()
+    route = str(fare.get("route") or "").strip().casefold()
+    if (address and town and town == str(city).casefold()
+            and route in (address, f"{town}, {address}")
+            and re.search(r"\d", address) and not dq
+            and str(order.get("получение") or "").lower().startswith("достав")
+            and re.fullmatch(r"[0-9]{1,6}", str(fare.get("amount")))):
+        order["доставка_цена"] = str(fare["amount"])
+    return order
 
 
 _SENT_SPLIT_RE = re.compile(r"(?<=[.!?…])\s+(?=[«\"(]?[А-ЯЁA-Z0-9])|(?<=[\U0001F300-\U0001FAFF\u2600-\u27BF])\s+(?=[А-ЯЁ])")
